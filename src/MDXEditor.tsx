@@ -8,6 +8,7 @@ import {
   contentEditableClassName$,
   contentEditableRef$,
   corePlugin,
+  editorDirection$,
   editorRootElementRef$,
   editorWrappers$,
   exportVisitors$,
@@ -187,6 +188,15 @@ const RenderRecursiveWrappers: React.FC<{
   )
 }
 
+// The direction of an element: its computed `direction`, or the `dir` attribute of the nearest ancestor when CSS gives none.
+function getElementDirection(element: HTMLElement): 'ltr' | 'rtl' {
+  const computed = window.getComputedStyle(element).direction
+  if (computed === 'ltr' || computed === 'rtl') {
+    return computed
+  }
+  return element.closest('[dir]')?.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr'
+}
+
 const EditorRootElement: React.FC<{
   children: React.ReactNode
   className?: string
@@ -196,6 +206,31 @@ const EditorRootElement: React.FC<{
   const wrapperElementRef = React.useRef<HTMLDivElement | null>(null)
   const setEditorRootElementRef = usePublisher(editorRootElementRef$)
   const setEditorWrapperElementRef = usePublisher(editorWrapperElementRef$)
+  const setEditorDirection = usePublisher(editorDirection$)
+
+  // Follow the direction the host gives the editor (for example a <div dir="rtl">), so that toolbar, dropdowns and
+  // dialogs, which are portaled out of the wrapper, use the same direction. Re-read when an ancestor's `dir` changes.
+  React.useLayoutEffect(() => {
+    const wrapper = wrapperElementRef.current
+    if (!wrapper) {
+      return
+    }
+    const syncDirection = () => {
+      const direction = getElementDirection(wrapper)
+      setEditorDirection(direction)
+      if (editorRootElementRef.current) {
+        editorRootElementRef.current.dir = direction
+      }
+    }
+    syncDirection()
+    const observer = new MutationObserver(syncDirection)
+    for (let element: HTMLElement | null = wrapper; element; element = element.parentElement) {
+      observer.observe(element, { attributes: true, attributeFilter: ['dir', 'class', 'style'] })
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [setEditorDirection])
 
   React.useEffect(() => {
     const popupContainer = document.createElement('div')
@@ -205,6 +240,9 @@ const EditorRootElement: React.FC<{
       styles.popupContainer,
       ...(className ?? '').trim().split(' ').filter(Boolean)
     )
+    if (wrapperElementRef.current) {
+      popupContainer.dir = getElementDirection(wrapperElementRef.current)
+    }
     const container = overlayContainer ?? document.body
     container.appendChild(popupContainer)
     editorRootElementRef.current = popupContainer

@@ -1,11 +1,10 @@
-import * as RadixSelect from '@radix-ui/react-select'
 import * as RadixToolbar from '@radix-ui/react-toolbar'
 import classNames from 'classnames'
 import React, { JSX } from 'react'
 import styles from '../../../styles/ui.module.css'
 import { TooltipWrap } from './TooltipWrap'
-import { SelectButtonTrigger, SelectContent, SelectItem } from './select'
-import { EditorInFocus, editorInFocus$, readOnly$, useTranslation } from '../../core'
+import { SelectButtonTrigger, SelectContent, SelectItem, SelectRoot } from './select'
+import { EditorInFocus, editorDirection$, editorInFocus$, readOnly$, useTranslation } from '../../core'
 import { useCellValue } from '@mdxeditor/gurx'
 
 //
@@ -41,8 +40,10 @@ function addTooltipToChildren<C extends React.ComponentType<{ children: React.Re
  * @internal
  */
 export const Root: React.FC<{ readOnly: boolean; children: React.ReactNode; className?: string }> = ({ readOnly, children, className }) => {
+  const direction = useCellValue(editorDirection$)
   return (
     <RadixToolbar.Root
+      dir={direction}
       className={classNames('mdxeditor-toolbar', styles.toolbarRoot, { [styles.readOnlyToolbarRoot]: readOnly }, className)}
       {...(readOnly ? { tabIndex: -1 } : {})}
     >
@@ -227,7 +228,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
           {props.children}
         </ButtonWithTooltip>
       ) : (
-        <RadixSelect.Root value="" onValueChange={props.onChoose}>
+        <SelectRoot value="" onValueChange={props.onChoose}>
           <SelectButtonTrigger title={props.title}>{props.children}</SelectButtonTrigger>
 
           <SelectContent className={styles.toolbarButtonDropdownContainer}>
@@ -237,7 +238,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
               </SelectItem>
             ))}
           </SelectContent>
-        </RadixSelect.Root>
+        </SelectRoot>
       )}
     </>
   )

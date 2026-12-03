@@ -80,11 +80,10 @@
 .listItemChecked,
 .listItemUnchecked {
   position: relative;
-  margin-left: 0;
-  margin-right: 0;
+  margin-inline-end: 0;
   margin-inline-start: -1rem;
-  padding-left: var(--spacing-6);
-  padding-right: var(--spacing-6);
+  padding-inline-start: var(--spacing-6);
+  padding-inline-end: var(--spacing-6);
   list-style-type: none;
   outline: none;
 }
@@ -163,7 +162,7 @@
   padding: var(--spacing-2);
   margin-top: var(--spacing-2);
   margin-bottom: var(--spacing-2);
-  border-left: 3px solid var(--admonitionBorder);
+  border-inline-start: 3px solid var(--admonitionBorder);
   background-color: var(--admonitionBg);
 }
 

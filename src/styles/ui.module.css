@@ -175,8 +175,8 @@
 
   & div[role='separator'] {
     margin: var(--spacing-2) var(--spacing-1);
-    border-left: 1px solid var(--baseBorder);
-    border-right: 1px solid var(--baseBase);
+    border-inline-start: 1px solid var(--baseBorder);
+    border-inline-end: 1px solid var(--baseBase);
     height: var(--spacing-4);
   }
 
@@ -197,7 +197,7 @@
 
 .toolbarModeSwitch {
   opacity: 1 !important;
-  margin-left: auto;
+  margin-inline-start: auto;
   align-self: stretch;
   align-items: stretch;
   display: flex;
@@ -269,7 +269,7 @@
 }
 
 .toolbarButton + .toolbarButton {
-  margin-left: var(--spacing-1);
+  margin-inline-start: var(--spacing-1);
 }
 
 .activeToolbarButton {
@@ -371,7 +371,7 @@
 
 .toolbarNodeKindSelectDropdownArrow,
 .selectDropdownArrow {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
 }
@@ -386,9 +386,17 @@
   }
 
   padding: var(--spacing-3);
+
+  /* Lexical sets dir="auto" on paragraphs. A paragraph that holds only a decorator (an image) has no text, so it
+     resolves to LTR and the image sits on the left. Take the container direction for those paragraphs only. */
+  & p[dir='auto']:has(> [data-lexical-decorator]):not(:has([data-lexical-text])) {
+    direction: inherit;
+  }
 }
 
 .codeMirrorWrapper {
+  /* Code is always read left to right, also inside a right-to-left editor. */
+  direction: ltr;
   margin-bottom: var(--spacing-5);
   border: 1px solid var(--baseLine);
   border-radius: var(--radius-medium);
@@ -432,7 +440,7 @@
   font-weight: 400;
   margin: 0;
   padding-top: var(--spacing-2);
-  padding-left: var(--spacing-2);
+  padding-inline-start: var(--spacing-2);
 }
 
 .propertyEditorTable {
@@ -454,12 +462,12 @@
   }
 
   & td:last-child .iconButton {
-    margin-left: var(--spacing-4);
-    margin-right: var(--spacing-4);
+    margin-inline-start: var(--spacing-4);
+    margin-inline-end: var(--spacing-4);
   }
 
   & .readOnlyColumnCell {
-    padding-left: 0;
+    padding-inline-start: 0;
   }
 }
 
@@ -468,7 +476,7 @@
 }
 
 .readOnlyColumnCell {
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 
 .buttonsFooter {
@@ -567,7 +575,7 @@
 
   & > button {
     @mixin clear-form-element;
-    padding-right: var(--spacing-2);
+    padding-inline-end: var(--spacing-2);
   }
 }
 
@@ -624,7 +632,7 @@
 .dialogTitle {
   font-size: var(--text-base);
   font-weight: 600;
-  padding-left: var(--spacing-2);
+  padding-inline-start: var(--spacing-2);
 }
 
 /* Keeps text available to assistive technology without rendering it on screen. */
@@ -665,7 +673,7 @@
 }
 
 .linkDialogPreviewAnchor {
-  margin-right: var(--spacing-1);
+  margin-inline-end: var(--spacing-1);
   display: flex;
   align-items: center;
   color: var(--accentText);
@@ -807,8 +815,8 @@
   }
 
   & [role='separator'] {
-    margin-left: var(--spacing-1);
-    margin-right: var(--spacing-1);
+    margin-inline-start: var(--spacing-1);
+    margin-inline-end: var(--spacing-1);
   }
 }
 
@@ -843,6 +851,16 @@
   text-align: left;
 }
 
+/* Unaligned columns follow the table direction. Not `text-align: start`: Lexical sets dir="auto" on the paragraph
+   inside a cell, so Arabic text in an LTR table would align to the right. */
+.startAlignedCell {
+  text-align: left;
+
+  &:dir(rtl) {
+    text-align: right;
+  }
+}
+
 .rightAlignedCell {
   text-align: right;
 }
@@ -873,10 +891,10 @@
 }
 
 .addColumnButton {
-  margin-left: var(--spacing-px);
+  margin-inline-start: var(--spacing-px);
   height: 100%;
-  border-top-right-radius: var(--radius-medium);
-  border-bottom-right-radius: var(--radius-medium);
+  border-start-end-radius: var(--radius-medium);
+  border-end-end-radius: var(--radius-medium);
 }
 
 /** Dialog */
@@ -993,11 +1011,11 @@
 .genericComponentName {
   font-size: var(--text-sm);
   color: var(--baseText);
-  padding-right: var(--spacing-2);
+  padding-inline-end: var(--spacing-2);
 }
 
 .diffSourceToggleWrapper {
-  margin-left: auto;
+  margin-inline-start: auto;
   pointer-events: auto;
   opacity: 1;
   position: sticky;
@@ -1026,7 +1044,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
-  margin-left: var(--spacing-2);
+  margin-inline-start: var(--spacing-2);
 
   & > label {
     font-size: var(--text-sm);
@@ -1039,7 +1057,7 @@
 
 .toolbarTitleMode {
   font-size: var(--text-sm);
-  margin-left: var(--spacing-2);
+  margin-inline-start: var(--spacing-2);
 }
 
 .imageControlWrapperResizing {
@@ -1155,7 +1173,7 @@
 
   & > button {
     @mixin clear-form-element;
-    padding-right: var(--spacing-2);
+    padding-inline-end: var(--spacing-2);
   }
 }
 

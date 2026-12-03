@@ -3,7 +3,7 @@ import * as RadixSelect from '@radix-ui/react-select'
 import classNames from 'classnames'
 import styles from '../../../styles/ui.module.css'
 import { TooltipWrap } from './TooltipWrap'
-import { editorRootElementRef$, iconComponentFor$, readOnly$ } from '../../core'
+import { editorDirection$, editorRootElementRef$, iconComponentFor$, readOnly$ } from '../../core'
 import { useCellValue, useCellValues } from '@mdxeditor/gurx'
 
 /**
@@ -37,6 +37,15 @@ export const SelectTrigger: React.FC<{ title: string; placeholder: string; class
       </RadixSelect.Trigger>
     </TooltipWrap>
   )
+}
+
+/**
+ * Radix Select root that follows the editor direction (Radix defaults to LTR).
+ * @internal
+ */
+export const SelectRoot: React.FC<React.ComponentProps<typeof RadixSelect.Root>> = (props) => {
+  const direction = useCellValue(editorDirection$)
+  return <RadixSelect.Root dir={direction} {...props} />
 }
 
 /**
@@ -97,7 +106,7 @@ export const Select = <T extends string>(props: {
   items: ({ label: string | JSX.Element; value: T } | 'separator')[]
 }) => {
   return (
-    <RadixSelect.Root value={props.value || ''} onValueChange={props.onChange} disabled={props.disabled}>
+    <SelectRoot value={props.value || ''} onValueChange={props.onChange} disabled={props.disabled}>
       <SelectTrigger title={props.triggerTitle} placeholder={props.placeholder} />
       <SelectContent>
         {props.items.map((item, index) => {
@@ -111,6 +120,6 @@ export const Select = <T extends string>(props: {
           )
         })}
       </SelectContent>
-    </RadixSelect.Root>
+    </SelectRoot>
   )
 }
