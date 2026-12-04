@@ -124,7 +124,7 @@ export interface TableEditorProps {
 export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEditor, lexicalTable }) => {
   const tableKey = lexicalTable.getKey()
   const [activeCell, setActiveCell] = React.useState<[number, number] | null>(null)
-  const [iconComponentFor, readOnly] = useCellValues(iconComponentFor$, readOnly$)
+  const [editorDirection, iconComponentFor, readOnly] = useCellValues(editorDirection$, iconComponentFor$, readOnly$)
   const getCellKey = React.useMemo(() => {
     return (cell: Mdast.TableCell & { __cacheKey?: string }) => {
       cell.__cacheKey ??= uuidv4()
@@ -271,6 +271,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
   // remove tool cols in readOnly mode
   return (
     <table
+      dir={editorDirection}
       className={styles.tableEditor}
       onMouseOver={onTableMouseOver}
       onMouseLeave={() => {
@@ -699,8 +700,10 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
     iconComponentFor$
   )
 
-  const insertColumnAt = React.useCallback(
-    (colIndex: number) => {
+  const insertColumnOnSide = React.useCallback(
+    (side: 'left' | 'right') => {
+      const insertAfter = editorDirection === 'rtl' ? side === 'left' : side === 'right'
+      const insertIndex = insertAfter ? colIndex + 1 : colIndex
       let inserted = false
       parentEditor.update(
         () => {
@@ -708,19 +711,19 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
           if (!currentTable) {
             return
           }
-          currentTable.insertColumnAt(colIndex)
+          currentTable.insertColumnAt(insertIndex)
           inserted = true
         },
         {
           onUpdate: () => {
             if (inserted) {
-              setActiveCellWithBoundaries([colIndex, 0])
+              setActiveCellWithBoundaries([insertIndex, 0])
             }
           }
         }
       )
     },
-    [parentEditor, setActiveCellWithBoundaries, tableKey]
+    [colIndex, editorDirection, parentEditor, setActiveCellWithBoundaries, tableKey]
   )
 
   const deleteColumnAt = React.useCallback(
@@ -764,9 +767,9 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
             <RadixToolbar.ToggleGroup
               className={styles.toggleGroupRoot}
               onValueChange={(value) => {
-                setColumnAlign(colIndex, value as Mdast.AlignType)
+                setColumnAlign(colIndex, (value || null) as Mdast.AlignType)
               }}
-              value={align ?? (editorDirection === 'rtl' ? 'right' : 'left')}
+              value={align ?? ''}
               type="single"
               aria-label={t('table.textAlignment', 'Text alignment')}
             >
@@ -782,13 +785,13 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
             </RadixToolbar.ToggleGroup>
             <RadixToolbar.Separator />
             <RadixToolbar.Button
-              onClick={insertColumnAt.bind(null, colIndex)}
+              onClick={insertColumnOnSide.bind(null, 'left')}
               title={t('table.insertColumnLeft', 'Insert a column to the left of this one')}
             >
               {iconComponentFor('insert_col_left')}
             </RadixToolbar.Button>
             <RadixToolbar.Button
-              onClick={insertColumnAt.bind(null, colIndex + 1)}
+              onClick={insertColumnOnSide.bind(null, 'right')}
               title={t('table.insertColumnRight', 'Insert a column to the right of this one')}
             >
               {iconComponentFor('insert_col_right')}

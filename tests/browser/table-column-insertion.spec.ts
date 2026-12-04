@@ -34,3 +34,40 @@ test('inserts a column to the right without locking the editor', async ({ page }
   await page.getByRole('button', { name: 'Insert a column to the right of this one' }).click()
   await expect(columnMenus).toHaveCount(4)
 })
+
+for (const { side, headers } of [
+  { side: 'left', headers: ['Syntax', '', 'Description', 'Profit'] },
+  { side: 'right', headers: ['', 'Syntax', 'Description', 'Profit'] }
+]) {
+  test(`inserts an unaligned column on the physical ${side} in RTL`, async ({ page }) => {
+    await page.locator('.mdxeditor').evaluate((element) => element.setAttribute('dir', 'rtl'))
+    await page.getByRole('button', { name: 'Column menu' }).first().click()
+    await page.getByRole('button', { name: `Insert a column to the ${side} of this one` }).click()
+
+    await expect(page.locator('tbody tr:first-child > th:not([data-tool-cell])')).toHaveText(headers)
+
+    await page.keyboard.press('Escape')
+    await page.getByRole('radio', { name: 'Source mode', exact: true }).click()
+    const alignmentRow = page.locator('.mdxeditor-source-editor .cm-line').filter({ hasText: /^\|[\s:|-]+\|$/ })
+    await expect(alignmentRow).toHaveText(/^\|\s*-+\s*\|\s*-+\s*\|\s*-+\s*\|\s*-+:\s*\|$/)
+  })
+}
+
+test('follows CSS direction until an explicit alignment is selected', async ({ page }) => {
+  await page.locator('.mdxeditor').evaluate((element) => element.setAttribute('style', 'direction: rtl'))
+  await expect(page.locator('.mdxeditor-toolbar')).toHaveAttribute('dir', 'rtl')
+  const paragraph = page.locator('tbody th p').filter({ hasText: 'Syntax' })
+  await expect(paragraph).toHaveCSS('direction', 'ltr')
+  await expect(paragraph).toHaveCSS('text-align', 'right')
+
+  await page.getByRole('button', { name: 'Column menu' }).first().click()
+  const alignRight = page.getByTitle('Align right', { exact: true })
+  await expect(alignRight).toHaveAttribute('aria-checked', 'false')
+  await alignRight.click()
+  await expect(alignRight).toHaveAttribute('aria-checked', 'true')
+
+  await page.keyboard.press('Escape')
+  await page.getByRole('radio', { name: 'Source mode', exact: true }).click()
+  const alignmentRow = page.locator('.mdxeditor-source-editor .cm-line').filter({ hasText: /^\|[\s:|-]+\|$/ })
+  await expect(alignmentRow).toHaveText(/^\|\s*-+:\s*\|\s*-+\s*\|\s*-+:\s*\|$/)
+})

@@ -851,8 +851,7 @@
   text-align: left;
 }
 
-/* Unaligned columns follow the table direction. Not `text-align: start`: Lexical sets dir="auto" on the paragraph
-   inside a cell, so Arabic text in an LTR table would align to the right. */
+/* A dir="auto" paragraph would resolve an inherited text-align: start using its own direction. */
 .startAlignedCell {
   text-align: left;
 
