@@ -1,0 +1,127 @@
+{
+  "frontmatterEditor": {
+    "invalidYaml": "لا يمكن تحرير هذه البيانات الوصفية كأزواج مفتاح-قيمة. عدّل مصدر Markdown بدلاً من ذلك.",
+    "title": "تحرير البيانات الوصفية للمستند",
+    "key": "المفتاح",
+    "value": "القيمة",
+    "addEntry": "إضافة إدخال",
+    "dialogDescription": "أضف أو عدّل أو احذف أزواج المفتاح-القيمة في البيانات الوصفية للمستند."
+  },
+  "dialogControls": {
+    "save": "حفظ",
+    "cancel": "إلغاء"
+  },
+  "uploadImage": {
+    "dialogTitle": "رفع صورة",
+    "uploadInstructions": "ارفع صورة من جهازك:",
+    "addViaUrlInstructions": "أو أضف صورة من عنوان URL:",
+    "autoCompletePlaceholder": "اختر عنوان URL للصورة أو ألصقه",
+    "alt": "النص البديل:",
+    "title": "العنوان:",
+    "width": "العرض:",
+    "height": "الارتفاع:",
+    "dialogDescription": "أدرج صورة من عنوان URL، أو ارفع صورة من جهازك.",
+    "dialogDescriptionNoUpload": "أدرج صورة من عنوان URL.",
+    "addViaUrlInstructionsNoUpload": "أضف صورة من عنوان URL:"
+  },
+  "imageEditor": {
+    "deleteImage": "حذف الصورة",
+    "editImage": "تعديل الصورة"
+  },
+  "createLink": {
+    "url": "عنوان URL",
+    "urlPlaceholder": "اختر عنوان URL أو ألصقه",
+    "text": "نص الرابط",
+    "textTooltip": "النص الذي سيظهر للقارئ بوصفه رابطًا",
+    "title": "عنوان الرابط",
+    "titleTooltip": "سمة العنوان للرابط، وتظهر عند تمرير المؤشر فوقه",
+    "saveTooltip": "تعيين عنوان URL",
+    "cancelTooltip": "إلغاء التغيير"
+  },
+  "linkPreview": {
+    "open": "فتح {{url}} في نافذة جديدة",
+    "edit": "تعديل عنوان URL للرابط",
+    "copyToClipboard": "نسخ إلى الحافظة",
+    "copied": "تم النسخ!",
+    "remove": "إزالة الرابط"
+  },
+  "table": {
+    "deleteTable": "حذف الجدول",
+    "columnMenu": "قائمة العمود",
+    "textAlignment": "محاذاة النص",
+    "alignLeft": "محاذاة لليسار",
+    "alignCenter": "توسيط",
+    "alignRight": "محاذاة لليمين",
+    "insertColumnLeft": "إدراج عمود إلى يسار هذا العمود",
+    "insertColumnRight": "إدراج عمود إلى يمين هذا العمود",
+    "deleteColumn": "حذف هذا العمود",
+    "rowMenu": "قائمة الصف",
+    "insertRowAbove": "إدراج صف فوق هذا الصف",
+    "insertRowBelow": "إدراج صف أسفل هذا الصف",
+    "deleteRow": "حذف هذا الصف"
+  },
+  "toolbar": {
+    "blockTypes": {
+      "paragraph": "فقرة",
+      "quote": "اقتباس",
+      "heading": "عنوان {{level}}"
+    },
+    "blockTypeSelect": {
+      "selectBlockTypeTooltip": "اختر نوع الكتلة",
+      "placeholder": "نوع الكتلة"
+    },
+    "toggleGroup": "مجموعة أزرار تبديل",
+    "removeBold": "إزالة التنسيق العريض",
+    "bold": "عريض",
+    "removeItalic": "إزالة التنسيق المائل",
+    "italic": "مائل",
+    "underline": "تسطير",
+    "removeUnderline": "إزالة التسطير",
+    "removeInlineCode": "إزالة تنسيق الكود",
+    "inlineCode": "تنسيق الكود المضمّن",
+    "link": "إنشاء رابط",
+    "richText": "نص منسّق",
+    "diffMode": "وضع الفروقات",
+    "source": "وضع المصدر",
+    "admonition": "إدراج تنبيه",
+    "codeBlock": "إدراج كتلة كود",
+    "editFrontmatter": "تحرير البيانات الوصفية",
+    "insertFrontmatter": "إدراج بيانات وصفية",
+    "image": "إدراج صورة",
+    "table": "إدراج جدول",
+    "thematicBreak": "إدراج فاصل أفقي",
+    "bulletedList": "قائمة نقطية",
+    "numberedList": "قائمة مرقمة",
+    "checkList": "قائمة مهام",
+    "undo": "تراجع {{shortcut}}",
+    "redo": "إعادة {{shortcut}}",
+    "highlight": "تمييز",
+    "removeHighlight": "إزالة التمييز",
+    "strikethrough": "شطب",
+    "removeStrikethrough": "إزالة الشطب",
+    "superscript": "حرف فوقي",
+    "removeSuperscript": "إزالة الحرف الفوقي",
+    "subscript": "حرف تحتي",
+    "removeSubscript": "إزالة الحرف التحتي"
+  },
+  "admonitions": {
+    "note": "ملاحظة",
+    "tip": "نصيحة",
+    "danger": "خطر",
+    "info": "معلومة",
+    "caution": "تحذير",
+    "changeType": "اختر نوع التنبيه",
+    "placeholder": "نوع التنبيه"
+  },
+  "codeBlock": {
+    "language": "لغة كتلة الكود",
+    "selectLanguage": "اختر لغة كتلة الكود",
+    "inlineLanguage": "اللغة"
+  },
+  "contentArea": {
+    "editableMarkdown": "Markdown قابل للتحرير"
+  },
+  "dialog": {
+    "close": "إغلاق النافذة"
+  }
+}
