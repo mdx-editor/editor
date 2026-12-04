@@ -330,6 +330,13 @@ export const editorRootElementRef$ = Cell<React.RefObject<HTMLDivElement> | null
 export const editorWrapperElementRef$ = Cell<React.RefObject<HTMLDivElement> | null>(null)
 
 /**
+ * The text direction of the editor, read from the `dir` of the editor's ancestors.
+ * Radix primitives (toolbar, select) use it so they follow the host's direction instead of defaulting to LTR.
+ * @group Core
+ */
+export const editorDirection$ = Cell<'ltr' | 'rtl'>('ltr')
+
+/**
  * A reference to the content editable element.
  * @group Core
  */

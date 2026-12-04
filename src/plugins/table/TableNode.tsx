@@ -163,7 +163,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
     }
 
     if (table.align && table.align.length > 0) {
-      table.align.splice(colIndex, 0, 'left')
+      table.align.splice(colIndex, 0, null)
     }
   }
 

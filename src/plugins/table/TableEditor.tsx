@@ -49,6 +49,7 @@ import {
   codeBlockEditorDescriptors$,
   defaultCodeBlockLanguage$,
   directiveDescriptors$,
+  editorDirection$,
   editorRootElementRef$,
   exportVisitors$,
   iconComponentFor$,
@@ -82,6 +83,10 @@ const AlignToTailwindClassMap = {
   left: styles.leftAlignedCell,
   right: styles.rightAlignedCell
 }
+
+// A column without an alignment marker (`---`) uses the start edge, so it follows the editor direction.
+// Explicit `:---` / `:---:` / `---:` markers keep their physical left, center and right.
+const getAlignClassName = (align: Mdast.AlignType | undefined): string => (align ? AlignToTailwindClassMap[align] : styles.startAlignedCell)
 
 function $getTableNodeByKey(key: NodeKey): TableNode | null {
   const node = $getNodeByKey(key)
@@ -119,7 +124,7 @@ export interface TableEditorProps {
 export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEditor, lexicalTable }) => {
   const tableKey = lexicalTable.getKey()
   const [activeCell, setActiveCell] = React.useState<[number, number] | null>(null)
-  const [iconComponentFor, readOnly] = useCellValues(iconComponentFor$, readOnly$)
+  const [editorDirection, iconComponentFor, readOnly] = useCellValues(editorDirection$, iconComponentFor$, readOnly$)
   const getCellKey = React.useMemo(() => {
     return (cell: Mdast.TableCell & { __cacheKey?: string }) => {
       cell.__cacheKey ??= uuidv4()
@@ -266,6 +271,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
   // remove tool cols in readOnly mode
   return (
     <table
+      dir={editorDirection}
       className={styles.tableEditor}
       onMouseOver={onTableMouseOver}
       onMouseLeave={() => {
@@ -277,8 +283,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
 
         {Array.from({ length: mdastNode.children[0].children.length }, (_, colIndex) => {
           const align = mdastNode.align ?? []
-          const currentColumnAlign = align[colIndex] ?? 'left'
-          const className = AlignToTailwindClassMap[currentColumnAlign]
+          const className = getAlignClassName(align[colIndex])
           return <col key={colIndex} className={className} />
         })}
 
@@ -402,7 +407,7 @@ const Cell: React.FC<Omit<CellProps, 'focus'>> = ({ align, ...props }) => {
   const { activeCell, setActiveCell } = props
   const isActive = activeCell?.[0] === props.colIndex && activeCell[1] === props.rowIndex
 
-  const className = AlignToTailwindClassMap[align ?? 'left']
+  const className = getAlignClassName(align)
 
   const CellElement = getCellType(props.rowIndex)
 
@@ -689,10 +694,16 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, iconComponentFor] = useCellValues(editorRootElementRef$, iconComponentFor$)
+  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
+    editorRootElementRef$,
+    editorDirection$,
+    iconComponentFor$
+  )
 
-  const insertColumnAt = React.useCallback(
-    (colIndex: number) => {
+  const insertColumnOnSide = React.useCallback(
+    (side: 'left' | 'right') => {
+      const insertAfter = editorDirection === 'rtl' ? side === 'left' : side === 'right'
+      const insertIndex = insertAfter ? colIndex + 1 : colIndex
       let inserted = false
       parentEditor.update(
         () => {
@@ -700,19 +711,19 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
           if (!currentTable) {
             return
           }
-          currentTable.insertColumnAt(colIndex)
+          currentTable.insertColumnAt(insertIndex)
           inserted = true
         },
         {
           onUpdate: () => {
             if (inserted) {
-              setActiveCellWithBoundaries([colIndex, 0])
+              setActiveCellWithBoundaries([insertIndex, 0])
             }
           }
         }
       )
     },
-    [parentEditor, setActiveCellWithBoundaries, tableKey]
+    [colIndex, editorDirection, parentEditor, setActiveCellWithBoundaries, tableKey]
   )
 
   const deleteColumnAt = React.useCallback(
@@ -752,13 +763,13 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
           sideOffset={5}
           side="top"
         >
-          <RadixToolbar.Root className={styles.tableColumnEditorToolbar}>
+          <RadixToolbar.Root dir={editorDirection} className={styles.tableColumnEditorToolbar}>
             <RadixToolbar.ToggleGroup
               className={styles.toggleGroupRoot}
               onValueChange={(value) => {
-                setColumnAlign(colIndex, value as Mdast.AlignType)
+                setColumnAlign(colIndex, (value || null) as Mdast.AlignType)
               }}
-              value={align ?? 'left'}
+              value={align ?? ''}
               type="single"
               aria-label={t('table.textAlignment', 'Text alignment')}
             >
@@ -774,13 +785,13 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
             </RadixToolbar.ToggleGroup>
             <RadixToolbar.Separator />
             <RadixToolbar.Button
-              onClick={insertColumnAt.bind(null, colIndex)}
+              onClick={insertColumnOnSide.bind(null, 'left')}
               title={t('table.insertColumnLeft', 'Insert a column to the left of this one')}
             >
               {iconComponentFor('insert_col_left')}
             </RadixToolbar.Button>
             <RadixToolbar.Button
-              onClick={insertColumnAt.bind(null, colIndex + 1)}
+              onClick={insertColumnOnSide.bind(null, 'right')}
               title={t('table.insertColumnRight', 'Insert a column to the right of this one')}
             >
               {iconComponentFor('insert_col_right')}
@@ -811,7 +822,11 @@ const RowEditor: React.FC<RowEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, iconComponentFor] = useCellValues(editorRootElementRef$, iconComponentFor$)
+  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
+    editorRootElementRef$,
+    editorDirection$,
+    iconComponentFor$
+  )
 
   const insertRowAt = React.useCallback(
     (rowIndex: number) => {
@@ -865,7 +880,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
           sideOffset={5}
           side="bottom"
         >
-          <RadixToolbar.Root className={styles.tableColumnEditorToolbar}>
+          <RadixToolbar.Root dir={editorDirection} className={styles.tableColumnEditorToolbar}>
             <RadixToolbar.Button
               onClick={insertRowAt.bind(null, rowIndex)}
               title={t('table.insertRowAbove', 'Insert a row above this one')}
