@@ -408,7 +408,8 @@ export const MDXEditor = React.forwardRef<MDXEditorMethods, MDXEditorProps>((pro
   const realmMethods = React.useRef<MDXEditorMethods | null>(null)
   const replayingRealmMethods = React.useRef<MDXEditorMethods | null>(null)
   const pendingMethodCalls = React.useRef<((methods: MDXEditorMethods) => void)[]>([])
-  const preReadyMarkdown = React.useRef(props.trim === false ? props.markdown : props.markdown.trim())
+  const initialMarkdown = (props.markdown as string | undefined) ?? ''
+  const preReadyMarkdown = React.useRef(props.trim === false ? initialMarkdown : initialMarkdown.trim())
   const callWhenReady = React.useCallback((call: (methods: MDXEditorMethods) => void) => {
     const methods = realmMethods.current
     if (methods && replayingRealmMethods.current === null) {
@@ -487,7 +488,7 @@ export const MDXEditor = React.forwardRef<MDXEditorMethods, MDXEditorProps>((pro
         corePlugin({
           contentEditableClassName: props.contentEditableClassName ?? '',
           spellCheck: props.spellCheck ?? true,
-          initialMarkdown: props.markdown,
+          initialMarkdown,
           onChange: props.onChange ?? noop,
           onBlur: props.onBlur ?? noop,
           toMarkdownOptions: props.toMarkdownOptions ?? DEFAULT_MARKDOWN_OPTIONS,

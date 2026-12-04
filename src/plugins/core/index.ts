@@ -1066,7 +1066,8 @@ export const corePlugin = realmPlugin<{
         params?.editorState === null
           ? null
           : () => {
-              const markdown = params?.initialMarkdown.trim() ?? ''
+              const initialMarkdown: string | undefined = params?.initialMarkdown
+              const markdown = initialMarkdown?.trim() ?? ''
               tryImportingMarkdown(r, $getRoot(), markdown)
             }
     })

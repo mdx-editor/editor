@@ -44,6 +44,18 @@ describe('markdown import export', () => {
     testIdenticalMarkdown('')
   })
 
+  it('handles undefined markdown gracefully', () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={ref} markdown={undefined as unknown as string} />)
+    expect(ref.current?.getMarkdown()).toEqual('')
+  })
+
+  it('handles undefined markdown gracefully when trim is false', () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={ref} markdown={undefined as unknown as string} trim={false} />)
+    expect(ref.current?.getMarkdown()).toEqual('')
+  })
+
   it('works with a simple paragraph', () => {
     testIdenticalMarkdown('Hello World')
   })
