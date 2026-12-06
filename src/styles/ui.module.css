@@ -173,6 +173,11 @@
   background-color: var(--baseBg);
   width: inherit;
 
+  @media (max-width: 768px) {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
   & div[role='separator'] {
     margin: var(--spacing-2) var(--spacing-1);
     border-inline-start: 1px solid var(--baseBorder);
