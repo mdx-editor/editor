@@ -26,6 +26,7 @@ import {
   toMarkdownOptions$,
   topAreaChildren$,
   Translation,
+  UnsafeHTMLTag,
   useTranslation,
   viewMode$,
   editorWrapperElementRef$
@@ -400,6 +401,13 @@ export interface MDXEditorProps {
    */
   suppressHtmlProcessing?: boolean
   /**
+   * HTML tags from {@link UNSAFE_HTML_TAGS} that the editor should render. By default, the editor renders these tags
+   * as a plain `div` or `span` placeholder, because they can run script or change the whole page. The markdown keeps them either way.
+   * Add a tag here only if you trust every author of the markdown. Event handler attributes, `srcdoc`,
+   * and URLs with unsafe schemes stay removed.
+   */
+  allowedUnsafeHtmlTags?: UnsafeHTMLTag[]
+  /**
    * Pass your own translation function if you want to localize the editor.
    */
   translation?: Translation
@@ -534,6 +542,7 @@ export const MDXEditor = React.forwardRef<MDXEditorMethods, MDXEditorProps>((pro
           readOnly: Boolean(props.readOnly),
           iconComponentFor: props.iconComponentFor ?? defaultIconComponentFor,
           suppressHtmlProcessing: props.suppressHtmlProcessing ?? false,
+          allowedUnsafeHtmlTags: props.allowedUnsafeHtmlTags ?? [],
           onError: props.onError ?? noop,
           translation: props.translation ?? defaultTranslation,
           trim: props.trim ?? true,

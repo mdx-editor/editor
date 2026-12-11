@@ -7,7 +7,9 @@ export const LexicalImageVisitor: LexicalExportVisitor<ImageNode, Mdast.Image> =
   visitLexicalNode({ mdastParent, lexicalNode, actions }) {
     // if the lexicalNode has height or width different than inherit, append it as an html
     if (lexicalNode.shouldBeSerializedAsElement()) {
-      const img = new Image()
+      // The rest attributes come from the markdown and can include onerror and srcset. An element
+      // of an inert document only serializes them; a live-document image would load and run them.
+      const img = document.implementation.createHTMLDocument('').createElement('img')
       if (lexicalNode.getHeight() !== 'inherit') {
         img.height = lexicalNode.getHeight() as number
       }

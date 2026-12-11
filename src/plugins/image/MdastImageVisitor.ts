@@ -22,9 +22,9 @@ export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
     return node.type === 'html' && node.value.trim().startsWith('<img')
   },
   visitNode({ mdastNode, lexicalParent }) {
-    const wrapper = document.createElement('div')
-    wrapper.innerHTML = mdastNode.value
-    const img = wrapper.querySelector('img')
+    // A DOMParser document is inert: unlike innerHTML on a live-document element, it does not load
+    // the image, so event handlers such as onerror cannot fire.
+    const img = new DOMParser().parseFromString(mdastNode.value, 'text/html').querySelector('img')
 
     if (!img) {
       throw new Error('Invalid HTML image')

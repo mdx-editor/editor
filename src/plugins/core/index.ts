@@ -63,6 +63,7 @@ import { noop } from '../../utils/fp'
 import type { JsxComponentDescriptor } from '../jsx'
 import { GenericHTMLNode } from './GenericHTMLNode'
 import { LexicalGenericHTMLVisitor } from './LexicalGenericHTMLNodeVisitor'
+import { registerAllowedUnsafeHtmlTags, UnsafeHTMLTag } from './htmlSanitization'
 import { LexicalLinebreakVisitor } from './LexicalLinebreakVisitor'
 import { LexicalParagraphVisitor } from './LexicalParagraphVisitor'
 import { LexicalRootVisitor } from './LexicalRootVisitor'
@@ -83,6 +84,7 @@ import { registerRealmCleanup } from '../../realmSession'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
+export { UNSAFE_HTML_TAGS, type UnsafeHTMLTag } from './htmlSanitization'
 
 export type AdditionalLexicalNode = KlassConstructor<typeof LexicalNode> | LexicalNodeReplacement
 
@@ -1002,6 +1004,7 @@ export const corePlugin = realmPlugin<{
   readOnly: boolean
   iconComponentFor: (name: IconKey) => React.ReactElement
   suppressHtmlProcessing?: boolean
+  allowedUnsafeHtmlTags?: UnsafeHTMLTag[]
   translation: Translation
   trim?: boolean
   lexicalTheme?: EditorThemeClasses
@@ -1077,6 +1080,7 @@ export const corePlugin = realmPlugin<{
               tryImportingMarkdown(r, $getRoot(), markdown)
             }
     })
+    registerAllowedUnsafeHtmlTags(newEditor, params?.allowedUnsafeHtmlTags ?? [])
 
     registerRealmCleanup(r, () => {
       newEditor.dispose()
