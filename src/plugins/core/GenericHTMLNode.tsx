@@ -2,6 +2,7 @@ import {
   $applyNodeReplacement,
   DOMConversionMap,
   DOMExportOutput,
+  EditorConfig,
   ElementNode,
   LexicalEditor,
   LexicalNode,
@@ -11,6 +12,7 @@ import {
 } from 'lexical'
 import { MdxJsxAttribute } from 'mdast-util-mdx-jsx'
 import { MdxNodeType, htmlTags } from './MdastHTMLNode'
+import { isHtmlTagRenderable, sanitizeHtmlAttributes } from './htmlSanitization'
 
 /**
  * All recognized HTML tags.
@@ -92,13 +94,19 @@ export class GenericHTMLNode extends ElementNode {
 
   // View
 
-  createDOM(): HTMLElement {
+  // The markdown can come from an untrusted author, so the view gets a sanitized copy of the
+  // element. __attributes stays unchanged, so the exported markdown matches the source.
+  createDOM(_config: EditorConfig, editor: LexicalEditor): HTMLElement {
     const tag = this.__tag
+    if (!isHtmlTagRenderable(tag, editor)) {
+      const placeholder = document.createElement(this.isInline() ? 'span' : 'div')
+      placeholder.setAttribute('data-mdx-blocked-tag', tag)
+      return placeholder
+    }
     const element = document.createElement(tag)
-    // take the attributes and apply them to the element
-    this.__attributes.forEach((attribute) => {
-      element.setAttribute(attribute.name, attribute.value as string)
-    })
+    for (const { name, value } of sanitizeHtmlAttributes(this.__attributes)) {
+      element.setAttribute(name, value)
+    }
     return element
   }
 

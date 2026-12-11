@@ -55,3 +55,15 @@ function getCssClass(node: GenericHTMLNode | null) {
   return (node?.getAttributes().find((attr) => attr.name === 'class')?.value as string) ?? ''
 }
 ```
+
+## Security
+
+The editor treats HTML in the markdown as untrusted. In the editor view, it removes event handler attributes (`onclick`, `onerror` and others), `srcdoc`, and URL attributes (`href`, `src`, `action` and others) whose scheme is not `http`, `https`, `mailto`, `sms` or `tel`. It does not render `script`, `iframe`, `object`, `embed`, `base`, `meta`, `link` and `style` elements; it renders a plain `div` or `span` with a `data-mdx-blocked-tag` attribute in their place, and their content stays editable. The markdown that the editor exports keeps the original HTML unchanged.
+
+If you trust every author of the markdown and need some of those elements in the view, for example video embeds, pass them to the `allowedUnsafeHtmlTags` prop. The attribute rules above still apply.
+
+```tsx
+<MDXEditor markdown={markdown} allowedUnsafeHtmlTags={['iframe']} />
+```
+
+The editor does not sanitize its output. Before you render the markdown from the editor anywhere else, sanitize the resulting HTML, for example with [DOMPurify](https://github.com/cure53/DOMPurify) or [rehype-sanitize](https://github.com/rehypejs/rehype-sanitize).
