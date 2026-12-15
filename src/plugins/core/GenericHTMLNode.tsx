@@ -104,7 +104,7 @@ export class GenericHTMLNode extends ElementNode {
       return placeholder
     }
     const element = document.createElement(tag)
-    for (const { name, value } of sanitizeHtmlAttributes(this.__attributes)) {
+    for (const { name, value } of sanitizeHtmlAttributes(this.__attributes, tag)) {
       element.setAttribute(name, value)
     }
     return element

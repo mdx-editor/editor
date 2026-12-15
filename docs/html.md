@@ -58,9 +58,18 @@ function getCssClass(node: GenericHTMLNode | null) {
 
 ## Security
 
-The editor treats HTML in the markdown as untrusted. In the editor view, it removes event handler attributes (`onclick`, `onerror` and others), `srcdoc`, and URL attributes (`href`, `src`, `action` and others) whose scheme is not `http`, `https`, `mailto`, `sms` or `tel`. It does not render `script`, `iframe`, `object`, `embed`, `base`, `meta`, `link` and `style` elements; it renders a plain `div` or `span` with a `data-mdx-blocked-tag` attribute in their place, and their content stays editable. The markdown that the editor exports keeps the original HTML unchanged.
+The editor treats HTML in the markdown as untrusted. The rules below apply to the editor view only. The markdown that the editor exports keeps the original HTML unchanged.
 
-If you trust every author of the markdown and need some of those elements in the view, for example video embeds, pass them to the `allowedUnsafeHtmlTags` prop. The attribute rules above still apply.
+- **Elements.** The editor does not render `script`, `iframe`, `object`, `embed`, `base`, `meta`, `link`, `style`, `form`, `input`, `button`, `select`, `textarea` and `dialog` elements. It renders a plain `div` or `span` with a `data-mdx-blocked-tag` attribute in their place, and their content stays editable. Form controls are in this list because a control in the editor becomes part of a form that contains the editor, and can submit it or add fields to it.
+- **Attributes.** The editor sets only the attributes from an allow list of presentation and structure attributes, such as `class`, `style`, `title`, `href`, `src`, `colspan`, `width`, and the `aria-*` attributes. It removes all other attributes. This includes event handlers (`onclick`, `onerror` and others), `srcdoc`, `id` and `name` (they can shadow elements of your page), `data-*` attributes and attributes that libraries such as htmx or Alpine act on, and the attributes that connect an element to a form (`form`, `formaction`, `action`, `for`).
+- **URLs.** The editor removes URL attributes (`href`, `src`, `poster`, `cite`, `data`) whose scheme is not `http`, `https`, `mailto`, `sms` or `tel`. It keeps `target` only when its value is `_blank`.
+- **Inline styles.** The editor keeps the `style` declarations that change how the content looks: text, font, color, background color, border, spacing, size and layout inside the content. It removes all other declarations, such as `position`, `z-index` and `opacity`, and each declaration that loads a resource with `url()`.
+- **Classes.** The editor keeps `class`, without the class names of its own UI. The CSS of your page applies to these classes. If your page has classes that position an element over the page (for example utility classes such as `fixed`), an author can use them.
+- **Remote content.** Media elements such as `video` and `audio` load their `http` and `https` sources when the document opens, as markdown images do. The server of that source sees the request.
+
+If your CSS selects elements in the editor by `id` or by a `data-*` attribute, use a class.
+
+If you trust every author of the markdown and need some of the blocked elements in the view, for example video embeds, pass them to the `allowedUnsafeHtmlTags` prop. The attribute rules above still apply. A `button` that you allow always gets `type="button"`, and an `input` cannot have the type `submit`, `image` or `reset`.
 
 ```tsx
 <MDXEditor markdown={markdown} allowedUnsafeHtmlTags={['iframe']} />

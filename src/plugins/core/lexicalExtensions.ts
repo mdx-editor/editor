@@ -22,6 +22,7 @@ import {
   TabNode,
   TextNode
 } from 'lexical'
+import { sanitizeStyle } from './htmlSanitization'
 
 export type EditorHistoryMode = 'none' | 'root-shared' | 'nested-shared' | 'nested-external' | 'table-local'
 
@@ -173,6 +174,19 @@ export function createExtensionEditor({
       )
     : () => undefined
 
+  // Markdown import keeps unsafe styles out of text nodes. Serialized state (the Lexical clipboard
+  // format, a custom initial state) can still carry one, and Lexical writes it to the DOM as it is.
+  const unregisterTextStyleSanitizer = editor.registerNodeTransform(TextNode, (node) => {
+    const style = node.getStyle()
+    if (style === '') {
+      return
+    }
+    const { css, dropped } = sanitizeStyle(style)
+    if (dropped) {
+      node.setStyle(css)
+    }
+  })
+
   const dispose = editor.dispose.bind(editor)
   let disposed = false
   editor.dispose = () => {
@@ -184,6 +198,7 @@ export function createExtensionEditor({
     availabilityTimers.clear()
     unregisterHistoryAvailability()
     unregisterHistoryFocusGuard()
+    unregisterTextStyleSanitizer()
     dispose()
   }
 

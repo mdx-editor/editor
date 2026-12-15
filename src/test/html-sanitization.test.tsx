@@ -2,8 +2,14 @@ import React from 'react'
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { createEditor } from 'lexical'
-import { MDXEditor, MDXEditorMethods, UnsafeHTMLTag } from '../'
-import { isHtmlTagRenderable, isSafeUrl, registerAllowedUnsafeHtmlTags, sanitizeHtmlAttributes } from '../plugins/core/htmlSanitization'
+import { MDXEditor, MDXEditorMethods, UnsafeHTMLTag, imagePlugin } from '../'
+import {
+  isHtmlTagRenderable,
+  isSafeUrl,
+  registerAllowedUnsafeHtmlTags,
+  sanitizeHtmlAttributes,
+  sanitizeStyle
+} from '../plugins/core/htmlSanitization'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
@@ -65,6 +71,81 @@ describe('sanitizeHtmlAttributes', () => {
       { name: 'open', value: '' }
     ])
   })
+
+  it('keeps only allowed attribute names', () => {
+    const names = (tag: string, attributes: [string, string][]) =>
+      sanitizeHtmlAttributes(
+        attributes.map(([name, value]) => ({ type: 'mdxJsxAttribute', name, value })),
+        tag
+      ).map(({ name, value }) => `${name}=${value}`)
+
+    expect(
+      names('div', [
+        ['id', 'hostForm'],
+        ['name', 'getElementById'],
+        ['data-action', 'click->x#y'],
+        ['x-init', 'alert(1)'],
+        ['hx-get', '/x'],
+        ['for', 'hostButton'],
+        ['form', 'hostForm'],
+        ['formaction', 'https://example.com'],
+        ['action', 'https://example.com'],
+        ['ping', 'https://example.com'],
+        ['aria-label', 'label'],
+        ['colspan', '2']
+      ])
+    ).toEqual(['aria-label=label', 'colspan=2'])
+  })
+
+  it('keeps allowed form controls from acting on a host form', () => {
+    const sanitize = (tag: string, type: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'type', value: type }], tag)
+
+    expect(sanitize('button', 'submit')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeHtmlAttributes([], 'button')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitize('input', ' Submit ')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitize('input', 'image')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitize('input', 'checkbox')).toEqual([{ name: 'type', value: 'checkbox' }])
+  })
+
+  it('keeps only the _blank target', () => {
+    const sanitize = (value: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'target', value }], 'a')
+
+    expect(sanitize('_blank')).toHaveLength(1)
+    expect(sanitize('hostFrame')).toEqual([])
+    expect(sanitize('_top')).toEqual([])
+  })
+})
+
+describe('sanitizeStyle', () => {
+  it('keeps a style that only changes how the content looks', () => {
+    expect(sanitizeStyle('color: red; font-weight: bold; text-align: center').dropped).toBe(false)
+  })
+
+  it.each([
+    'position: fixed; top: 0; left: 0',
+    'color: red; z-index: 10',
+    'opacity: 0',
+    'background-image: url(https://example.com/beacon)',
+    'list-style-image: url("https://example.com/beacon")',
+    '--custom: 1'
+  ])('drops declarations from %j', (style) => {
+    const { css, dropped } = sanitizeStyle(style)
+
+    expect(dropped).toBe(true)
+    expect(css).not.toMatch(/position|z-index|opacity|url|--custom/)
+  })
+
+  it.each(['margin: -2000px', 'margin-top: calc(0px - 2000px)'])('drops the negative margin %j', (style) => {
+    expect(sanitizeStyle(style).css).toBe('')
+  })
+
+  it('keeps a positive margin', () => {
+    expect(sanitizeStyle('margin: 4px').dropped).toBe(false)
+  })
+
+  it('keeps the allowed declarations next to a dropped one', () => {
+    expect(sanitizeStyle('color: red; position: fixed').css).toBe('color: red')
+  })
 })
 
 describe('isHtmlTagRenderable', () => {
@@ -100,16 +181,28 @@ describe('generic HTML rendering', () => {
     expect(markdown).toContain('href="javascript:window.__y=1"')
   })
 
-  it.each(['script', 'iframe', 'object', 'embed', 'base', 'meta', 'link', 'style'])(
-    'renders <%s> as an inert placeholder by default',
-    (tag) => {
-      const { html, markdown } = renderEditor(`<${tag} src="https://example.com/x"></${tag}>`)
+  it.each([
+    'script',
+    'iframe',
+    'object',
+    'embed',
+    'base',
+    'meta',
+    'link',
+    'style',
+    'form',
+    'input',
+    'button',
+    'select',
+    'textarea',
+    'dialog'
+  ])('renders <%s> as an inert placeholder by default', (tag) => {
+    const { html, markdown } = renderEditor(`<${tag} src="https://example.com/x"></${tag}>`)
 
-      expect(html).toContain(`data-mdx-blocked-tag="${tag}"`)
-      expect(html).not.toContain(`<${tag}`)
-      expect(markdown).toContain(`<${tag} src="https://example.com/x"`)
-    }
-  )
+    expect(html).toContain(`data-mdx-blocked-tag="${tag}"`)
+    expect(html).not.toContain(`<${tag}`)
+    expect(markdown).toContain(`<${tag} src="https://example.com/x"`)
+  })
 
   it('renders an allowed unsafe tag, still without unsafe attributes', () => {
     const { html } = renderEditor(
@@ -120,5 +213,39 @@ describe('generic HTML rendering', () => {
     expect(html).toContain('<iframe src="https://example.com/embed"')
     expect(html).not.toContain('javascript:')
     expect(html).not.toContain('srcdoc')
+  })
+
+  it('drops id, name and unsafe style declarations from the view and keeps them in the markdown', () => {
+    const source = '<div id="hostForm" name="getElementById" style="color: red; position: fixed">box</div>'
+    const { html, markdown } = renderEditor(source)
+
+    expect(html).toContain('style="color: red"')
+    expect(html).not.toMatch(/hostForm|getElementById|position/)
+    expect(markdown).toContain(source)
+  })
+
+  it('keeps an unsafe style of a style-only span out of the text node', () => {
+    const source = 'text <span style="position: fixed; color: red">styled</span>'
+    const { html, markdown } = renderEditor(source)
+
+    expect(html).toContain('color: red')
+    expect(html).not.toContain('position')
+    expect(markdown).toContain('<span style="position: fixed; color: red">styled</span>')
+  })
+
+  it('still uses a safe style-only span as a text style', () => {
+    const { html, markdown } = renderEditor('text <span style="color: red">styled</span>')
+
+    expect(html).toMatch(/<span style="color: red;?" data-lexical-text="true">styled/)
+    expect(markdown).toContain('<span style="color: red">styled</span>')
+  })
+
+  it('escapes a quote in the source of an exported image', () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={ref} markdown={`<img src='x" onerror="alert(1)' width="10" />`} plugins={[imagePlugin()]} />)
+    const markdown = ref.current?.getMarkdown() ?? ''
+
+    expect(markdown).toContain('src="x&quot; onerror=&quot;alert(1)"')
+    expect(markdown).not.toContain(' onerror="')
   })
 })

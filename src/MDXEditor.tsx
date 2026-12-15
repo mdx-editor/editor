@@ -402,9 +402,9 @@ export interface MDXEditorProps {
   suppressHtmlProcessing?: boolean
   /**
    * HTML tags from {@link UNSAFE_HTML_TAGS} that the editor should render. By default, the editor renders these tags
-   * as a plain `div` or `span` placeholder, because they can run script or change the whole page. The markdown keeps them either way.
-   * Add a tag here only if you trust every author of the markdown. Event handler attributes, `srcdoc`,
-   * and URLs with unsafe schemes stay removed.
+   * as a plain `div` or `span` placeholder, because they can run script, change the whole page, or take part in a form
+   * of the host page. The markdown keeps them either way.
+   * Add a tag here only if you trust every author of the markdown. The attribute, URL and inline style rules still apply.
    */
   allowedUnsafeHtmlTags?: UnsafeHTMLTag[]
   /**

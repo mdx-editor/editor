@@ -33,9 +33,14 @@ export const LexicalImageVisitor: LexicalExportVisitor<ImageNode, Mdast.Image> =
         }
       }
 
+      // The source is written as it is, so that `&` in a query string stays readable. Only the quote
+      // needs escaping: it would end the value and turn the rest of the source into new attributes.
+      const src = lexicalNode.getSrc().replace(/"/g, '&quot;')
+
       actions.appendToParent(mdastParent, {
         type: 'html',
-        value: img.outerHTML.replace(/>$/, ` src="${lexicalNode.getSrc()}" />`)
+        // A replacer function, because a replacement string would expand `$&` and similar patterns in the source.
+        value: img.outerHTML.replace(/>$/, () => ` src="${src}" />`)
       })
     } else {
       actions.appendToParent(mdastParent, {
