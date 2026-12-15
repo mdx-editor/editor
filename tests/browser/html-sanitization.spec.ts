@@ -157,9 +157,10 @@ test('pasted Lexical clipboard data gets the same sanitizing as markdown', async
     }
     const clipboardData = new DataTransfer()
     clipboardData.setData('application/x-lexical-editor', JSON.stringify(payload))
-    document
-      .querySelector('[contenteditable]')
-      ?.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+    // Firefox gives the handler an empty DataTransfer when the data comes through the constructor.
+    Object.defineProperty(paste, 'clipboardData', { value: clipboardData })
+    document.querySelector('[contenteditable]')?.dispatchEvent(paste)
   })
 
   const pastedText = page.getByText('pasted text')

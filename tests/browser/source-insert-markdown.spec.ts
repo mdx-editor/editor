@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 for (const mode of ['source', 'diff']) {
-  test(`insertMarkdown preserves ${mode} edits, selection, history and mode switches`, async ({ page }) => {
+  test(`insertMarkdown preserves ${mode} edits, selection, history and mode switches`, async ({ page, browserName }) => {
     const runtimeErrors: string[] = []
     page.on('pageerror', (error) => runtimeErrors.push(error.message))
     await page.goto('/?story=diff-source--insert-markdown&mode=preview')
@@ -15,7 +15,8 @@ for (const mode of ['source', 'diff']) {
     for (let index = 0; index < 7; index++) await editor.press('ArrowRight')
     const insert = page.getByRole('button', { name: 'Insert Markdown', exact: true })
     await insert.click()
-    await expect(insert).toBeFocused()
+    // WebKit on macOS does not move focus to a button on click.
+    if (!(browserName === 'webkit' && process.platform === 'darwin')) await expect(insert).toBeFocused()
     await expect(editor).toHaveText('Edited new content')
     await expect(page.getByLabel('Last change')).toHaveText('Edited new content')
     await page.getByRole('button', { name: 'Get Markdown', exact: true }).click()
