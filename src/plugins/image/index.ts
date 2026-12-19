@@ -686,6 +686,11 @@ function onDrop(event: DragEvent, editor: LexicalEditor, imageUploadHandler: Ima
   event.preventDefault()
   if (canDropImage(event)) {
     const range = getDragSelection(event)
+    // Dropping the image onto itself leaves it in place. The range is inside the node being moved,
+    // so it has no position to resolve once that node is removed.
+    if (range && editor.getElementByKey(node.getKey())?.contains(range.startContainer)) {
+      return true
+    }
     node.remove()
     const rangeSelection = $createRangeSelection()
     if (range !== null && range !== undefined) {
