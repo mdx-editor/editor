@@ -178,6 +178,8 @@ export class TableNode extends DecoratorNode<JSX.Element> {
       cellsClone.splice(colIndex, 1)
       table.children[rowIndex] = rowClone
     }
+
+    table.align?.splice(colIndex, 1)
   }
 
   insertRowAt(y: number): void {

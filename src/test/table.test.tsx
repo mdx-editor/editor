@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { $createParagraphNode, $createTextNode, $getRoot, $isParagraphNode, createEditor, type LexicalEditor } from 'lexical'
 import * as Mdast from 'mdast'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { RealmWithPlugins } from '../RealmWithPlugins'
 import { corePlugin, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
@@ -137,5 +137,38 @@ describe('table editor', () => {
     saveCell()
     expect(history.undoStack).toHaveLength(undoDepth + 1)
     expect(ref.current!.getMarkdown()).toContain('| cx |')
+  })
+})
+
+describe('table column deletion', () => {
+  beforeAll(() => {
+    // Radix popper measures its content with ResizeObserver, which jsdom does not implement.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      }
+    )
+  })
+  afterAll(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the alignment of the remaining columns', async () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={ref} markdown={'| a | b | c |\n| :- | :-: | -: |\n| 1 | 2 | 3 |'} plugins={[tablePlugin()]} />)
+    await waitFor(() => {
+      expect(screen.getAllByTitle('Column menu')).toHaveLength(3)
+    })
+
+    const trigger = screen.getAllByTitle('Column menu')[0]
+    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByTitle('Delete this column'))
+
+    await waitFor(() => {
+      expect(ref.current!.getMarkdown()).toBe('|  b  |  c |\n| :-: | -: |\n|  2  |  3 |')
+    })
   })
 })
