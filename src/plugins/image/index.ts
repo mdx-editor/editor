@@ -410,7 +410,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         editor.registerCommand<DragEvent>(
           DRAGSTART_COMMAND,
           (event) => {
-            return onDragStart(event)
+            return onDragStart(event, editor)
           },
           COMMAND_PRIORITY_HIGH
         ),
@@ -592,15 +592,20 @@ export const INSERT_IMAGE_COMMAND: LexicalCommand<InsertImagePayload> = createCo
 
 const TRANSPARENT_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
-function onDragStart(event: DragEvent): boolean {
-  const node = getImageNodeInSelection()
-  if (!node) {
+function onDragStart(event: DragEvent, editor: LexicalEditor): boolean {
+  const { target, dataTransfer } = event
+  if (!(target instanceof Node) || !dataTransfer) {
     return false
   }
-  const dataTransfer = event.dataTransfer
-  if (!dataTransfer) {
+  const sources = $getSelectedImages().filter((image) => {
+    const element = editor.getElementByKey(image.getKey())
+    // Firefox can report the enclosing link as the drag source for a linked image.
+    return element !== null && (element.contains(target) || (target instanceof HTMLAnchorElement && target.contains(element)))
+  })
+  if (sources.length !== 1) {
     return false
   }
+  const [node] = sources
   dataTransfer.setData('text/plain', '_')
   const img = document.createElement('img')
   img.src = TRANSPARENT_IMAGE
@@ -634,8 +639,7 @@ function onDragover(event: DragEvent, hasUploadHandler: boolean): boolean {
   }
 
   // handle moving images
-  const node = getImageNodeInSelection()
-  if (!node) {
+  if ($getSelectedImages().length === 0) {
     return false
   }
   if (!canDropImage(event)) {
@@ -673,8 +677,8 @@ function onDrop(event: DragEvent, editor: LexicalEditor, imageUploadHandler: Ima
     }
   }
 
-  const node = getImageNodeInSelection()
-  if (!node) {
+  const selectedImages = $getSelectedImages()
+  if (selectedImages.length === 0) {
     return false
   }
   const data = getDragImageData(event)
@@ -684,7 +688,8 @@ function onDrop(event: DragEvent, editor: LexicalEditor, imageUploadHandler: Ima
   }
 
   event.preventDefault()
-  if (canDropImage(event)) {
+  const node = selectedImages.find((image) => image.getKey() === data.key)
+  if (node && canDropImage(event)) {
     const range = getDragSelection(event)
     // Dropping the image onto itself leaves it in place. The range is inside the node being moved,
     // so it has no position to resolve once that node is removed.
@@ -702,14 +707,9 @@ function onDrop(event: DragEvent, editor: LexicalEditor, imageUploadHandler: Ima
   return true
 }
 
-function getImageNodeInSelection(): ImageNode | null {
+function $getSelectedImages(): ImageNode[] {
   const selection = $getSelection()
-  if (!$isNodeSelection(selection)) {
-    return null
-  }
-  const nodes = selection.getNodes()
-  const node = nodes[0]
-  return $isImageNode(node) ? node : null
+  return $isNodeSelection(selection) ? selection.getNodes().filter($isImageNode) : []
 }
 
 function getDragImageData(event: DragEvent): null | InsertImagePayload {
