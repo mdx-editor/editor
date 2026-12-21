@@ -71,7 +71,8 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
               $setSelection(null)
             })
           }
-        })
+        }),
+        EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })
       ]
       if (readOnly) {
         extensions.push(EditorState.readOnly.of(true))
