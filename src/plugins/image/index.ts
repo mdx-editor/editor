@@ -25,7 +25,8 @@ import {
   PASTE_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   getNearestEditorFromDOMNode,
-  createCommand
+  createCommand,
+  type PasteCommandType
 } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { registerRealmCleanup } from '../../realmSession'
@@ -431,9 +432,11 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         ),
         editor.registerCommand(
           PASTE_COMMAND,
-          (event: ClipboardEvent) => {
+          (event: PasteCommandType) => {
+            // Lexical also dispatches paste for beforeinput/keydown, which carry no clipboardData.
+            const clipboardData = 'clipboardData' in event ? event.clipboardData : null
             if (!theUploadHandler) {
-              let fromWeb = Array.from(event.clipboardData?.items ?? [])
+              let fromWeb = Array.from(clipboardData?.items ?? [])
               fromWeb = fromWeb.filter((i) => i.type.includes('text')) // Strip out the non-image bits
 
               if (!fromWeb.length || fromWeb.length === 0) {
@@ -442,7 +445,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
               return false // If from web, bail.
             }
 
-            const cbPayload = Array.from(event.clipboardData?.items ?? [])
+            const cbPayload = Array.from(clipboardData?.items ?? [])
             const isMixedPayload = cbPayload.some((item) => !item.type.includes('image'))
             if (isMixedPayload) return false
 

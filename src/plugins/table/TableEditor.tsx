@@ -518,7 +518,9 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
     // The existing cell toolbar listeners use this same priority and were
     // registered first, so they still receive the local reset notifications.
     const stopAvailabilityPropagation = mergeRegister(
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
       editor.registerCommand(CAN_UNDO_COMMAND, () => true, COMMAND_PRIORITY_CRITICAL),
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
       editor.registerCommand(CAN_REDO_COMMAND, () => true, COMMAND_PRIORITY_CRITICAL)
     )
     try {

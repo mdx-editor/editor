@@ -30,6 +30,7 @@ export const UndoRedo: React.FC = () => {
     if (activeEditor) {
       return mergeRegister(
         activeEditor.registerCommand<boolean>(
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
           CAN_UNDO_COMMAND,
           (payload) => {
             setCanUndo(payload)
@@ -38,6 +39,7 @@ export const UndoRedo: React.FC = () => {
           COMMAND_PRIORITY_CRITICAL
         ),
         activeEditor.registerCommand<boolean>(
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
           CAN_REDO_COMMAND,
           (payload) => {
             setCanRedo(payload)

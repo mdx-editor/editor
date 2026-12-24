@@ -163,6 +163,7 @@ describe('table persisted-content reconciliation', () => {
     blur(editor(2))
     const cellAvailability: boolean[] = []
     const removeCell = editor(2).registerCommand(
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
       CAN_UNDO_COMMAND,
       (value) => {
         cellAvailability.push(value)
@@ -173,6 +174,7 @@ describe('table persisted-content reconciliation', () => {
     const undoAvailability: boolean[] = []
     const redoAvailability: boolean[] = []
     const removeUndo = root.registerCommand(
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
       CAN_UNDO_COMMAND,
       (value) => {
         undoAvailability.push(value)
@@ -181,6 +183,7 @@ describe('table persisted-content reconciliation', () => {
       COMMAND_PRIORITY_CRITICAL
     )
     const removeRedo = root.registerCommand(
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
       CAN_REDO_COMMAND,
       (value) => {
         redoAvailability.push(value)

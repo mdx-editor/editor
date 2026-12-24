@@ -146,7 +146,9 @@ export function createExtensionEditor({
           // focused editor's baseline; otherwise sibling Undo skips edits.
           editorHistoryState.undoStack.push({ ...meaningfulEntry })
           editorHistoryState.redoStack = []
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
           editor.dispatchCommand(CAN_UNDO_COMMAND, true)
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
           editor.dispatchCommand(CAN_REDO_COMMAND, false)
           meaningfulHistoryEntries.set(editorHistoryState, current)
         } else {
@@ -164,7 +166,9 @@ export function createExtensionEditor({
           // so a focus switch observes changes made by a sibling/table editor.
           const timer = setTimeout(() => {
             availabilityTimers.delete(timer)
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
             editor.dispatchCommand(CAN_UNDO_COMMAND, editorHistoryState.undoStack.length > 0)
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- still dispatched in Lexical 0.54; moving to HistoryExtension signals is separate work
             editor.dispatchCommand(CAN_REDO_COMMAND, editorHistoryState.redoStack.length > 0)
           })
           availabilityTimers.add(timer)
