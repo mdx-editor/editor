@@ -94,3 +94,22 @@ describe('ordered list start (#471)', () => {
     expect(ref.current!.getMarkdown().trim()).toBe('7. x')
   })
 })
+
+describe('task items next to plain items', () => {
+  it('keeps plain items plain in a mixed list', () => {
+    expect(roundTrip('* note\n* [ ] todo\n* [x] done')).toBe('* note\n* [ ] todo\n* [x] done')
+  })
+
+  it('keeps the numbers of an ordered task list', () => {
+    expect(roundTrip('1. [ ] first\n2. second')).toBe('1. [ ] first\n2. second')
+  })
+
+  it('still reads an all-task list as a check list', () => {
+    expect(roundTrip('* [ ] a\n* [x] b')).toBe('* [ ] a\n* [x] b')
+  })
+
+  it('does not merge a mixed list into the task list that follows it', () => {
+    const markdown = '* note\n* [ ] todo\n\n1. [x] first\n2. second\n\n- [ ] only\n- [x] tasks'
+    expect(tree(roundTrip(markdown))).toEqual(tree(markdown))
+  })
+})

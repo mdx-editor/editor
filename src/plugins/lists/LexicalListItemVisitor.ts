@@ -1,4 +1,4 @@
-import { $isListItemNode, $isListNode, ListItemNode, ListNode } from '@lexical/list'
+import { $getTaskListItemChecked, $isListItemNode, $isListNode, ListItemNode, ListNode } from '@lexical/list'
 import * as Mdast from 'mdast'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 import { $isElementNode, $isTextNode, $isDecoratorNode, $isLineBreakNode } from 'lexical'
@@ -28,7 +28,8 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
       // nest the children in a paragraph for MDAST compatibility
       const listItem = actions.appendToParent(mdastParent, {
         type: 'listItem' as const,
-        checked: parentList.getListType() === 'check' ? Boolean(lexicalNode.getChecked()) : undefined,
+        checked:
+          parentList.getListType() === 'check' ? Boolean(lexicalNode.getChecked()) : $getTaskListItemChecked(lexicalNode) ?? undefined,
         spread: false,
         children: []
       }) as Mdast.ListItem

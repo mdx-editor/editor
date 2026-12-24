@@ -1,11 +1,18 @@
-import { $createListItemNode, ListNode } from '@lexical/list'
+import { $createListItemNode, $setTaskListItemChecked, ListNode } from '@lexical/list'
 import * as Mdast from 'mdast'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
 export const MdastListItemVisitor: MdastImportVisitor<Mdast.ListItem> = {
   testNode: 'listItem',
   visitNode({ mdastNode, actions, lexicalParent }) {
-    const isChecked = (lexicalParent as ListNode).getListType() === 'check' ? mdastNode.checked ?? false : undefined
-    actions.addAndStepInto($createListItemNode(isChecked))
+    if ((lexicalParent as ListNode).getListType() === 'check') {
+      actions.addAndStepInto($createListItemNode(mdastNode.checked ?? false))
+      return
+    }
+    const listItem = $createListItemNode()
+    actions.addAndStepInto(listItem)
+    if (typeof mdastNode.checked === 'boolean') {
+      $setTaskListItemChecked(listItem, mdastNode.checked)
+    }
   }
 }
