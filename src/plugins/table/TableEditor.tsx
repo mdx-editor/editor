@@ -365,7 +365,13 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
               {readOnly ||
                 (rowIndex === 0 && (
                   <th rowSpan={lexicalTable.getRowCount()} data-tool-cell={true}>
-                    <button type="button" className={styles.addColumnButton} onClick={addColumnToRight}>
+                    <button
+                      type="button"
+                      className={styles.addColumnButton}
+                      onClick={addColumnToRight}
+                      aria-label={t('table.addColumn', 'Add a column')}
+                      title={t('table.addColumn', 'Add a column')}
+                    >
                       {iconComponentFor('add_column')}
                     </button>
                   </th>
@@ -379,7 +385,13 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
           <tr>
             <th></th>
             <th colSpan={lexicalTable.getColCount()} data-tool-cell={true}>
-              <button type="button" className={styles.addRowButton} onClick={addRowToBottom}>
+              <button
+                type="button"
+                className={styles.addRowButton}
+                onClick={addRowToBottom}
+                aria-label={t('table.addRow', 'Add a row')}
+                title={t('table.addRow', 'Add a row')}
+              >
                 {iconComponentFor('add_row')}
               </button>
             </th>
@@ -425,6 +437,7 @@ const Cell: React.FC<Omit<CellProps, 'focus'>> = ({ align, ...props }) => {
 }
 
 const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, lexicalTable, contents, colIndex, rowIndex }) => {
+  const t = useTranslation()
   const tableKey = lexicalTable.getKey()
   const [
     importVisitors,
@@ -667,7 +680,11 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
 
   return (
     <LexicalExtensionEditorComposer initialEditor={editor}>
-      <RichTextPlugin contentEditable={<ContentEditable />} placeholder={<div></div>} ErrorBoundary={LexicalErrorBoundary} />
+      <RichTextPlugin
+        contentEditable={<ContentEditable ariaLabel={t('table.cellEditor', 'Table cell')} />}
+        placeholder={<div></div>}
+        ErrorBoundary={LexicalErrorBoundary}
+      />
 
       {tableCellEditorChildren.map((Child, index) => (
         <Child key={index} />

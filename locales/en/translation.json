@@ -58,7 +58,10 @@
     "rowMenu": "Row menu",
     "insertRowAbove": "Insert a row above this one",
     "insertRowBelow": "Insert a row below this one",
-    "deleteRow": "Delete this row"
+    "deleteRow": "Delete this row",
+    "addColumn": "Add a column",
+    "addRow": "Add a row",
+    "cellEditor": "Table cell"
   },
   "toolbar": {
     "blockTypes": {
@@ -116,12 +119,17 @@
   "codeBlock": {
     "language": "Code block language",
     "selectLanguage": "Select code block language",
-    "inlineLanguage": "Language"
+    "inlineLanguage": "Language",
+    "editor": "Code block"
   },
   "contentArea": {
-    "editableMarkdown": "editable markdown"
+    "editableMarkdown": "editable markdown",
+    "nestedEditor": "Component content"
   },
   "dialog": {
     "close": "Close dialog"
+  },
+  "jsxEditor": {
+    "editProperties": "Edit {{componentName}} properties"
   }
 }

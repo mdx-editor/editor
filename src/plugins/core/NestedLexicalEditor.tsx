@@ -33,7 +33,8 @@ import {
   nestedEditorChildren$,
   rootEditor$,
   historyState$,
-  usedLexicalNodes$
+  usedLexicalNodes$,
+  useTranslation
 } from '.'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
@@ -183,6 +184,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   const { parentEditor, mdastNode, lexicalNode, focusEmitter } = useNestedEditorContext<T>()
   const updateMdastNode = useMdastNodeUpdater<T>()
   const removeNode = useLexicalNodeRemove()
+  const t = useTranslation()
   const content = getContent(mdastNode)
   const realm = useRealm()
 
@@ -376,7 +378,11 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     <LexicalExtensionEditorComposer initialEditor={editor}>
       <RichTextPlugin
         contentEditable={
-          <ContentEditable {...contentEditableProps} className={classNames(styles.nestedEditor, contentEditableProps?.className)} />
+          <ContentEditable
+            ariaLabel={t('contentArea.nestedEditor', 'Component content')}
+            {...contentEditableProps}
+            className={classNames(styles.nestedEditor, contentEditableProps?.className)}
+          />
         }
         placeholder={null}
         ErrorBoundary={LexicalErrorBoundary}

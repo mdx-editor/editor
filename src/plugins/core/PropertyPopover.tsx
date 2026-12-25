@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 import styles from '../../styles/ui.module.css'
 
 import { useCellValue } from '@mdxeditor/gurx'
-import { iconComponentFor$ } from '.'
+import { iconComponentFor$, useTranslation } from '.'
 import { PopoverContent, PopoverPortal } from './ui/PopoverUtils'
 
 /**
@@ -29,6 +29,7 @@ export const PropertyPopover: React.FC<{
 }> = ({ title, properties, onChange }) => {
   const [open, setOpen] = React.useState(false)
   const iconComponentFor = useCellValue(iconComponentFor$)
+  const t = useTranslation()
 
   const { register, handleSubmit, reset } = useForm({ defaultValues: properties })
 
@@ -39,7 +40,11 @@ export const PropertyPopover: React.FC<{
         setOpen(v)
       }}
     >
-      <RadixPopover.Trigger className={styles.iconButton}>
+      <RadixPopover.Trigger
+        className={styles.iconButton}
+        aria-label={t('jsxEditor.editProperties', 'Edit {{componentName}} properties', { componentName: title })}
+        title={t('jsxEditor.editProperties', 'Edit {{componentName}} properties', { componentName: title })}
+      >
         <div>{iconComponentFor('settings')}</div>
       </RadixPopover.Trigger>
       <PopoverPortal>
