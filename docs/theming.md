@@ -23,7 +23,7 @@ The structural styling of the component is done through CSS module class names, 
 The editor UI (toolbar, dialogs, etc) colors and fonts are defined as CSS variables attached to the editor root element.
 The color variables follow the [Radix semantic aliasing](https://www.radix-ui.com/colors/docs/overview/aliasing#semantic-aliases) convention.
 
-The example below swaps the editor gray/blue colors with tomato/mauve. In addition, assigning the `dark-theme` class to the editor also flips it to dark mode (this is a feature of the Radix colors). 
+The example below swaps the editor gray/blue colors with tomato/mauve. In addition, assigning the `dark-theme` class to the editor also flips it to dark mode (this is a feature of the Radix colors). The same happens when an ancestor of the editor has the `dark` or `dark-theme` class, such as `<html class="dark">`. Assign the `light-theme` class to the editor to keep its colors light there.
 
 ```css
 @import url('@radix-ui/colors/tomato-dark.css');
