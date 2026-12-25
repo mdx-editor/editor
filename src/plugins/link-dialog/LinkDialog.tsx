@@ -223,21 +223,20 @@ export const LinkDialog: React.FC = () => {
   const removeLink = usePublisher(removeLink$)
 
   React.useEffect(() => {
-    const scrollContainer = contentEditableWrapperElement?.closest('.mdxeditor-root-contenteditable')
-    const update = () => {
+    const update = (event: Event) => {
+      if (event.target instanceof Element && !event.target.contains(contentEditableWrapperElement)) return
       activeEditor?.getEditorState().read(() => {
         publishWindowChange(true)
       })
     }
 
     window.addEventListener('resize', update)
-    window.addEventListener('scroll', update)
-    scrollContainer?.addEventListener('scroll', update)
+    // Element scroll events do not bubble. The host can scroll independently of the editor.
+    window.addEventListener('scroll', update, true)
 
     return () => {
       window.removeEventListener('resize', update)
-      window.removeEventListener('scroll', update)
-      scrollContainer?.removeEventListener('scroll', update)
+      window.removeEventListener('scroll', update, true)
     }
   }, [activeEditor, contentEditableWrapperElement, publishWindowChange])
 

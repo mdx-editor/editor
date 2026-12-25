@@ -24,9 +24,7 @@ test('keeps the link dialog anchored while the full-height editor scrolls', asyn
   const scroller = editor.locator('.mdxeditor-root-contenteditable')
   const link = editor.getByRole('link', { name: 'scroll target' })
 
-  await expect
-    .poll(() => scroller.evaluate((element) => element.scrollHeight > element.clientHeight))
-    .toBe(true)
+  await expect.poll(() => scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
 
   await link.click()
   const preview = page.getByTestId('link-dialog-preview')
@@ -48,3 +46,32 @@ test('keeps the link dialog anchored while the full-height editor scrolls', asyn
     })
     .toBe(true)
 })
+
+for (const layout of ['container-type:inline-size', 'transform:scale(0.8);transform-origin:top left']) {
+  test(`anchors the link preview in an offset host with ${layout}`, async ({ page }) => {
+    const editor = page.locator('.mdxeditor.mdxeditor-full-height')
+    await editor.evaluate((node, layout) => {
+      node.parentElement!.style.cssText = `margin:100px 0 0 120px;overflow:auto;${layout}`
+      node.style.flex = '0 0 100vh'
+    }, layout)
+    const link = editor.getByRole('link', { name: 'scroll target' })
+    await link.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const offsetError = async () => {
+      const target = await link.boundingBox()
+      const box = await dialog.boundingBox()
+      if (!target || !box) return Infinity
+      // Radix adds the 5px arrow to the configured 5px offset.
+      return Math.abs(box.y - target.y - target.height - 10)
+    }
+    await expect.poll(offsetError).toBeLessThan(2)
+    const scrollTop = await editor.evaluate((node) => {
+      const host = node.parentElement!
+      host.scrollTop += 30
+      return host.scrollTop
+    })
+    expect(scrollTop).toBeGreaterThan(0)
+    await expect.poll(offsetError).toBeLessThan(2)
+  })
+}

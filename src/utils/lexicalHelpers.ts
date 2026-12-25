@@ -50,60 +50,22 @@ export function getSelectedNode(selection: RangeSelection): TextNode | ElementNo
   }
 }
 
-const WILL_CHANGE_CONTAINING_BLOCK_PROPS = new Set(['transform', 'perspective', 'filter', 'backdrop-filter', 'contain', 'container-type'])
-const CONTAIN_VALUES_CREATING_CONTAINING_BLOCK = new Set(['layout', 'paint', 'strict', 'content'])
-
-/**
- * Finds the nearest ancestor element that creates a containing block for fixed/absolute positioned elements.
- * @see https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_display/Containing_block
- */
-function getFixedContainingBlock(element: HTMLElement | null): HTMLElement | null {
-  let current = element?.parentElement
-  while (current) {
-    const style = window.getComputedStyle(current)
-
-    const willChangeProps = style.willChange.split(',').map((v) => v.trim())
-    const hasRelevantWillChange = willChangeProps.some((prop) => WILL_CHANGE_CONTAINING_BLOCK_PROPS.has(prop))
-
-    const createsContainingBlock =
-      style.transform !== 'none' ||
-      style.perspective !== 'none' ||
-      style.filter !== 'none' ||
-      style.backdropFilter !== 'none' ||
-      CONTAIN_VALUES_CREATING_CONTAINING_BLOCK.has(style.contain) ||
-      style.containerType !== 'normal' ||
-      style.contentVisibility === 'auto' ||
-      hasRelevantWillChange
-
-    if (createsContainingBlock) {
-      return current
-    }
-    current = current.parentElement
-  }
-  return null
-}
-
-/**
- * The link dialog anchor is position: fixed, so coordinates must be relative to
- * the nearest fixed containing block (e.g. a transformed dialog) when one exists.
- */
-function adjustedRectangle(rect: Pick<DOMRect, 'top' | 'left' | 'width' | 'height'>, rootElement: HTMLElement) {
-  const fixedContainer = getFixedContainingBlock(rootElement)
-  if (fixedContainer) {
-    const containerRect = fixedContainer.getBoundingClientRect()
-    return {
-      top: Math.round(rect.top - containerRect.top),
-      left: Math.round(rect.left - containerRect.left),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height)
-    }
-  }
-
+function adjustedRectangle(rect: DOMRect, rootElement: HTMLElement) {
+  // The dialog anchor is a fixed child of the editor wrapper. Measure the same
+  // coordinate system because browsers disagree about size containers.
+  const wrapper = rootElement.closest('.mdxeditor') ?? rootElement.parentElement
+  const probe = rootElement.ownerDocument.createElement('span')
+  probe.style.cssText = 'all: initial; position: fixed; visibility: hidden; pointer-events: none; top: 0; left: 0; width: 1px; height: 1px'
+  wrapper?.append(probe)
+  const origin = probe.getBoundingClientRect()
+  probe.remove()
+  const scaleX = origin.width || 1
+  const scaleY = origin.height || 1
   return {
-    top: Math.round(rect.top),
-    left: Math.round(rect.left),
-    width: Math.round(rect.width),
-    height: Math.round(rect.height)
+    top: Math.round((rect.top - origin.top) / scaleY),
+    left: Math.round((rect.left - origin.left) / scaleX),
+    width: Math.round(rect.width / scaleX),
+    height: Math.round(rect.height / scaleY)
   }
 }
 
