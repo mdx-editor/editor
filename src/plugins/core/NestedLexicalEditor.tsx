@@ -17,6 +17,7 @@ import {
   COMMAND_PRIORITY_LOW
 } from 'lexical'
 import * as Mdast from 'mdast'
+import { toMarkdown } from 'mdast-util-to-markdown'
 import { Node } from 'unist'
 import React from 'react'
 import {
@@ -33,6 +34,7 @@ import {
   lexicalTheme$,
   nestedEditorChildren$,
   rootEditor$,
+  toMarkdownExtensions$,
   historyState$,
   usedLexicalNodes$,
   useTranslation
@@ -302,7 +304,16 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
           jsxIsAvailable,
           addImportStatements: false
         })
-        const updatedContent: Mdast.RootContent[] = block ? mdast.children : (mdast.children[0] as Mdast.Paragraph)!.children
+        // Inline editors can still receive several paragraphs from Enter or paste.
+        const updatedContent = block
+          ? mdast.children
+          : mdast.children.flatMap<Mdast.PhrasingContent>((child, index) => {
+              const content: Mdast.PhrasingContent[] =
+                child.type === 'paragraph' || child.type === 'heading'
+                  ? child.children
+                  : [{ type: 'text', value: toMarkdown(child, { extensions: realm.getValue(toMarkdownExtensions$) }).trim() }]
+              return index === 0 ? content : [{ type: 'text', value: ' ' }, ...content]
+            })
         const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode) as any, updatedContent as any)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
           return ($getNodeByKey(lexicalNode.getKey()) as DirectiveNode | LexicalJsxNode | null)?.getMdastNode()
@@ -319,7 +330,8 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     return mergeRegister(
       editor.registerCommand(
         FOCUS_COMMAND,
-        () => {
+        (_, origin) => {
+          if (origin !== editor) return false
           setEditorInFocus({ editorType: 'lexical', rootNode: lexicalNode, editorRef: editor })
           return false
         },
@@ -353,7 +365,8 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       ),
       editor.registerCommand(
         SELECTION_CHANGE_COMMAND,
-        () => {
+        (_, origin) => {
+          if (origin !== editor) return false
           setEditorInFocus({ editorType: 'lexical', rootNode: lexicalNode, editorRef: editor })
           return false
         },
@@ -375,6 +388,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     )
   }, [
     block,
+    realm,
     editor,
     exportVisitors,
     getUpdatedMdastNode,

@@ -93,8 +93,8 @@ function LazyImage({
   className: string | null
   imageRef: { current: null | HTMLImageElement }
   src: string
-  width: number | 'inherit'
-  height: number | 'inherit'
+  width: number | string
+  height: number | string
 }) {
   return (
     <img
@@ -297,13 +297,18 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
     return null
   }, [rest])
 
+  function displayDimension(name: 'width' | 'height', value: number | 'inherit') {
+    const literal = rest.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === name)
+    return value === 'inherit' && typeof literal?.value === 'string' ? literal.value : value
+  }
+
   return imageSource !== null ? (
     <React.Suspense fallback={ImagePlaceholderComponent ? <ImagePlaceholderComponent /> : null}>
       <div className={styles.imageWrapper} data-editor-block-type="image">
         <div draggable={draggable}>
           <LazyImage
-            width={width}
-            height={height}
+            width={displayDimension('width', width)}
+            height={displayDimension('height', height)}
             className={classNames(
               {
                 [styles.focusedImage]: isFocused

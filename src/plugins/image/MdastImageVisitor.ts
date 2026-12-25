@@ -18,6 +18,18 @@ export const MdastImageVisitor: MdastImportVisitor<Mdast.Image> = {
   }
 }
 
+function imageDimensions(width?: string, height?: string) {
+  const rest: MdxJsxTextElement['attributes'] = []
+  function parse(name: string, value?: string) {
+    if (value === undefined) return undefined
+    // The DOM dimension properties coerce units and wrap large integers.
+    if (/^\d+$/.test(value) && Number(value) <= 0xffffffff) return Number(value)
+    rest.push({ type: 'mdxJsxAttribute', name, value })
+    return undefined
+  }
+  return { width: parse('width', width), height: parse('height', height), rest }
+}
+
 export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
   testNode: (node) => {
     return node.type === 'html' && node.value.trim().startsWith('<img')
@@ -34,15 +46,12 @@ export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
     const src = img.src
     const altText = img.alt
     const title = img.title
-    const width = img.width
-    const height = img.height
 
     const image = $createImageNode({
       src: src || '',
       altText,
       title,
-      width: width || undefined,
-      height: height || undefined
+      ...imageDimensions(img.getAttribute('width') ?? undefined, img.getAttribute('height') ?? undefined)
     })
 
     if (lexicalParent.getType() === 'root') {
@@ -84,6 +93,7 @@ export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsx
     const height = getAttributeValue(mdastNode, 'height')
     const width = getAttributeValue(mdastNode, 'width')
 
+    const dimensions = imageDimensions(width, height)
     const rest = mdastNode.attributes.filter((a) => {
       return a.type === 'mdxJsxAttribute' && !['src', 'alt', 'title', 'height', 'width'].includes(a.name)
     })
@@ -92,9 +102,8 @@ export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsx
       src,
       altText,
       title,
-      width: width ? parseInt(width, 10) : undefined,
-      height: height ? parseInt(height, 10) : undefined,
-      rest
+      ...dimensions,
+      rest: [...dimensions.rest, ...rest]
     })
 
     if (lexicalParent.getType() === 'root') {

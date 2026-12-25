@@ -1,10 +1,16 @@
+import { runInNewContext } from 'node:vm'
 import React from 'react'
 import { describe, expect, it, test, vi } from 'vite-plus/test'
-import { codeBlockPlugin, codeMirrorPlugin, linkPlugin, MDXEditor, MDXEditorMethods, thematicBreakPlugin } from '../'
+import { importVisitors$, codeBlockPlugin, codeMirrorPlugin, linkPlugin, MDXEditor, MDXEditorMethods, thematicBreakPlugin } from '../'
 import { render } from '@testing-library/react'
 import { $getRoot, createEditor, ParagraphNode, TextNode } from 'lexical'
 import { QuoteNode } from '@lexical/rich-text'
-import { importMarkdownToLexical, type MarkdownParseOptions, type MdastImportVisitor } from '../importMarkdownToLexical'
+import {
+  importMdastTreeToLexical,
+  importMarkdownToLexical,
+  type MarkdownParseOptions,
+  type MdastImportVisitor
+} from '../importMarkdownToLexical'
 import { exportMarkdownFromLexical, type ExportMarkdownFromLexicalOptions } from '../exportMarkdownFromLexical'
 import { MdastRootVisitor } from '../plugins/core/MdastRootVisitor'
 import { MdastParagraphVisitor } from '../plugins/core/MdastParagraphVisitor'
@@ -405,4 +411,50 @@ describe('List parsing and serialization', () => {
     const exportedMarkdown = parseAndExport(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
+})
+
+it.each([true, false])('accepts a foreign tree without reordering visitors (frozen %s)', (frozen) => {
+  let visitors!: MarkdownParseOptions['visitors']
+  render(
+    <MDXEditor
+      markdown=""
+      plugins={[
+        {
+          postInit: (realm) => {
+            visitors = [...realm.getValue(importVisitors$)]
+          }
+        }
+      ]}
+    />
+  )
+  const visitNode = vi.fn((context: Parameters<typeof MdastTextVisitor.visitNode>[0]) => {
+    MdastTextVisitor.visitNode(context)
+  })
+  visitors.push({ ...MdastTextVisitor, priority: 100, visitNode })
+  const last = visitors.at(-1)!
+  if (frozen) Object.freeze(visitors)
+  const tree: Mdast.Root = { type: 'root', children: [] }
+  runInNewContext('tree.children = [{type:"paragraph",children:[{type:"text",value:"foreign"}]}]', { tree })
+  expect(tree.children).not.toBeInstanceOf(Array)
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      importMdastTreeToLexical({
+        root: $getRoot(),
+        visitors,
+        mdastRoot: tree,
+        directiveDescriptors: [],
+        jsxComponentDescriptors: [],
+        codeBlockEditorDescriptors: []
+      })
+      expect($getRoot().getTextContent()).toBe('foreign')
+    },
+    { discrete: true }
+  )
+  expect(visitNode).toHaveBeenCalledOnce()
+  expect(visitors.at(-1)).toBe(last)
 })

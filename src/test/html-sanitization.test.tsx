@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, expect, it } from 'vite-plus/test'
 import { render } from '@testing-library/react'
 import { createEditor } from 'lexical'
-import { MDXEditor, MDXEditorMethods, UnsafeHTMLTag, imagePlugin } from '../'
+import { MDXEditor, MDXEditorMethods, jsxPlugin, UnsafeHTMLTag, imagePlugin } from '../'
 import {
   isHtmlTagRenderable,
   isSafeUrl,
@@ -253,4 +253,12 @@ describe('generic HTML rendering', () => {
 it.each(['className', 'style'])('preserves nested spans when %s is not a string', (name) => {
   const markdown = `A <span ${name}><span ${name}="inner">word</span></span>`
   expect(renderEditor(markdown).markdown).toBe(markdown)
+})
+
+it.each(['u', 'code', 'sub', 'sup'])('keeps attributes on %s with and without JSX', (tag) => {
+  const markdown = 'A <' + tag + ' title="tip">word</' + tag + '> B'
+  expect(renderEditor(markdown).markdown).toBe(markdown)
+  const ref = React.createRef<MDXEditorMethods>()
+  render(<MDXEditor ref={ref} markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: [] })]} />)
+  expect(ref.current!.getMarkdown()).toBe(markdown)
 })

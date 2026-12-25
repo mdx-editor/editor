@@ -1,4 +1,5 @@
-import { $isListItemNode, $isListNode, ListItemNode, ListNode } from '@lexical/list'
+import { $isListItemNode, $isListNode, ListItemNode } from '@lexical/list'
+import { TaskMarkerNode } from './TaskMarkerNode'
 import * as Mdast from 'mdast'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 import { $isElementNode, $isTextNode, $isDecoratorNode, $isLineBreakNode } from 'lexical'
@@ -24,22 +25,22 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
         actions.visitChildren(lexicalNode, prevListItemNode)
       }
     } else {
-      const parentList = lexicalNode.getParent()! as ListNode
+      const marker = children.find((child) => child instanceof TaskMarkerNode)
       // nest the children in a paragraph for MDAST compatibility
       const listItem = actions.appendToParent(mdastParent, {
         type: 'listItem' as const,
-        checked: parentList.getListType() === 'check' ? Boolean(lexicalNode.getChecked()) : undefined,
+        checked: marker?.isChecked() ?? lexicalNode.getChecked(),
         spread: false,
         children: []
       }) as Mdast.ListItem
       let surroundingParagraph: Mdast.Paragraph | null = null
-      for (const child of lexicalNode.getChildren()) {
+      for (const child of children) {
         if ($isTextNode(child) || $isLineBreakNode(child) || (child.isInline() && ($isElementNode(child) || $isDecoratorNode(child)))) {
           surroundingParagraph ??= actions.appendToParent(listItem, {
             type: 'paragraph' as const,
             children: []
           }) as Mdast.Paragraph
-          actions.visit(child, surroundingParagraph)
+          if (child !== marker) actions.visit(child, surroundingParagraph)
         } else {
           surroundingParagraph = null
           actions.visit(child, listItem)

@@ -1,3 +1,4 @@
+import { $isTableNode } from '../plugins/table'
 import { act, render, waitFor } from '@testing-library/react'
 import {
   $isTextNode,
@@ -215,5 +216,70 @@ describe('table persisted-content reconciliation', () => {
     await waitFor(() => {
       expect({ text: cells()[2].textContent, markdown: ref.current!.getMarkdown() }).toEqual({ text: 'c', markdown: before })
     })
+  })
+})
+
+it.each([0, 1])('preserves pending edits and local history across insertion and deletion at row %i', async (row) => {
+  const { editor, parent, cells, ref } = await setup('| same | b |\n| - | - |\n| same | d |')
+  const original = editor(row * 2)
+  type(original, ' edited')
+  const shift = (insert: boolean) => {
+    parent.update(
+      () => {
+        const node = $getRoot().getFirstChild()
+        if (!$isTableNode(node)) throw Error('Missing table')
+        if (insert) node.insertRowAt(row)
+        else node.deleteRowAt(row)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  }
+  act(() => {
+    shift(true)
+    original.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+  })
+  expect(editor(row * 2 + 2)).toBe(original)
+  expect(cells()[row * 2 + 2]).toHaveTextContent('same edited')
+  expect(ref.current!.getMarkdown()).toContain('same edited')
+  act(() => {
+    shift(false)
+  })
+  expect(editor(row * 2)).toBe(original)
+  command(original)
+  await waitFor(() => {
+    expect(cells()[row * 2].textContent).toBe('same')
+  })
+  command(original, true)
+  await waitFor(() => {
+    expect(cells()[row * 2].textContent).toBe('same edited')
+  })
+})
+
+it('retains a body cell beyond the header width', async () => {
+  const { editor, ref } = await setup('| a |\n| - |\n| b | c | d |')
+  type(editor(3), ' edited')
+  blur(editor(3))
+  expect(ref.current!.getMarkdown()).toContain('d edited')
+})
+
+it('restores focus when a header cell moves into the body', async () => {
+  const { cells, parent } = await setup()
+  act(() => {
+    cells()[0].focus()
+  })
+  await waitFor(() => {
+    expect(cells()[0]).toHaveFocus()
+  })
+  act(() => {
+    parent.update(
+      () => {
+        const tableNode = $getRoot().getFirstChild()
+        if ($isTableNode(tableNode)) tableNode.insertRowAt(0)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  await waitFor(() => {
+    expect(cells()[2]).toHaveFocus()
   })
 })

@@ -736,3 +736,17 @@ it('hides the previous preview while a replacement loads and after it fails', as
   })
   expect(screen.queryByAltText('example')).toBeNull()
 })
+
+it.each([false, true])('renders literal dimensions without passing arbitrary attributes to the image (raw HTML %s)', async (suppress) => {
+  render(
+    <MDXEditor
+      markdown={'<img src="local.png" width="50%" height="auto" alt="preview" onerror="ignored" />'}
+      suppressHtmlProcessing={suppress}
+      plugins={[imagePlugin()]}
+    />
+  )
+  const image = await screen.findByAltText('preview')
+  expect(image).toHaveAttribute('width', '50%')
+  expect(image).toHaveAttribute('height', 'auto')
+  expect(image).not.toHaveAttribute('onerror')
+})

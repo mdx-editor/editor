@@ -30,3 +30,19 @@ it.each(['<img src={photo} width="12" />', 'Before <img src={photo} /> after', '
     expect(roundTrip(markdown)).toBe(markdown)
   }
 )
+
+it.each([false, true])('preserves literal image dimensions with suppressHtmlProcessing=%s', (suppress) => {
+  for (const width of ['auto', '50%', '12px', '0', '12']) {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(
+      <MDXEditor
+        ref={ref}
+        markdown={'<img src="photo.png" width="' + width + '" height="25%" />'}
+        suppressHtmlProcessing={suppress}
+        plugins={[imagePlugin()]}
+      />
+    )
+    expect(ref.current!.getMarkdown()).toContain('width="' + width + '"')
+    expect(ref.current!.getMarkdown()).toContain('height="25%"')
+  }
+})

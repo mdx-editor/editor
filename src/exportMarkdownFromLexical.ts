@@ -113,7 +113,7 @@ export interface ExportLexicalTreeOptions {
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
-  return (node as { children?: any[] }).children instanceof Array
+  return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
 export function exportLexicalTreeToMdast({
@@ -359,7 +359,7 @@ function convertUnderlineJsxToHtml(node: Mdast.Parent | Mdast.RootContent) {
     const nodeAsParent = node as Mdast.Parent
     const newChildren = [] as Mdast.RootContent[]
     nodeAsParent.children.forEach((child) => {
-      if (child.type === 'mdxJsxTextElement' && child.name === 'u') {
+      if (child.type === 'mdxJsxTextElement' && child.name === 'u' && child.attributes.length === 0) {
         newChildren.push({ type: 'html', value: '<u>' } as const, ...child.children, { type: 'html', value: '</u>' } as const)
       } else {
         newChildren.push(child)

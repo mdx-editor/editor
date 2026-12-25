@@ -17,7 +17,7 @@ import { $createTextNode } from 'lexical'
 function buildFormattingVisitors(tag: string, format: FORMAT): MdastImportVisitor<Mdast.RootContent>[] {
   return [
     {
-      testNode: (node) => node.type === 'mdxJsxTextElement' && node.name === tag,
+      testNode: (node) => node.type === 'mdxJsxTextElement' && node.name === tag && node.attributes.length === 0,
       visitNode({ actions, mdastNode, lexicalParent }) {
         actions.addFormatting(format)
         actions.visitChildren(mdastNode as MdxJsxTextElement, lexicalParent)

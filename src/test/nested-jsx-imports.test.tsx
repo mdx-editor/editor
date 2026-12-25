@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm'
+import { withComponentImport } from '../plugins/jsx/imports'
 import { describe, expect, it } from 'vite-plus/test'
 import { $getRoot, createEditor, type LexicalNode } from 'lexical'
 import type * as Mdast from 'mdast'
@@ -193,4 +195,13 @@ describe('imports from nested MDAST subtrees', () => {
       ])
     }
   })
+})
+
+it('collects a nested JSX binding from another realm without the root import pass', () => {
+  const parent = jsx('Parent')
+  const child = withComponentImport(jsx('Child'), { source: './child', defaultExport: true })
+  runInNewContext('parent.children=[child]', { parent, child })
+  expect(parent.children).not.toBeInstanceOf(Array)
+  const root = exportNodes(() => [$createLexicalJsxNode(parent)], [descriptor('Parent')], false)
+  expect(importValues(root).join('')).toContain('Child')
 })

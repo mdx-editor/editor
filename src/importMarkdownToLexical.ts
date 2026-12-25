@@ -130,7 +130,7 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
-  return (node as { children?: any[] }).children instanceof Array
+  return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
 const TEXT_BLOCK_TYPES = ['paragraph', 'heading', 'tableCell']
@@ -262,7 +262,7 @@ export function importMarkdownToLexical({
 }
 
 export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descriptors }: MdastTreeImportOptions): void {
-  visitors = visitors.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+  visitors = [...visitors].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
 
   function findVisitor(mdastNode: Mdast.Nodes, skipVisitors: Set<number> | null = null) {
     return visitors.find((visitor, index) => {

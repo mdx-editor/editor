@@ -9,7 +9,7 @@ export const LexicalJsxVisitor: LexicalExportVisitor<LexicalJsxNode, MdxJsxFlowE
   testLexicalNode: $isLexicalJsxNode,
   visitLexicalNode({ actions, mdastParent, lexicalNode }) {
     function traverseNestedJsxNodes(node: Mdast.Nodes) {
-      if ('children' in node && node.children instanceof Array) {
+      if ('children' in node && Array.isArray(node.children)) {
         node.children.forEach((child: Mdast.Nodes) => {
           if (isMdastJsxNode(child)) {
             actions.registerReferredComponent(child.name, getComponentImport(child))

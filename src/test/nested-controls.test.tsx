@@ -1,0 +1,201 @@
+import React from 'react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { it, expect, vi, afterEach, onTestFinished } from 'vite-plus/test'
+import { $getRoot, BLUR_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode } from 'lexical'
+import { Editing } from '../examples/nested-controls'
+import {
+  listsPlugin,
+  AdmonitionDirectiveDescriptor,
+  codeBlockPlugin,
+  codeMirrorPlugin,
+  ChangeAdmonitionType,
+  ChangeCodeMirrorLanguage,
+  MDXEditor,
+  toolbarPlugin,
+  jsxPlugin,
+  type MDXEditorMethods,
+  GenericJsxEditor,
+  directivesPlugin,
+  GenericDirectiveEditor
+} from '../'
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('allows toolbar controls to mount before a matching editor is focused', () => {
+  const { container } = render(
+    <MDXEditor
+      markdown="plain"
+      plugins={[
+        toolbarPlugin({
+          toolbarContents: () => (
+            <>
+              <ChangeAdmonitionType />
+              <ChangeCodeMirrorLanguage />
+            </>
+          )
+        })
+      ]}
+    />
+  )
+  expect(container.querySelector('[role=combobox]')).toBeNull()
+})
+
+it('closes the property editor when locked and discards unsubmitted values', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    }
+  )
+  render(<Editing />)
+  const trigger = screen.getAllByRole('button', { name: /edit tag properties/i })[0]
+  fireEvent.click(trigger)
+  fireEvent.change(await screen.findByDisplayValue('before'), { target: { value: 'not saved' } })
+  fireEvent.click(screen.getByText('Lock'))
+  expect(trigger).toBeDisabled()
+  expect(screen.queryByDisplayValue('not saved')).toBeNull()
+  fireEvent.click(screen.getByText('Unlock'))
+  fireEvent.click(trigger)
+  expect(await screen.findByDisplayValue('before')).toBeInTheDocument()
+})
+
+it.each(['Delete', 'Backspace'])('only removes an empty expression with %s', async (key) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor markdown="Hello {value} end" ref={ref} plugins={[jsxPlugin({ jsxComponentDescriptors: [] })]} />)
+  const input = screen.getByDisplayValue('value')
+  fireEvent.keyDown(input, { key })
+  expect(ref.current!.getMarkdown()).toContain('{value}')
+  await act(async () => {
+    await Promise.resolve()
+    fireEvent.change(input, { target: { value: '' } })
+  })
+  await act(async () => {
+    await Promise.resolve()
+    fireEvent.keyDown(input, { key })
+  })
+  expect(container.querySelector('input')).toBeNull()
+})
+
+it.each([':tag[first]', '<Tag>first</Tag>'])('keeps multiple inline paragraphs on blur and reimport for %s', async (content) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const component = (markdown: string) => (
+    <MDXEditor
+      markdown={markdown}
+      ref={ref}
+      plugins={[
+        directivesPlugin({
+          directiveDescriptors: [
+            { name: 'tag', testNode: (node) => node.name === 'tag', attributes: [], hasChildren: true, Editor: GenericDirectiveEditor }
+          ]
+        }),
+        jsxPlugin({ jsxComponentDescriptors: [{ name: 'Tag', kind: 'text', props: [], hasChildren: true, Editor: GenericJsxEditor }] })
+      ]}
+    />
+  )
+  const { unmount } = render(component('Before ' + content + ' after'))
+  const nested = getNearestEditorFromDOMNode(screen.getByText('first'))!
+  await act(async () => {
+    await Promise.resolve()
+    nested.update(
+      () => {
+        for (const text of ['second', 'third']) {
+          $getRoot().selectEnd().insertParagraph()
+          $getRoot().selectEnd().insertText(text)
+        }
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    nested.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+  })
+  const saved = ref.current!.getMarkdown()
+  expect(saved).toContain('first second third')
+  unmount()
+  render(component(saved))
+  expect(screen.getByText('first second third')).toBeInTheDocument()
+})
+
+it.each([
+  [':::note\ninner\n:::', 'Admonition type', 'Tip', '::::info\n:::tip\ninner\n:::\n::::'],
+  ['```js\ninner\n```', 'Code block language', 'TypeScript', ':::info\n```ts\ninner\n```\n:::']
+])('updates the correct owner when focusing %s inside a directive', async (inner, label, option, output) => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    }
+  )
+  Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] })
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect() })
+  onTestFinished(() => {
+    Reflect.deleteProperty(Range.prototype, 'getClientRects')
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  })
+  HTMLElement.prototype.scrollIntoView = vi.fn()
+  onTestFinished(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  })
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={'::::info\n' + inner + '\n::::'}
+      plugins={[
+        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
+        codeBlockPlugin(),
+        codeMirrorPlugin({ codeBlockLanguages: { js: 'JavaScript', ts: 'TypeScript' }, autoLoadLanguageSupport: false }),
+        toolbarPlugin({
+          toolbarContents: () => (
+            <>
+              <ChangeAdmonitionType />
+              <ChangeCodeMirrorLanguage />
+            </>
+          )
+        })
+      ]}
+    />
+  )
+  const code = container.querySelector<HTMLElement>('.cm-content')
+  if (code) {
+    fireEvent.focus(code)
+  } else {
+    const nested = getNearestEditorFromDOMNode(screen.getByText('inner'))!
+    act(() => {
+      nested.dispatchCommand(SELECTION_CHANGE_COMMAND, undefined)
+    })
+  }
+  const trigger = await screen.findByRole('combobox', { name: label })
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' })
+  await waitFor(() => {
+    expect(ref.current!.getMarkdown()).toBe(output)
+  })
+})
+
+it.each(['Backspace', 'button'])('commits task toggles and code block removal via %s to the enclosing directive', async (action) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={':::note\n* plain\n* [ ] task\n\n```js\n```\n:::'}
+      plugins={[
+        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
+        listsPlugin(),
+        codeBlockPlugin(),
+        codeMirrorPlugin({ codeBlockLanguages: { js: 'JavaScript' }, autoLoadLanguageSupport: false })
+      ]}
+    />
+  )
+  fireEvent.click(screen.getByRole('checkbox'))
+  await waitFor(() => {
+    expect(ref.current!.getMarkdown()).toContain('[x] task')
+  })
+  if (action === 'button') fireEvent.click(screen.getByTitle('Delete code block'))
+  else fireEvent.keyDown(container.querySelector('.cm-content')!, { key: 'Backspace' })
+  await waitFor(() => {
+    expect(ref.current!.getMarkdown()).not.toContain('```')
+  })
+})

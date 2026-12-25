@@ -10,6 +10,7 @@ import {
 } from 'lexical'
 import * as Mdast from 'mdast'
 import React, { JSX } from 'react'
+import { uuidv4 } from '../../utils/uuid4'
 import { noop } from '../../utils/fp'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import { TableEditor } from './TableEditor'
@@ -50,6 +51,12 @@ export class TableNode extends DecoratorNode<JSX.Element> {
   /** @internal */
   __mdastNode: Mdast.Table
 
+  // Keys follow logical rows and columns through history without entering the Markdown tree.
+  /** @internal */
+  __rowKeys: string[]
+  /** @internal */
+  __columnKeys: string[]
+
   /** @internal */
   focusEmitter = coordinatesEmitter()
 
@@ -60,7 +67,11 @@ export class TableNode extends DecoratorNode<JSX.Element> {
 
   /** @internal */
   static clone(node: TableNode): TableNode {
-    return new TableNode(structuredClone(node.__mdastNode), node.__key)
+    const clone = new TableNode(undefined, node.__key)
+    clone.__mdastNode = structuredClone(node.__mdastNode)
+    clone.__rowKeys = [...node.__rowKeys]
+    clone.__columnKeys = [...node.__columnKeys]
+    return clone
   }
 
   /** @internal */
@@ -107,7 +118,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
    * Returns the number of columns in the table.
    */
   getColCount(): number {
-    return this.__mdastNode.children[0]?.children.length || 0
+    return this.__columnKeys.length
   }
 
   /**
@@ -117,6 +128,11 @@ export class TableNode extends DecoratorNode<JSX.Element> {
   constructor(mdastNode?: Mdast.Table, key?: NodeKey) {
     super(key)
     this.__mdastNode = mdastNode ?? { type: 'table', children: [] }
+    this.__rowKeys = this.__mdastNode.children.map(() => uuidv4())
+    this.__columnKeys = Array.from(
+      { length: this.__mdastNode.children.reduce((count, row) => Math.max(count, row.children.length), 0) },
+      () => uuidv4()
+    )
   }
 
   /** @internal */
@@ -151,6 +167,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
 
   insertColumnAt(colIndex: number): void {
     const self = this.getWritable()
+    self.__columnKeys.splice(colIndex, 0, uuidv4())
     const table = self.__mdastNode
     for (let rowIndex = 0; rowIndex < table.children.length; rowIndex++) {
       const row = table.children[rowIndex]
@@ -178,6 +195,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
       table.children[rowIndex] = rowClone
     }
 
+    self.__columnKeys.splice(colIndex, 1)
     table.align?.splice(colIndex, 1)
   }
 
@@ -188,6 +206,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
       type: 'tableRow',
       children: Array.from({ length: this.getColCount() }, () => structuredClone(EMPTY_CELL))
     }
+    self.__rowKeys.splice(y, 0, uuidv4())
     table.children.splice(y, 0, newRow)
   }
 
@@ -196,7 +215,9 @@ export class TableNode extends DecoratorNode<JSX.Element> {
       this.selectNext()
       this.remove()
     } else {
-      this.getWritable().__mdastNode.children.splice(rowIndex, 1)
+      const self = this.getWritable()
+      self.__rowKeys.splice(rowIndex, 1)
+      self.__mdastNode.children.splice(rowIndex, 1)
     }
   }
 

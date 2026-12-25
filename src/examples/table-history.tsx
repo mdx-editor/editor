@@ -48,3 +48,7 @@ export function CommittedCells() {
     </>
   )
 }
+
+export function UnequalRows() {
+  return <MDXEditor markdown={'| a |\n| - |\n| b | c | d |'} plugins={[tablePlugin()]} />
+}

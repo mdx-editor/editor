@@ -1,12 +1,12 @@
 import { EditorView, ViewPlugin } from '@codemirror/view'
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { $getRoot, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
 import { codeBlockPlugin, $isCodeBlockNode } from '../plugins/codeblock'
 import { codeMirrorPlugin, type CodeBlockLanguageSupport } from '../plugins/codemirror'
-import { rootEditor$ } from '../plugins/core'
+import { editorInFocus$, rootEditor$ } from '../plugins/core'
 
 const loaders = vi.hoisted(() => ({ first: vi.fn(), second: vi.fn() }))
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect')
@@ -31,6 +31,7 @@ function deferredSupport() {
 
 function renderCodeBlock() {
   let editor!: LexicalEditor
+  let focused!: () => string | undefined
   const created: EditorView[] = []
   const destroyed: EditorView[] = []
   const lifecycle = ViewPlugin.define((view) => {
@@ -43,7 +44,12 @@ function renderCodeBlock() {
       plugins={[
         codeBlockPlugin(),
         codeMirrorPlugin({ codeBlockLanguages: { first: 'First', second: 'Second' }, codeMirrorExtensions: [lifecycle] }),
-        { postInit: (realm) => (editor = realm.getValue(rootEditor$)!) }
+        {
+          postInit: (realm) => {
+            editor = realm.getValue(rootEditor$)!
+            focused = () => realm.getValue(editorInFocus$)?.editorType
+          }
+        }
       ]}
     />
   )
@@ -61,7 +67,7 @@ function renderCodeBlock() {
       )
     })
   }
-  return { ...result, editor, created, destroyed, setLanguage }
+  return { ...result, editor, focused, created, destroyed, setLanguage }
 }
 
 beforeEach(() => {
@@ -185,4 +191,54 @@ it('keeps the mounted code view in sync with Lexical undo and redo across select
   })
   expect(view.state.doc.toString()).toBe('changed')
   expect(created).toHaveLength(1)
+})
+
+it('binds focus and boundary keys even after a slow language load', async () => {
+  const first = deferredSupport()
+  loaders.first.mockReturnValue(first.promise)
+  const { created, focused, editor } = renderCodeBlock()
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    first.resolve({ extension: [] })
+    await first.promise
+  })
+  const view = created[0]
+  fireEvent.focus(view.contentDOM)
+  expect(focused()).toBe('codeblock')
+  act(() => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length } })
+  })
+  await act(async () => {
+    fireEvent.keyDown(view.contentDOM, { key: 'Backspace' })
+    await Promise.resolve()
+  })
+  expect(editor.read(() => $isCodeBlockNode($getRoot().getFirstChild()))).toBe(false)
+})
+
+it('adds, replaces and removes extensions without replacing the document or selection', () => {
+  const component = (label?: string) => (
+    <MDXEditor
+      markdown={'```first\ntext\n```'}
+      plugins={[
+        codeBlockPlugin(),
+        codeMirrorPlugin({
+          codeBlockLanguages: { first: 'First' },
+          autoLoadLanguageSupport: false,
+          codeMirrorExtensions: label ? [EditorView.contentAttributes.of({ 'data-label': label })] : []
+        })
+      ]}
+    />
+  )
+  const { container, rerender } = render(component())
+  const view = EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-content')!)!
+  act(() => {
+    view.dispatch({ changes: { from: 4, insert: '!' }, selection: { anchor: 3 } })
+  })
+  for (const label of ['first', 'next', undefined]) {
+    rerender(component(label))
+    expect(container.querySelector('.cm-content')).toBe(view.contentDOM)
+    expect(view.contentDOM.dataset.label).toBe(label)
+    expect(view.state.doc.toString()).toBe('text!')
+    expect(view.state.selection.main.head).toBe(3)
+  }
 })

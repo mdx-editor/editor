@@ -6,7 +6,7 @@ import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
 import { iconComponentFor$, readOnly$, useTranslation } from '../core'
 
 import { languages } from '@codemirror/language-data'
-import { Annotation, EditorState, Extension, Prec, Transaction } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, Extension, Prec, Transaction } from '@codemirror/state'
 import { EditorView, lineNumbers, keymap } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
 import { basicLight } from 'cm6-theme-basic-light'
@@ -19,16 +19,18 @@ import {
   codeMirrorExtensions$,
   getCodeBlockLanguageSelectData
 } from '.'
+import { changeCodeBlockLanguage, removeCodeBlock } from './codeBlockActions'
 import { useCodeMirrorRef } from './useCodeMirrorRef'
 import { Select } from '../toolbar/primitives/select'
 
 export const COMMON_STATE_CONFIG_EXTENSIONS: Extension[] = []
 
+const customExtensions = new Compartment()
 const fromLexical = Annotation.define<boolean>()
 
 export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: CodeBlockEditorProps) => {
   const t = useTranslation()
-  const { parentEditor, lexicalNode } = useCodeBlockEditorContext()
+  const { parentEditor, setCode } = useCodeBlockEditorContext()
   const [readOnly, codeMirrorExtensions, autoLoadLanguageSupport, iconComponentFor, codeBlockLanguages] = useCellValues(
     readOnly$,
     codeMirrorExtensions$,
@@ -37,9 +39,10 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     codeBlockLanguages$
   )
 
-  const codeMirrorRef = useCodeMirrorRef(nodeKey, language, focusEmitter)
-  const { setCode } = useCodeBlockEditorContext()
-  const editorViewRef = React.useRef<EditorView | null>(null)
+  const { editorViewRef, bindView } = useCodeMirrorRef(nodeKey, focusEmitter)
+  const canonical = codeBlockLanguages.keyMap[language] ?? language
+  const providedSupport = codeBlockLanguages.supportMap[canonical]?.extension
+  const latestExtensions = React.useRef(codeMirrorExtensions)
   const elRef = React.useRef<HTMLDivElement | null>(null)
 
   const { value: selectValue, items: selectItems } = React.useMemo(
@@ -51,8 +54,15 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
   const latestCode = React.useRef(code)
   React.useLayoutEffect(() => {
     setCodeRef.current = setCode
-    codeMirrorRef.current = { getCodemirror: () => editorViewRef.current }
-  }, [codeMirrorRef, setCode])
+  }, [setCode])
+
+  React.useLayoutEffect(() => {
+    const previous = latestExtensions.current
+    latestExtensions.current = codeMirrorExtensions
+    if (previous.length === codeMirrorExtensions.length && previous.every((extension, index) => extension === codeMirrorExtensions[index]))
+      return
+    editorViewRef.current?.dispatch({ effects: customExtensions.reconfigure(codeMirrorExtensions) })
+  }, [codeMirrorExtensions, editorViewRef])
 
   React.useLayoutEffect(() => {
     // Undo and redo can replace the Lexical node while this view stays mounted.
@@ -65,14 +75,14 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
         filter: false
       })
     }
-  }, [code])
+  }, [code, editorViewRef])
 
   React.useEffect(() => {
     const el = elRef.current!
     let disposed = false
+    let unbind: (() => void) | undefined
     void (async () => {
       const extensions = [
-        ...codeMirrorExtensions,
         basicSetup,
         basicLight,
         lineNumbers(),
@@ -91,14 +101,10 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
           }
         })
       ]
-      if (readOnly) {
-        extensions.push(EditorState.readOnly.of(true))
-      }
+
       if (language !== '') {
-        const canonical = codeBlockLanguages.keyMap[language] ?? language
-        const providedSupport = codeBlockLanguages.supportMap[canonical]
         if (providedSupport) {
-          extensions.push(providedSupport.extension)
+          extensions.push(providedSupport)
         } else if (autoLoadLanguageSupport) {
           const languageData = languages.find((l) => {
             return l.name === language || l.alias.includes(language) || l.extensions.includes(language)
@@ -121,21 +127,22 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       }
       extensions.push(Prec.lowest(EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })))
       el.innerHTML = ''
-      editorViewRef.current = new EditorView({
+      extensions.unshift(customExtensions.of(latestExtensions.current))
+      if (readOnly) extensions.unshift(Prec.highest(EditorState.readOnly.of(true)))
+      const view = new EditorView({
         parent: el,
         state: EditorState.create({ doc: latestCode.current, extensions })
       })
 
+      unbind = bindView(view)
       el.addEventListener('keydown', stopPropagationHandler)
     })()
     return () => {
       disposed = true
-      editorViewRef.current?.destroy()
-      editorViewRef.current = null
+      unbind?.()
       el.removeEventListener('keydown', stopPropagationHandler)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly, language, ...codeMirrorExtensions])
+  }, [readOnly, language, providedSupport, autoLoadLanguageSupport, t, parentEditor, bindView])
 
   return (
     <div className={styles.codeMirrorWrapper}>
@@ -144,14 +151,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
           disabled={readOnly}
           value={selectValue}
           onChange={(nextLanguage) => {
-            parentEditor.update(() => {
-              lexicalNode.setLanguage(nextLanguage === EMPTY_VALUE ? '' : nextLanguage)
-              setTimeout(() => {
-                parentEditor.update(() => {
-                  lexicalNode.getLatest().select()
-                })
-              })
-            })
+            changeCodeBlockLanguage(parentEditor, nodeKey, nextLanguage === EMPTY_VALUE ? '' : nextLanguage)
           }}
           triggerTitle={t('codeBlock.selectLanguage', 'Select code block language')}
           placeholder={t('codeBlock.inlineLanguage', 'Language')}
@@ -164,9 +164,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
           title={t('codeblock.delete', 'Delete code block')}
           onClick={(e) => {
             e.preventDefault()
-            parentEditor.update(() => {
-              lexicalNode.remove()
-            })
+            removeCodeBlock(parentEditor, nodeKey)
           }}
         >
           {iconComponentFor('delete_small')}

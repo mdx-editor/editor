@@ -1,8 +1,10 @@
-import { act, render } from '@testing-library/react'
+import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
+import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
+import { act, fireEvent, render } from '@testing-library/react'
 import React from 'react'
 import type * as Mdast from 'mdast'
 import { describe, expect, it } from 'vite-plus/test'
-import { $createListItemNode, $createListNode } from '@lexical/list'
+import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
 import { $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
@@ -93,4 +95,92 @@ describe('ordered list start (#471)', () => {
     })
     expect(ref.current!.getMarkdown().trim()).toBe('7. x')
   })
+})
+
+it.each([
+  '* plain\n* [x] task',
+  '* [ ] task\n* plain',
+  '4. [x] task\n5. plain',
+  '2. [ ] task\n3. [x] done',
+  '1. parent\n\n   5. [x] task\n   6. plain'
+])('keeps task membership and numbering in %s', (markdown) => {
+  const parse = (source: string) =>
+    fromMarkdown(source, { extensions: [gfmTaskListItem()], mdastExtensions: [gfmTaskListItemFromMarkdown()] })
+  const result = roundTrip(roundTrip(markdown))
+  expect(JSON.stringify(parse(result), (k, v: unknown) => (k === 'position' ? undefined : v))).toEqual(
+    JSON.stringify(parse(markdown), (k, v: unknown) => (k === 'position' ? undefined : v))
+  )
+})
+it('can toggle the task in a mixed list without changing its sibling', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { getByRole } = render(<MDXEditor ref={ref} markdown={'3. plain\n4. [ ] task'} plugins={[listsPlugin()]} />)
+  await act(async () => {
+    fireEvent.click(getByRole('checkbox'))
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe('3. plain\n4. [x] task')
+})
+
+it('keeps task state when editing ordered item text', () => {
+  let editor!: LexicalEditor
+  const ref = React.createRef<MDXEditorMethods>()
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={'5. [x] first\n6. second'}
+      plugins={[
+        listsPlugin(),
+        {
+          postInit: (r) => {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  act(() => {
+    editor.update(
+      () => {
+        const list = $getRoot().getFirstChild()
+        if (!$isListNode(list)) throw Error('Missing list')
+        const text = list.getFirstChild()?.getLatest()
+        if (!$isListItemNode(text)) throw Error('Missing item')
+        text.getFirstChildOrThrow().insertBefore($createTextNode('prefix '))
+        text.append($createTextNode(' edited'))
+      },
+      { discrete: true }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('5. [x] prefix first edited\n6. second')
+})
+
+it('transfers mixed task state when the whole list becomes a checklist', async () => {
+  let editor!: LexicalEditor
+  const ref = React.createRef<MDXEditorMethods>()
+  const { getAllByRole } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={'* [x] first\n* second'}
+      plugins={[
+        listsPlugin(),
+        {
+          postInit: (r) => {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  await act(async () => {
+    editor.update(
+      () => {
+        $getRoot().getFirstDescendant()?.insertBefore($createTextNode('prefix ')).selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(getAllByRole('checkbox')).toHaveLength(2)
+  expect(ref.current!.getMarkdown()).toBe('* [x] prefix first\n* [ ] second')
 })
