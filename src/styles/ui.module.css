@@ -153,8 +153,7 @@
 }
 
 :where(.editorWrapper:has(> .toolbarRoot)) {
-  container: mdxeditor / inline-size;
-  /* Inline containment removes the content width that would otherwise size a flex item. */
+  min-width: 0;
   width: 100%;
   box-sizing: border-box;
 }
@@ -189,10 +188,8 @@
   }
 }
 
-@container mdxeditor (max-width: 768px) {
-  .toolbarRoot {
-    flex-wrap: wrap;
-  }
+.toolbarRoot[data-narrow] {
+  flex-wrap: wrap;
 }
 
 .readOnlyToolbarRoot {

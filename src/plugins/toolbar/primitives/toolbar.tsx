@@ -12,8 +12,23 @@ import { useCellValue } from '@mdxeditor/gurx'
  */
 export const Root: React.FC<{ readOnly: boolean; children: React.ReactNode; className?: string }> = ({ readOnly, children, className }) => {
   const direction = useCellValue(editorDirection$)
+  const toolbarRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const toolbar = toolbarRef.current
+    const editor = toolbar?.parentElement
+    if (!toolbar || !editor || typeof ResizeObserver === 'undefined') return undefined
+    // CSS size containment collapses editors inside content-sized dialogs.
+    const observer = new ResizeObserver(([entry]) => {
+      toolbar.toggleAttribute('data-narrow', entry.contentRect.width <= 768)
+    })
+    observer.observe(editor)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
   return (
     <RadixToolbar.Root
+      ref={toolbarRef}
       dir={direction}
       className={classNames('mdxeditor-toolbar', styles.toolbarRoot, { [styles.readOnlyToolbarRoot]: readOnly }, className)}
       {...(readOnly ? { tabIndex: -1 } : {})}
