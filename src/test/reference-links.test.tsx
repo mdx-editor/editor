@@ -249,3 +249,23 @@ describe('CommonMark reference links and reference images', () => {
     expect(ref.current!.getMarkdown()).toContain('![img](cell.png "Cell")')
   })
 })
+
+it('escapes consecutive directive-like words so the saved text can be loaded again', async () => {
+  const plugins = [directivesPlugin({ directiveDescriptors: [] })]
+  const { ref, container, unmount } = setup('', plugins)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable="true"]'))!
+  await act(async () => {
+    editor.update(() => {
+      $getRoot()
+        .clear()
+        .append($createParagraphNode().append($createTextNode(':A:B:C:D')))
+    })
+    await Promise.resolve()
+  })
+  const saved = ref.current!.getMarkdown()
+  expect(saved).toBe('\\:A\\:B\\:C\\:D')
+  unmount()
+  const restored = setup(saved, plugins)
+  expect(restored.onError).not.toHaveBeenCalled()
+  expect(restored.container).toHaveTextContent(':A:B:C:D')
+})
