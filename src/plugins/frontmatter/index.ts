@@ -11,7 +11,7 @@ import {
   rootEditor$
 } from '../core'
 import { Action, Cell, withLatestFrom } from '@mdxeditor/gurx'
-import { $getClipboardDataFromSelection, setLexicalClipboardDataTransfer } from '@lexical/clipboard'
+import { $getClipboardDataFromSelection, copyToClipboard, setLexicalClipboardDataTransfer } from '@lexical/clipboard'
 import { mergeRegister, objectKlassEquals } from '@lexical/utils'
 import {
   $getRoot,
@@ -131,14 +131,19 @@ function registerFrontmatterClipboard(editor: LexicalEditor) {
     editor.registerCommand(
       COPY_COMMAND,
       (event, activeEditor) => {
-        if (!objectKlassEquals(event, ClipboardEvent) || !event.clipboardData) return false
         const body = $bodySelection(activeEditor)
         if (!body) return false
+        if (!objectKlassEquals(event, ClipboardEvent)) {
+          // Lexical's temporary copy listener runs before this handler and otherwise reads the full selection.
+          void copyToClipboard(editor, null, $getClipboardDataFromSelection(body))
+          return true
+        }
+        if (!event.clipboardData) return false
         const root = editor.getRootElement()
         const selection = root?.ownerDocument.getSelection()
         if (!selection) return false
         const { anchorNode, focusNode } = getDOMSelectionPoints(selection, root)
-        if (!isSelectionWithinEditor(editor, anchorNode, focusNode)) return false
+        if (anchorNode && focusNode && !isSelectionWithinEditor(editor, anchorNode, focusNode)) return false
         event.preventDefault()
         setLexicalClipboardDataTransfer(event.clipboardData, $getClipboardDataFromSelection(body))
         return true
