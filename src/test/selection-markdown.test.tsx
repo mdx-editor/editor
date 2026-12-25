@@ -34,9 +34,6 @@ import { LexicalListItemVisitor } from '../plugins/lists/LexicalListItemVisitor'
 import { LexicalListVisitor } from '../plugins/lists/LexicalListVisitor'
 import { getSelectionAsMarkdown } from '../utils/lexicalHelpers'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 type SerializedSelectionTestNode = Spread<
   {
     value: string
@@ -103,7 +100,7 @@ const baseVisitors = [
   LexicalLinkVisitor,
   LexicalListVisitor,
   LexicalListItemVisitor
-] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+]
 
 function createSelectionEditor() {
   return createEditor({
@@ -295,12 +292,7 @@ describe('getSelectionAsMarkdown', () => {
     const sourceState = editor.getEditorState()
     const sourceSelection = readSelection(editor)
     const prioritizedTextVisitor = { ...LexicalTextVisitor, priority: 100 }
-    const visitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      prioritizedTextVisitor,
-      SelectionTestVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+    const visitors = [LexicalRootVisitor, LexicalParagraphVisitor, prioritizedTextVisitor, SelectionTestVisitor]
     const originalVisitorOrder = [...visitors]
     const params = exportParams({ visitors })
 

@@ -107,7 +107,7 @@ it.each([':tag[first]', '<Tag>first</Tag>'])('keeps multiple inline paragraphs o
       },
       { discrete: true, tag: 'skip-dom-selection' }
     )
-    nested.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+    nested.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: new EventTarget() }))
   })
   const saved = ref.current!.getMarkdown()
   expect(saved).toContain('first second third')

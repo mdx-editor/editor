@@ -4,13 +4,37 @@ import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
 import { InsertImage } from '../plugins/toolbar/components/InsertImage'
 import { DialogButton } from '../plugins/toolbar/primitives/DialogButton'
-import { ButtonOrDropdownButton, ButtonWithTooltip } from '../plugins/toolbar/primitives/toolbar'
+import { ButtonOrDropdownButton, ButtonWithTooltip, SingleToggleGroup, ToolbarToggleItem } from '../plugins/toolbar/primitives/toolbar'
 import { toolbarPlugin } from '../plugins/toolbar'
 import { BlockTypeSelect } from '../plugins/toolbar/components/BlockTypeSelect'
 import { headingsPlugin } from '../plugins/headings'
 import { quotePlugin } from '../plugins/quote'
 
 describe('toolbar accessibility', () => {
+  it('defaults the single toggle group to single selection', () => {
+    render(
+      <MDXEditor
+        markdown=""
+        plugins={[
+          toolbarPlugin({
+            toolbarContents: () => (
+              <SingleToggleGroup defaultValue="one">
+                <ToolbarToggleItem value="one">One</ToolbarToggleItem>
+                <ToolbarToggleItem value="two">Two</ToolbarToggleItem>
+              </SingleToggleGroup>
+            )
+          })
+        ]}
+      />
+    )
+    const first = screen.getByText('One')
+    const second = screen.getByText('Two')
+    expect(first).toHaveAttribute('data-state', 'on')
+    fireEvent.click(second)
+    expect(first).toHaveAttribute('data-state', 'off')
+    expect(second).toHaveAttribute('data-state', 'on')
+  })
+
   it('exposes accessible names for icon-only toolbar controls', () => {
     render(
       <MDXEditor

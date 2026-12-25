@@ -4,6 +4,8 @@ import { $wrapNodeInElement, mergeRegister } from '@lexical/utils'
 import { JSX } from 'react'
 import { Action, Cell, Signal, filter, map, mapTo, withLatestFrom } from '@mdxeditor/gurx'
 import {
+  isDOMDocumentNode,
+  isDOMNode,
   $createParagraphNode,
   $createRangeSelection,
   $getNodeByKey,
@@ -740,9 +742,12 @@ function canDropImage(event: DragEvent): boolean {
 
 function getDragSelection(event: DragEvent): Range | null | undefined {
   let range
-  const target = event.target as null | Element | Document
-  const targetWindow =
-    target == null ? null : target.nodeType === 9 ? (target as Document).defaultView : (target as Element).ownerDocument.defaultView
+  const target = event.target
+  const targetWindow = isDOMDocumentNode(target)
+    ? target.defaultView
+    : isDOMNode(target)
+      ? (target.ownerDocument?.defaultView ?? null)
+      : null
   const domSelection = getDOMSelection(targetWindow)
   // oxlint-disable-next-line typescript/no-unnecessary-condition
   if (document.caretRangeFromPoint) {

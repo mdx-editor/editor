@@ -14,9 +14,6 @@ import { realmPlugin } from '../RealmWithPlugins'
 import { $createLexicalJsxNode } from '../plugins/jsx/LexicalJsxNode'
 import type { ComponentImport } from '../plugins/jsx/imports'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 it('imports a JSX component inserted into an admonition at the document root', async () => {
   let nestedEditor: LexicalEditor | null = null
   function CaptureNestedEditor() {

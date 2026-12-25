@@ -6,9 +6,6 @@ import { MDXEditor, frontmatterPlugin, imagePlugin, insertFrontmatter$, toolbarP
 import { InsertImage } from '../plugins/toolbar/components/InsertImage'
 import { DialogButton } from '../plugins/toolbar/primitives/DialogButton'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 const FrontmatterTrigger = () => {
   const realm = useRealm()
   return (

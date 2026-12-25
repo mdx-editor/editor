@@ -155,7 +155,7 @@ describe('image dialog upload lifecycle', () => {
     await submit()
     await submit()
     act(() => {
-      realm.pub(saveImage$, { file: files as unknown as FileList })
+      realm.pub(saveImage$, { file: files })
     })
     expect(upload).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status')).toHaveTextContent('Uploading image')
@@ -273,7 +273,7 @@ describe('image dialog upload lifecycle', () => {
       await focus(target)
       act(() => {
         realm.pub(openNewImageDialog$)
-        realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'new document image' })
+        realm.pub(saveImage$, { file: files, altText: 'new document image' })
       })
       await act(async () => {
         if (settlement === 'resolve') first.resolve('https://example.com/stale.png')
@@ -299,7 +299,7 @@ describe('image dialog upload lifecycle', () => {
     await submit()
     act(() => {
       realm.pub(openNewImageDialog$)
-      realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'second' })
+      realm.pub(saveImage$, { file: files, altText: 'second' })
     })
     await act(async () => {
       first.reject(new Error('old request'))
@@ -405,7 +405,7 @@ describe('image dialog upload lifecycle', () => {
     const { realm, ref } = await setup(upload, 'root', false, { openDialog: false, CustomDialog: () => null })
     await act(async () => {
       realm.pub(openNewImageDialog$)
-      realm.pub(saveImage$, { file: files as unknown as FileList })
+      realm.pub(saveImage$, { file: files })
       await Promise.resolve()
     })
     expect(console.error).toHaveBeenCalledWith(error)
@@ -644,7 +644,7 @@ describe('reviewed public insertion and target removal contracts', () => {
       const pending = deferred()
       const { realm, ref } = await setup(() => pending.promise, 'root', false, { openDialog: false })
       await act(async () => {
-        realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'dialogless' })
+        realm.pub(saveImage$, { file: files, altText: 'dialogless' })
         await Promise.resolve()
       })
       act(() => {

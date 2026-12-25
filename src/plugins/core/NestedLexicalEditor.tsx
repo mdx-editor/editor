@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/no-unsafe-argument */
 import {
+  isHTMLElement,
   $addUpdateTag,
   $getNodeByKey,
   $getRoot,
@@ -52,8 +53,6 @@ import { VoidEmitter } from '../../utils/voidEmitter'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
-import { DirectiveNode } from '../directives'
-import { LexicalJsxNode } from '../jsx/LexicalJsxNode'
 import { createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
 
 /**
@@ -81,6 +80,7 @@ export interface NestedEditorsContextValue<T extends Node> {
      * Use this method to update the mdast node. This will also update the mdast tree of the parent editor.
      */
     setMdastNode: (mdastNode: any) => void
+    getMdastNode?: () => Node
   }
   /**
    * Subscribe to the emitter and implement the logic to focus the custom editor.
@@ -118,9 +118,8 @@ export function useMdastNodeUpdater<T extends Mdast.RootContent>() {
     parentEditor.update(
       () => {
         $addUpdateTag('history-push')
-        const currentNode = $getNodeByKey(lexicalNode.getKey()) as DirectiveNode | LexicalJsxNode | null
-        if (currentNode) {
-          currentNode.setMdastNode({ ...mdastNode, ...node } as any)
+        if (lexicalNode.isAttached()) {
+          lexicalNode.getLatest().setMdastNode({ ...mdastNode, ...node })
         }
       },
       { discrete: true }
@@ -308,15 +307,15 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         const updatedContent = block
           ? mdast.children
           : mdast.children.flatMap<Mdast.PhrasingContent>((child, index) => {
-              const content: Mdast.PhrasingContent[] =
+              const inlineChildren: Mdast.PhrasingContent[] =
                 child.type === 'paragraph' || child.type === 'heading'
                   ? child.children
                   : [{ type: 'text', value: toMarkdown(child, { extensions: realm.getValue(toMarkdownExtensions$) }).trim() }]
-              return index === 0 ? content : [{ type: 'text', value: ' ' }, ...content]
+              return index === 0 ? inlineChildren : [{ type: 'text', value: ' ' }, ...inlineChildren]
             })
-        const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode) as any, updatedContent as any)
+        const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode), updatedContent)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
-          return ($getNodeByKey(lexicalNode.getKey()) as DirectiveNode | LexicalJsxNode | null)?.getMdastNode()
+          return lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined
         })
         // Blur and view mode switches save unconditionally. Rewriting an
         // unchanged node would push an extra root Undo step.
@@ -340,7 +339,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
-          const relatedTarget = payload.relatedTarget as HTMLElement | null
+          const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
           if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
             return false
           }

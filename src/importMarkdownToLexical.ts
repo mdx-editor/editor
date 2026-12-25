@@ -1,4 +1,5 @@
-import { ElementNode, LexicalNode } from 'lexical'
+import { getImportPoint } from './utils/getImportPoint'
+import type { LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { fromMarkdown, type Extension as FromMarkdownExtension } from 'mdast-util-from-markdown'
 import { toMarkdown } from 'mdast-util-to-markdown'
@@ -145,7 +146,7 @@ export interface ImportPoint {
  */
 export interface MdastTreeImportOptions extends Descriptors {
   root: ImportPoint
-  visitors: MdastImportVisitor<Mdast.RootContent>[]
+  visitors: MdastImportVisitor<Mdast.Nodes>[]
   mdastRoot: Mdast.Root
 }
 
@@ -329,7 +330,6 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
     }
 
     visitor.visitNode({
-      //@ts-expect-error root type is glitching
       mdastNode,
       lexicalParent,
       mdastParent,
@@ -341,7 +341,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
           visit(mdastNode, lexicalParent, mdastParent, (skipVisitors ?? new Set()).add(visitors.indexOf(visitor)))
         },
         addAndStepInto(lexicalNode) {
-          ;(lexicalParent as ElementNode).append(lexicalNode)
+          getImportPoint(lexicalParent).append(lexicalNode)
           if (isParent(mdastNode)) {
             visitChildren(mdastNode, lexicalNode)
           }

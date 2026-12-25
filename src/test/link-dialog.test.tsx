@@ -1,11 +1,8 @@
-import { useRealm } from '@mdxeditor/gurx'
+import { Realm, useRealm } from '@mdxeditor/gurx'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
-import { MDXEditor, linkDialogPlugin, linkDialogState$, linkPlugin, toolbarPlugin } from '../'
-
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+import { cancelLinkEdit$, MDXEditor, linkDialogPlugin, linkDialogState$, linkPlugin, toolbarPlugin } from '../'
 
 const OpenLinkPreview = () => {
   const realm = useRealm()
@@ -155,4 +152,20 @@ describe('link dialog copy button', () => {
     expect(writeText).toHaveBeenCalledWith('https://example.com')
     expect((await screen.findAllByText('Copied!')).length).toBeGreaterThan(0)
   })
+})
+
+it('preserves the link title when cancelling an edit and returning to preview', () => {
+  const realm = new Realm()
+  realm.pub(linkDialogState$, {
+    type: 'edit',
+    initialUrl: 'https://example.com',
+    url: 'https://example.com',
+    title: 'Original title',
+    text: 'Example',
+    withAnchorText: true,
+    linkNodeKey: 'link-key',
+    rectangle: { top: 0, left: 0, width: 10, height: 10 }
+  })
+  realm.pub(cancelLinkEdit$)
+  expect(realm.getValue(linkDialogState$)).toMatchObject({ type: 'preview', title: 'Original title' })
 })

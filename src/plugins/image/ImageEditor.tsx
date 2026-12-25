@@ -291,8 +291,8 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
       return null
     }
     const className = rest.find((attr) => attr.type === 'mdxJsxAttribute' && (attr.name === 'class' || attr.name === 'className'))
-    if (className) {
-      return className.value as string
+    if (typeof className?.value === 'string') {
+      return className.value
     }
     return null
   }, [rest])

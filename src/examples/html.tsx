@@ -202,5 +202,6 @@ const HTMLToolbarComponent = () => {
 }
 
 function getCssClass(node: GenericHTMLNode | null) {
-  return (node?.getAttributes().find((attr) => attr.name === 'class')?.value as string | undefined) ?? ''
+  const value = node?.getAttributes().find((attr) => attr.name === 'class')?.value
+  return typeof value === 'string' ? value : ''
 }

@@ -63,7 +63,7 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
       // safely become form values. Leave their original source untouched.
       JSON.stringify(value)
       return {
-        yamlConfig: Object.entries(value as Record<string, unknown>).map(([key, entryValue]) => ({ key, value: entryValue })),
+        yamlConfig: Object.entries(value).map(([key, entryValue]: [string, unknown]) => ({ key, value: entryValue })),
         invalid: false
       }
     } catch {

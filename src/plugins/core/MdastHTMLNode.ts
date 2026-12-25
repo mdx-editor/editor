@@ -29,8 +29,6 @@ export interface MdastInlineHTMLNode extends MdxJsxTextElement {
  */
 export type MdastHTMLNode = MdastBlockHTMLNode | MdastInlineHTMLNode
 
-const MDX_NODE_TYPES = ['mdxJsxTextElement', 'mdxJsxFlowElement'] as const
-
 /**
  * The MDAST jsx distinction value used to differentiate inline and block level elements.
  * @group HTML
@@ -42,9 +40,7 @@ export type MdxNodeType = MdastHTMLNode['type']
  * @group HTML
  */
 export function isMdastHTMLNode(node: Mdast.Nodes): node is MdastHTMLNode {
-  return (
-    MDX_NODE_TYPES.includes(node.type as unknown as MdxNodeType) && (htmlTags as readonly string[]).includes((node as MdastHTMLNode).name)
-  )
+  return (node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement') && node.name !== null && htmlTags.includes(node.name)
 }
 
 /**

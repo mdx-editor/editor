@@ -19,7 +19,7 @@ import {
   UNORDERED_LIST
 } from '@lexical/markdown'
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin'
-import { $createHeadingNode, $isHeadingNode, HeadingNode, HeadingTagType } from '@lexical/rich-text'
+import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text'
 import { ElementNode, LexicalNode } from 'lexical'
 import { useCellValue } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
@@ -115,7 +115,7 @@ function pickTransformersForActivePlugins(pluginIds: string[], allowedHeadingLev
       },
       regExp: headingRegExp,
       replace: createBlockNode((match) => {
-        const tag = `h${match[1].length}` as HeadingTagType
+        const tag = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const)[match[1].length - 1]
         return $createHeadingNode(tag)
       }),
       type: 'element'

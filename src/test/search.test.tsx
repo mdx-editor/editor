@@ -25,9 +25,6 @@ import {
 } from '../'
 import { contentEditableRef$ } from '../plugins/core'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 class TestHighlight {
   readonly ranges: Range[]
 

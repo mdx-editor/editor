@@ -4,9 +4,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
 import { tablePlugin, toolbarPlugin, UndoRedo } from '../'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 const tableMarkdown = `| Start | Left | Right |
 | --- | :--- | ---: |
 | a | b | c |

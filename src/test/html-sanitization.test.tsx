@@ -11,9 +11,6 @@ import {
   sanitizeStyle
 } from '../plugins/core/htmlSanitization'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 function renderEditor(markdown: string, allowedUnsafeHtmlTags?: UnsafeHTMLTag[]) {
   const ref = React.createRef<MDXEditorMethods>()
   render(<MDXEditor ref={ref} markdown={markdown} allowedUnsafeHtmlTags={allowedUnsafeHtmlTags} />)

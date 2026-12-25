@@ -3,7 +3,7 @@ import React from 'react'
 import { describe, expect, it, test, vi } from 'vite-plus/test'
 import { importVisitors$, codeBlockPlugin, codeMirrorPlugin, linkPlugin, MDXEditor, MDXEditorMethods, thematicBreakPlugin } from '../'
 import { render } from '@testing-library/react'
-import { $getRoot, createEditor, ParagraphNode, TextNode } from 'lexical'
+import { $createParagraphNode, $createTextNode, type LexicalNode, $getRoot, createEditor, ParagraphNode, TextNode } from 'lexical'
 import { QuoteNode } from '@lexical/rich-text'
 import {
   importMdastTreeToLexical,
@@ -11,7 +11,7 @@ import {
   type MarkdownParseOptions,
   type MdastImportVisitor
 } from '../importMarkdownToLexical'
-import { exportMarkdownFromLexical, type ExportMarkdownFromLexicalOptions } from '../exportMarkdownFromLexical'
+import { exportMarkdownFromLexical } from '../exportMarkdownFromLexical'
 import { MdastRootVisitor } from '../plugins/core/MdastRootVisitor'
 import { MdastParagraphVisitor } from '../plugins/core/MdastParagraphVisitor'
 import { MdastTextVisitor } from '../plugins/core/MdastTextVisitor'
@@ -34,9 +34,6 @@ import { LinkNode } from '@lexical/link'
 import type * as Mdast from 'mdast'
 import { MdastLinkVisitor } from '../plugins/link/MdastLinkVisitor'
 import { IS_ITALIC, IS_UNDERLINE } from '../FormatConstants'
-
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function testIdenticalMarkdown(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -79,20 +76,8 @@ describe('markdown import export', () => {
   })
 
   it('preserves empty lines inside blockquotes across lexical markdown round-trips', () => {
-    const mdastVisitors = [
-      MdastRootVisitor,
-      MdastParagraphVisitor,
-      MdastTextVisitor,
-      MdastBreakVisitor,
-      MdastBlockQuoteVisitor
-    ] as unknown as MarkdownParseOptions['visitors']
-    const lexicalVisitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      LexicalTextVisitor,
-      LexicalLinebreakVisitor,
-      LexicalQuoteVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+    const mdastVisitors = [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastBreakVisitor, MdastBlockQuoteVisitor]
+    const lexicalVisitors = [LexicalRootVisitor, LexicalParagraphVisitor, LexicalTextVisitor, LexicalLinebreakVisitor, LexicalQuoteVisitor]
 
     const editor = createEditor({
       namespace: 'test-editor',
@@ -206,13 +191,7 @@ describe('markdown import export', () => {
       importMarkdownToLexical({
         root: $getRoot(),
         markdown: '*[a](https://x.com)*',
-        visitors: [
-          MdastRootVisitor,
-          MdastParagraphVisitor,
-          MdastTextVisitor,
-          MdastLinkVisitor,
-          UnderlineLinksInEmphasisVisitor
-        ] as unknown as MarkdownParseOptions['visitors'],
+        visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastLinkVisitor, UnderlineLinksInEmphasisVisitor],
         syntaxExtensions: [],
         mdastExtensions: [],
         jsxComponentDescriptors: [],
@@ -326,7 +305,7 @@ describe('List parsing and serialization', () => {
       MdastListVisitor,
       MdastListItemVisitor,
       MdastCodeVisitor
-    ] as unknown as MarkdownParseOptions['visitors']
+    ]
     const lexicalVisitors = [
       LexicalRootVisitor,
       LexicalParagraphVisitor,
@@ -335,7 +314,7 @@ describe('List parsing and serialization', () => {
       LexicalListVisitor,
       LexicalListItemVisitor,
       CodeBlockVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+    ]
 
     const editor = createEditor({
       namespace: 'test-editor',
@@ -457,4 +436,67 @@ it.each([true, false])('accepts a foreign tree without reordering visitors (froz
   )
   expect(visitNode).toHaveBeenCalledOnce()
   expect(visitors.at(-1)).toBe(last)
+})
+
+it('imports into an insertion point without requiring a Lexical element', () => {
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      const collected: LexicalNode[] = []
+      importMdastTreeToLexical({
+        root: {
+          getType: () => 'root',
+          append: (node) => {
+            collected.push(node)
+          }
+        },
+        visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastBreakVisitor],
+        mdastRoot: {
+          type: 'root',
+          children: [{ type: 'paragraph', children: [{ type: 'text', value: 'one' }, { type: 'break' }, { type: 'text', value: 'two' }] }]
+        },
+        directiveDescriptors: [],
+        jsxComponentDescriptors: [],
+        codeBlockEditorDescriptors: []
+      })
+      expect(collected.map((node) => node.getTextContent())).toEqual(['one\ntwo'])
+    },
+    { discrete: true }
+  )
+})
+
+it('respects a visitor that supplies its own children and disables traversal', () => {
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      $getRoot().append($createParagraphNode().append($createTextNode('original')))
+      const result = exportMarkdownFromLexical({
+        root: $getRoot(),
+        visitors: [
+          LexicalRootVisitor,
+          {
+            ...LexicalParagraphVisitor,
+            visitLexicalNode({ actions }) {
+              actions.addAndStepInto('paragraph', { children: [{ type: 'text', value: 'replacement' }] }, false)
+            }
+          },
+          LexicalTextVisitor
+        ],
+        toMarkdownExtensions: [],
+        toMarkdownOptions: {},
+        jsxComponentDescriptors: [],
+        jsxIsAvailable: false
+      })
+      expect(result.trim()).toBe('replacement')
+    },
+    { discrete: true }
+  )
 })

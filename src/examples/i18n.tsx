@@ -35,7 +35,8 @@ export const Example = () => {
   return (
     <MDXEditor
       translation={(key, defaultValue, interpolations) => {
-        return i18next.t(key, defaultValue, interpolations) as string
+        const translation = i18next.t(key, defaultValue, interpolations)
+        return typeof translation === 'string' ? translation : defaultValue
       }}
       markdown={markdown}
       onChange={(md) => {

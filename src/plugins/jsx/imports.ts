@@ -21,7 +21,18 @@ export function getComponentImport(node: Mdast.Nodes): ImportStatement | undefin
 }
 
 export function getImportSpecifier(statement: ImportStatement | undefined): ComponentImport | undefined {
-  return statement && 'localName' in statement ? (statement as ComponentImport) : undefined
+  return statement && isComponentImport(statement) ? statement : undefined
+}
+
+function isComponentImport(statement: ImportStatement): statement is ComponentImport {
+  return (
+    'localName' in statement &&
+    typeof statement.localName === 'string' &&
+    'importedName' in statement &&
+    typeof statement.importedName === 'string' &&
+    'kind' in statement &&
+    (statement.kind === 'named' || statement.kind === 'default' || statement.kind === 'namespace')
+  )
 }
 
 export function withComponentImport<T extends Mdast.Nodes>(node: T, statement: ImportStatement): T {

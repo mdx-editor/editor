@@ -11,6 +11,7 @@ import {
   HISTORY_PUSH_TAG,
   TextNode,
   UNDO_COMMAND,
+  type LexicalEditor,
   type LexicalEditorWithDispose
 } from 'lexical'
 import React from 'react'
@@ -51,10 +52,10 @@ describe('extension editor construction', () => {
         replaceText('root')
       }
     })
-    let contextEditor: LexicalEditorWithDispose | undefined
+    let contextEditor: LexicalEditor | undefined
     const CaptureEditor = () => {
       const [capturedEditor] = useLexicalComposerContext()
-      contextEditor = capturedEditor as LexicalEditorWithDispose
+      contextEditor = capturedEditor
       return null
     }
 
@@ -255,8 +256,8 @@ describe('realm session lifecycle', () => {
     } catch (error) {
       thrown = error
     }
-    expect(thrown).toBeInstanceOf(AggregateError)
-    expect((thrown as AggregateError).errors).toEqual([initializationFailure, cleanupFailure])
+    if (!(thrown instanceof AggregateError)) throw new Error('Expected an AggregateError', { cause: thrown })
+    expect(thrown.errors).toEqual([initializationFailure, cleanupFailure])
     expect(cleanups).toBe(1)
   })
 

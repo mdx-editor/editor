@@ -12,12 +12,11 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
 
     if (children.length === 1 && $isListNode(firstChild)) {
       // append the list after the paragraph of the previous list item
-      const prevListItemNode = mdastParent.children.at(-1) as Mdast.ListItem | undefined
+      const prevListItemNode = mdastParent.children.at(-1)
       // XXX: this is a hack to avoid errors with deeply nested lists - the approach will flatten them.
       // Deeply nested lists are still not supported, but at least no error will be thrown.
-      if (!prevListItemNode) {
-        // @ts-expect-error - MDAST type is incorrect
-        actions.visitChildren(firstChild, mdastParent)
+      if (prevListItemNode?.type !== 'listItem') {
+        for (const item of firstChild.getChildren()) actions.visit(item, mdastParent)
       } else {
         if (firstChild.getListType() === 'number' && firstChild.getStart() !== 1) {
           prevListItemNode.spread = true
@@ -32,14 +31,16 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
         checked: marker?.isChecked() ?? lexicalNode.getChecked(),
         spread: false,
         children: []
-      }) as Mdast.ListItem
+      })
+      if (listItem.type !== 'listItem') throw new Error('Expected a list item')
       let surroundingParagraph: Mdast.Paragraph | null = null
       for (const child of children) {
         if ($isTextNode(child) || $isLineBreakNode(child) || (child.isInline() && ($isElementNode(child) || $isDecoratorNode(child)))) {
-          surroundingParagraph ??= actions.appendToParent(listItem, {
-            type: 'paragraph' as const,
-            children: []
-          }) as Mdast.Paragraph
+          if (!surroundingParagraph) {
+            const paragraph = actions.appendToParent(listItem, { type: 'paragraph', children: [] })
+            if (paragraph.type !== 'paragraph') throw new Error('Expected a list item paragraph')
+            surroundingParagraph = paragraph
+          }
           if (child !== marker) actions.visit(child, surroundingParagraph)
         } else {
           surroundingParagraph = null

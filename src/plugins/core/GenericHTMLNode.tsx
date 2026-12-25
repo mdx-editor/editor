@@ -89,7 +89,8 @@ export class GenericHTMLNode extends ElementNode {
   }
 
   getStyle(): string {
-    return this.__attributes.find((attribute) => attribute.name === 'style')?.value as string
+    const value = this.__attributes.find((attribute) => attribute.name === 'style')?.value
+    return typeof value === 'string' ? value : ''
   }
 
   // View

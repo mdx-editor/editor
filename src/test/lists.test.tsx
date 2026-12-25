@@ -2,16 +2,12 @@ import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
 import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
 import { act, fireEvent, render } from '@testing-library/react'
 import React from 'react'
-import type * as Mdast from 'mdast'
 import { describe, expect, it } from 'vite-plus/test'
 import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
 import { $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
 import { listsPlugin } from '../plugins/lists'
-
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function roundTrip(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -20,17 +16,18 @@ function roundTrip(markdown: string) {
 }
 
 function tree(markdown: string) {
-  return JSON.parse(JSON.stringify(fromMarkdown(markdown), (key, value: unknown) => (key === 'position' ? undefined : value))) as Mdast.Root
+  return JSON.stringify(fromMarkdown(markdown), (key, value: unknown) => (key === 'position' ? undefined : value))
 }
 
 function expectStableNestedList(markdown: string, start: number) {
   const once = roundTrip(markdown)
   const twice = roundTrip(once)
   expect(tree(twice)).toEqual(tree(once))
-  const outer = tree(once).children[0] as Mdast.List
+  const outer = fromMarkdown(once).children[0]
+  if (outer.type !== 'list') throw new Error('Expected an outer list')
   expect(outer.children).toHaveLength(1)
-  const nested = outer.children[0].children[1] as Mdast.List
-  expect(nested.type).toBe('list')
+  const nested = outer.children[0].children[1]
+  if (nested.type !== 'list') throw new Error('Expected a nested list')
   expect(nested.start).toBe(start)
   expect(nested.children).toHaveLength(2)
 }

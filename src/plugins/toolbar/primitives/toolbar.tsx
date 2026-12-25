@@ -7,35 +7,6 @@ import { SelectButtonTrigger, SelectContent, SelectItem, SelectRoot } from './se
 import { EditorInFocus, editorDirection$, editorInFocus$, readOnly$, useTranslation } from '../../core'
 import { useCellValue } from '@mdxeditor/gurx'
 
-//
-// function decorate<P extends { className?: string | undefined }>(Component: React.ComponentType<P>, decoratedProps: P) {
-//   return (props: P) => {
-//     const className = classNames(decoratedProps.className, props.className)
-//     return <Component {...decoratedProps} {...props} className={className} />
-//   }
-// }
-//
-
-function decorateWithRef<P extends { className?: string | undefined }>(
-  Component: React.ForwardRefExoticComponent<P>,
-  decoratedProps: Partial<React.PropsWithoutRef<P>> & { 'data-toolbar-item'?: boolean }
-) {
-  return React.forwardRef<object, P>((props, ref) => {
-    const className = classNames(decoratedProps.className, props.className)
-    return <Component {...(decoratedProps as any)} {...(props as any)} className={className} ref={ref} />
-  }) as React.ForwardRefExoticComponent<P>
-}
-
-function addTooltipToChildren<C extends React.ComponentType<{ children: React.ReactNode }>>(Component: C) {
-  return ({ title, children, ...props }: React.ComponentProps<C> & { title: string }) => {
-    return (
-      <Component aria-label={title} {...(props as any)}>
-        <TooltipWrap title={title}>{children}</TooltipWrap>
-      </Component>
-    )
-  }
-}
-
 /**
  * @internal
  */
@@ -56,29 +27,40 @@ export const Root: React.FC<{ readOnly: boolean; children: React.ReactNode; clas
  * A toolbar button primitive.
  * @group Toolbar Primitives
  */
-export const Button = decorateWithRef(RadixToolbar.Button, { className: styles.toolbarButton, 'data-toolbar-item': true })
+export const Button = React.forwardRef<HTMLButtonElement, RadixToolbar.ToolbarButtonProps>(({ className, ...props }, ref) => (
+  <RadixToolbar.Button data-toolbar-item {...props} className={classNames(styles.toolbarButton, className)} ref={ref} />
+))
 
 /**
  * A toolbar button with tooltip primitive.
  * @group Toolbar Primitives
  */
-export const ButtonWithTooltip = addTooltipToChildren(Button)
+export function ButtonWithTooltip({ title, children, ...props }: React.ComponentProps<typeof Button> & { title: string }) {
+  return (
+    <Button aria-label={title} {...props}>
+      <TooltipWrap title={title}>{children}</TooltipWrap>
+    </Button>
+  )
+}
 
 /**
  * @internal
  */
-export const ToolbarToggleItem = decorateWithRef(RadixToolbar.ToggleItem, {
-  className: styles.toolbarToggleItem,
-  'data-toolbar-item': true
-})
+export const ToolbarToggleItem = React.forwardRef<HTMLButtonElement, RadixToolbar.ToolbarToggleItemProps>(
+  ({ className, ...props }, ref) => (
+    <RadixToolbar.ToggleItem data-toolbar-item {...props} className={classNames(styles.toolbarToggleItem, className)} ref={ref} />
+  )
+)
 
 /**
  * @internal
  */
-export const SingleToggleGroup = decorateWithRef(RadixToolbar.ToggleGroup, {
-  type: 'single',
-  className: styles.toolbarToggleSingleGroup
-})
+export const SingleToggleGroup = React.forwardRef<
+  HTMLDivElement,
+  (Omit<RadixToolbar.ToolbarToggleGroupSingleProps, 'type'> & { type?: 'single' }) | RadixToolbar.ToolbarToggleGroupMultipleProps
+>(({ className, ...props }, ref) => (
+  <RadixToolbar.ToggleGroup type="single" {...props} className={classNames(styles.toolbarToggleSingleGroup, className)} ref={ref} />
+))
 
 /**
  * @internal

@@ -2,7 +2,15 @@ import { getPeerDependencyFromEditor } from '@lexical/extension'
 import { HistoryExtension } from '@lexical/history'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Realm } from '@mdxeditor/gurx'
-import { $createParagraphNode, $createTextNode, $getRoot, $isParagraphNode, HISTORY_PUSH_TAG, type LexicalEditor } from 'lexical'
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $isParagraphNode,
+  HISTORY_PUSH_TAG,
+  getNearestEditorFromDOMNode,
+  type LexicalEditor
+} from 'lexical'
 import React from 'react'
 import { describe, expect, it } from 'vite-plus/test'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
@@ -169,7 +177,7 @@ describe('nested editor saves', () => {
     })
     const history = getPeerDependencyFromEditor<typeof HistoryExtension>(rootEditor, HistoryExtension.name)!.output.historyState.value
     const nestedElement = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[1]
-    const nestedEditor = (nestedElement as HTMLElement & { __lexicalEditor: LexicalEditor }).__lexicalEditor
+    const nestedEditor = getNearestEditorFromDOMNode(nestedElement)!
     const saveNested = () => {
       act(() => {
         if (trigger === 'blur') {

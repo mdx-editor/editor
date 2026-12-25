@@ -5,7 +5,7 @@ import { $getRoot, createEditor, type LexicalNode } from 'lexical'
 import type * as Mdast from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx-jsx'
-import { exportLexicalTreeToMdast, type ExportLexicalTreeOptions } from '../exportMarkdownFromLexical'
+import { exportLexicalTreeToMdast } from '../exportMarkdownFromLexical'
 import { $createDirectiveNode, DirectiveNode } from '../plugins/directives/DirectiveNode'
 import { DirectiveVisitor } from '../plugins/directives/DirectiveVisitor'
 import { LexicalRootVisitor } from '../plugins/core/LexicalRootVisitor'
@@ -50,12 +50,7 @@ function exportNodes(createNodes: () => LexicalNode[], descriptors: JsxComponent
       root.append(...createNodes())
       result = exportLexicalTreeToMdast({
         root,
-        visitors: [
-          LexicalRootVisitor,
-          DirectiveVisitor,
-          LexicalJsxVisitor,
-          LexicalTableVisitor
-        ] as unknown as ExportLexicalTreeOptions['visitors'],
+        visitors: [LexicalRootVisitor, DirectiveVisitor, LexicalJsxVisitor, LexicalTableVisitor],
         jsxComponentDescriptors: descriptors,
         jsxIsAvailable: true,
         addImportStatements

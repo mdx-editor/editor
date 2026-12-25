@@ -8,9 +8,6 @@ import { codeBlockPlugin } from '../plugins/codeblock'
 import { codeMirrorPlugin } from '../plugins/codemirror'
 import { tablePlugin } from '../plugins/table'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 const jsxComponentDescriptors: JsxComponentDescriptor[] = [
   {
     name: 'Callout',

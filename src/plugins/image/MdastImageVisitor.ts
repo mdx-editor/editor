@@ -1,9 +1,10 @@
 import * as Mdast from 'mdast'
+import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 import { MdastHTMLVisitor } from '../core/MdastHTMLVisitor'
 import { $createImageNode } from './ImageNode'
 import { MdxJsxTextElement, MdxJsxFlowElement } from 'mdast-util-mdx'
-import { $createParagraphNode, RootNode } from 'lexical'
+import { $createParagraphNode } from 'lexical'
 
 export const MdastImageVisitor: MdastImportVisitor<Mdast.Image> = {
   testNode: 'image',
@@ -57,9 +58,9 @@ export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
     if (lexicalParent.getType() === 'root') {
       const paragraph = $createParagraphNode()
       paragraph.append(image)
-      ;(lexicalParent as RootNode).append(paragraph)
+      getImportPoint(lexicalParent).append(paragraph)
     } else {
-      ;(lexicalParent as RootNode).append(image)
+      getImportPoint(lexicalParent).append(image)
     }
   }
 }
@@ -109,9 +110,9 @@ export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsx
     if (lexicalParent.getType() === 'root') {
       const paragraph = $createParagraphNode()
       paragraph.append(image)
-      ;(lexicalParent as RootNode).append(paragraph)
+      getImportPoint(lexicalParent).append(paragraph)
     } else {
-      ;(lexicalParent as RootNode).append(image)
+      getImportPoint(lexicalParent).append(image)
     }
   }
 }

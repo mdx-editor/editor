@@ -1,6 +1,6 @@
 import { $createListItemNode, $createListNode, $isListItemNode } from '@lexical/list'
-import { ElementNode } from 'lexical'
 import * as Mdast from 'mdast'
+import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
 export const MdastListVisitor: MdastImportVisitor<Mdast.List> = {
@@ -14,7 +14,7 @@ export const MdastListVisitor: MdastImportVisitor<Mdast.List> = {
       dedicatedParent.append(lexicalNode)
       lexicalParent.insertAfter(dedicatedParent)
     } else {
-      ;(lexicalParent as ElementNode).append(lexicalNode)
+      getImportPoint(lexicalParent).append(lexicalNode)
     }
 
     actions.visitChildren(mdastNode, lexicalNode)

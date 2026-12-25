@@ -7,6 +7,7 @@ import { $findMatchingParent, $insertNodeToNearestRoot, $wrapNodeInElement } fro
 import { Cell, NodeRef, Realm, Signal, filter, map, scan, useCellValue, withLatestFrom } from '@mdxeditor/gurx'
 import {
   $caretFromPoint,
+  isDOMNode,
   $createParagraphNode,
   $getRoot,
   $getSelection,
@@ -687,7 +688,7 @@ export const createActiveEditorSubscription$ = Appender(activeEditorSubscription
         (payload) => {
           const theRootEditor = r.getValue(rootEditor$)
           if (theRootEditor) {
-            const movingOutside = !theRootEditor.getRootElement()?.contains(payload.relatedTarget as Node)
+            const movingOutside = !isDOMNode(payload.relatedTarget) || !theRootEditor.getRootElement()?.contains(payload.relatedTarget)
             if (movingOutside) {
               r.pubIn({
                 [inFocus$]: false,

@@ -1,5 +1,6 @@
-import { $createParagraphNode, $createLineBreakNode, type ElementNode } from 'lexical'
+import { $createParagraphNode, $createLineBreakNode } from 'lexical'
 import * as Mdast from 'mdast'
+import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
 const lexicalTypesThatShouldSkipParagraphs = ['listitem', 'admonition']
@@ -15,7 +16,9 @@ export const MdastParagraphVisitor: MdastImportVisitor<Mdast.Paragraph> = {
       const previousMdastSibling = mdastNodeIndex > 0 ? mdastParent?.children.at(mdastNodeIndex - 1) : undefined
 
       if (parentType === 'listitem' && previousMdastSibling?.type === 'paragraph') {
-        ;(lexicalParent as ElementNode).append($createLineBreakNode(), $createLineBreakNode())
+        const parent = getImportPoint(lexicalParent)
+        parent.append($createLineBreakNode())
+        parent.append($createLineBreakNode())
       }
       actions.visitChildren(mdastNode, lexicalParent)
     } else {

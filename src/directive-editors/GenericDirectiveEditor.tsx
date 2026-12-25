@@ -1,4 +1,3 @@
-import { PhrasingContent } from 'mdast'
 import React from 'react'
 import { NestedLexicalEditor, useMdastNodeUpdater } from '../plugins/core/NestedLexicalEditor'
 import { PropertyPopover } from '../plugins/core/PropertyPopover'
@@ -41,7 +40,7 @@ export const GenericDirectiveEditor: React.FC<DirectiveEditorProps> = ({ mdastNo
       {descriptor.hasChildren ? (
         <NestedLexicalEditor<Directives>
           block={mdastNode.type === 'containerDirective'}
-          getContent={(node) => node.children as PhrasingContent[]}
+          getContent={(node) => node.children}
           getUpdatedMdastNode={(node, children: any) => {
             // oxlint-disable-next-line typescript/no-unsafe-assignment
             return { ...node, children }

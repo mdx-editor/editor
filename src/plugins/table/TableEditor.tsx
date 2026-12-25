@@ -4,6 +4,7 @@ import { LexicalExtensionEditorComposer } from '@lexical/react/LexicalExtensionE
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import * as RadixPopover from '@radix-ui/react-popover'
 import {
+  isHTMLElement,
   $createParagraphNode,
   $getNodeByKey,
   $getRoot,
@@ -236,7 +237,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
   const [highlightedCoordinates, setHighlightedCoordinates] = React.useState<[number, number]>([-1, -1])
 
   const onTableMouseOver = React.useCallback((e: React.MouseEvent<HTMLTableElement>) => {
-    let tableCell = e.target as HTMLElement | null
+    let tableCell: HTMLElement | null = isHTMLElement(e.target) ? e.target : null
 
     while (tableCell && !['TH', 'TD'].includes(tableCell.tagName)) {
       if (tableCell === e.currentTarget) {
@@ -626,7 +627,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
       editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
-          const relatedTarget = payload.relatedTarget as HTMLElement | null
+          const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
 
           if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
             return false
@@ -776,7 +777,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
             <RadixToolbar.ToggleGroup
               className={styles.toggleGroupRoot}
               onValueChange={(value) => {
-                setColumnAlign(colIndex, (value || null) as Mdast.AlignType)
+                setColumnAlign(colIndex, value === 'left' || value === 'center' || value === 'right' ? value : null)
               }}
               value={align ?? ''}
               type="single"

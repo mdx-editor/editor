@@ -86,11 +86,11 @@ function normalizeTree(
     const context = phrasingParentTypes.has(node.type) ? 'phrasing' : flowParentTypes.has(node.type) ? 'flow' : 'structural'
 
     if (context === 'phrasing') {
-      node.children = node.children.flatMap((child) => normalizePhrasingChild(child, node.type)) as T['children']
+      node.children = node.children.flatMap((child) => normalizePhrasingChild(child, node.type))
     } else if (context === 'flow') {
-      node.children = node.children.flatMap((child) => normalizeFlowChild(child)) as T['children']
+      node.children = node.children.flatMap((child) => normalizeFlowChild(child))
     } else {
-      node.children = node.children.map((child) => normalizeStructuralChild(child, node.type)) as T['children']
+      node.children = node.children.map((child) => normalizeStructuralChild(child, node.type))
     }
 
     return node
@@ -118,7 +118,7 @@ function normalizeTree(
     return normalizeDescendants(node)
   }
 
-  function normalizePhrasingChild(node: Mdast.Nodes, parentType: string): Mdast.Nodes[] {
+  function normalizePhrasingChild(node: Mdast.RootContent, parentType: string): Mdast.RootContent[] {
     if (!isJsxNode(node)) {
       return [normalizeDescendants(node)]
     }
@@ -142,13 +142,13 @@ function normalizeTree(
   }
 
   function normalizeParagraph(node: Mdast.Paragraph): Mdast.RootContent[] {
-    const flowMismatch = node.children.find((child) => {
+    const flowMismatch = node.children.find((child): child is MdxJsxTextElement => {
       if (child.type !== 'mdxJsxTextElement') {
         return false
       }
       const descriptor = findOwnedDescriptor(child)
       return descriptor?.kind === 'flow'
-    }) as MdxJsxTextElement | undefined
+    })
 
     if (!flowMismatch) {
       return [normalizeParent(node)]
@@ -172,7 +172,7 @@ function normalizeTree(
     return [normalizeDescendants(flowNode)]
   }
 
-  function normalizeFlowChild(node: Mdast.Nodes): Mdast.Nodes[] {
+  function normalizeFlowChild(node: Mdast.RootContent): Mdast.RootContent[] {
     if (node.type === 'paragraph') {
       return normalizeParagraph(node)
     }

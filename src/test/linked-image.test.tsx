@@ -3,9 +3,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { render } from '@testing-library/react'
 import { MDXEditor, MDXEditorMethods, imagePlugin, linkPlugin } from '../'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 function roundTrip(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
   render(<MDXEditor ref={ref} markdown={markdown} plugins={[linkPlugin(), imagePlugin()]} />)

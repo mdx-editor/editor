@@ -11,6 +11,7 @@ import {
   $getRoot,
   REDO_COMMAND,
   UNDO_COMMAND,
+  getNearestEditorFromDOMNode,
   type LexicalEditor
 } from 'lexical'
 import React from 'react'
@@ -45,7 +46,7 @@ async function setup(markdown = '| a | b |\n| - | - |\n| c | d |', seedParent = 
   await waitFor(() => {
     expect(cells().length).toBeGreaterThanOrEqual(4)
   })
-  const editor = (index: number) => (cells()[index] as HTMLElement & { __lexicalEditor: LexicalEditor }).__lexicalEditor
+  const editor = (index: number) => getNearestEditorFromDOMNode(cells()[index])!
   const parent = editor(0)._parentEditor!
   let root = parent
   while (root._parentEditor) root = root._parentEditor

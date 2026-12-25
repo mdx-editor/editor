@@ -11,9 +11,6 @@ import { MDXEditor, type MDXEditorMethods, diffSourcePlugin } from '../'
 import { realmPlugin } from '../RealmWithPlugins'
 import { rootEditor$, viewMode$ } from '../plugins/core'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
 beforeAll(() => {
   Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [] })

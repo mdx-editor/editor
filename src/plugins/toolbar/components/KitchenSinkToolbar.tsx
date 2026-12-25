@@ -1,7 +1,7 @@
-import type { AdmonitionKind } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
+import { ADMONITION_TYPES } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import React from 'react'
 import { EditorInFocus } from '../../core'
-import type { DirectiveNode } from '../../directives/DirectiveNode'
+import { $isDirectiveNode } from '../../directives/DirectiveNode'
 import { ConditionalContents, Separator } from '../primitives/toolbar'
 import { BlockTypeSelect } from './BlockTypeSelect'
 import { BoldItalicUnderlineToggles, StrikeThroughSupSubToggles } from './BoldItalicUnderlineToggles'
@@ -22,11 +22,7 @@ import { HighlightToggle } from './HighlightToggle'
 
 function whenInAdmonition(editorInFocus: EditorInFocus | null) {
   const node = editorInFocus?.rootNode
-  if (node?.getType() !== 'directive') {
-    return false
-  }
-
-  return ['note', 'tip', 'danger', 'info', 'caution'].includes((node as DirectiveNode).getMdastNode().name as AdmonitionKind)
+  return $isDirectiveNode(node) && ADMONITION_TYPES.some((type) => type === node.getMdastNode().name)
 }
 
 /**

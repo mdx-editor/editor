@@ -144,9 +144,9 @@ export function exportLexicalTreeToMdast({
     }
   }
 
-  function appendToParent<C extends Mdast.RootContent>(parentNode: Mdast.Parent, node: C): C | Mdast.Root {
-    if (unistRoot === null) {
-      unistRoot = node as unknown as Mdast.Root
+  function appendToParent(parentNode: Mdast.Parent, node: Mdast.Nodes): Mdast.Nodes {
+    if (node.type === 'root') {
+      unistRoot = node
       return unistRoot
     }
 
@@ -160,7 +160,7 @@ export function exportLexicalTreeToMdast({
     if (prevSibling) {
       const joinVisitor = visitors.find((visitor) => visitor.shouldJoin?.(prevSibling, node))
       if (joinVisitor) {
-        const joinedNode = joinVisitor.join!(prevSibling, node) as C
+        const joinedNode = joinVisitor.join!(prevSibling, node)
         siblings.splice(siblings.length - 1, 1, joinedNode)
         return joinedNode
       }
@@ -198,9 +198,9 @@ export function exportLexicalTreeToMdast({
             ...props,
             ...(hasChildren ? { children: [] } : {})
           }
-          appendToParent(mdastParent!, newNode as unknown as Mdast.RootContent)
-          if ($isElementNode(lexicalNode) && hasChildren) {
-            visitChildren(lexicalNode, newNode as Mdast.Parent)
+          appendToParent(mdastParent!, newNode as Mdast.Nodes)
+          if (hasChildren && $isElementNode(lexicalNode) && isParent(newNode)) {
+            visitChildren(lexicalNode, newNode)
           }
         },
         appendToParent,
@@ -355,8 +355,8 @@ function collapseNestedHtmlTags(node: Mdast.Nodes) {
 }
 
 function convertUnderlineJsxToHtml(node: Mdast.Parent | Mdast.RootContent) {
-  if (Object.hasOwn(node, 'children')) {
-    const nodeAsParent = node as Mdast.Parent
+  if (isParent(node)) {
+    const nodeAsParent: Mdast.Parent = node
     const newChildren = [] as Mdast.RootContent[]
     nodeAsParent.children.forEach((child) => {
       if (child.type === 'mdxJsxTextElement' && child.name === 'u' && child.attributes.length === 0) {
@@ -421,7 +421,7 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
         lastChild.value = lastChild.value.replace(TRAILING_WHITESPACE_REGEXP, '')
         const parent = parentChain.at(-1)
         if (parent) {
-          parent.children.splice(parent.children.indexOf(node as unknown as Mdast.RootContent) + 1, 0, {
+          parent.children.splice(parent.children.findIndex((child) => child === node) + 1, 0, {
             type: 'text',
             value: trailingWhitespace[0]
           })
@@ -437,10 +437,14 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
 
         const parent = parentChain.at(-1)
         if (parent) {
-          parent.children.splice(parent.children.indexOf(node as unknown as Mdast.RootContent), 0, {
-            type: 'text',
-            value: leadingWhitespace[0]
-          })
+          parent.children.splice(
+            parent.children.findIndex((child) => child === node),
+            0,
+            {
+              type: 'text',
+              value: leadingWhitespace[0]
+            }
+          )
           fixWrappingWhitespace(parent, parentChain.slice(0, -1))
         }
       }

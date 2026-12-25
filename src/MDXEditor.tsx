@@ -38,17 +38,26 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import classNames from 'classnames'
-import { EditorState, EditorThemeClasses, LexicalEditorWithDispose } from 'lexical'
+import { EditorState, EditorThemeClasses, LexicalEditor, LexicalEditorWithDispose } from 'lexical'
 import { defaultSvgIcons, IconKey } from './defaultSvgIcons'
 import { ToMarkdownOptions } from './exportMarkdownFromLexical'
 import styles from './styles/ui.module.css'
 import { noop } from './utils/fp'
 import { getSelectionAsMarkdown } from './utils/lexicalHelpers'
 
+function hasElement(ref: React.RefObject<HTMLDivElement | null>): ref is React.RefObject<HTMLDivElement> {
+  return ref.current !== null
+}
+
+function hasDispose(editor: LexicalEditor): editor is LexicalEditorWithDispose {
+  return 'dispose' in editor && typeof editor.dispose === 'function'
+}
+
 const LexicalProvider: React.FC<{
   children: JSX.Element | string | (JSX.Element | string)[]
 }> = ({ children }) => {
-  const rootEditor = useCellValue(rootEditor$) as LexicalEditorWithDispose
+  const rootEditor = useCellValue(rootEditor$)
+  if (!rootEditor || !hasDispose(rootEditor)) throw new Error('Expected an initialized Lexical extension editor')
   return <LexicalExtensionEditorComposer initialEditor={rootEditor}>{children}</LexicalExtensionEditorComposer>
 }
 
@@ -246,8 +255,8 @@ const EditorRootElement: React.FC<{
     const container = overlayContainer ?? document.body
     container.appendChild(popupContainer)
     editorRootElementRef.current = popupContainer
-    setEditorRootElementRef(editorRootElementRef as React.RefObject<HTMLDivElement>)
-    setEditorWrapperElementRef(wrapperElementRef as React.RefObject<HTMLDivElement>)
+    if (hasElement(editorRootElementRef)) setEditorRootElementRef(editorRootElementRef)
+    if (hasElement(wrapperElementRef)) setEditorWrapperElementRef(wrapperElementRef)
     return () => {
       popupContainer.remove()
     }

@@ -9,15 +9,12 @@ import { JsxKindMismatchError, reconcileJsxKindMismatches } from '../plugins/jsx
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { $createParagraphNode, $createTextNode, $getRoot, createEditor, ParagraphNode, TextNode, type LexicalEditor } from 'lexical'
 import type * as Mdast from 'mdast'
-import { importMdastTreeToLexical, type MdastTreeImportOptions } from '../importMarkdownToLexical'
+import { importMdastTreeToLexical } from '../importMarkdownToLexical'
 import { MdastRootVisitor } from '../plugins/core/MdastRootVisitor'
 import { MdastParagraphVisitor } from '../plugins/core/MdastParagraphVisitor'
 import { MdastTextVisitor } from '../plugins/core/MdastTextVisitor'
 import { $isLexicalJsxNode, LexicalJsxNode } from '../plugins/jsx/LexicalJsxNode'
 import { MdastMdxJsxElementVisitor } from '../plugins/jsx/MdastMdxJsxElementVisitor'
-
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const jsxComponentDescriptors: JsxComponentDescriptor[] = [
   {
@@ -241,12 +238,7 @@ describe('jsx markdown import export', () => {
         importMdastTreeToLexical({
           root: $getRoot(),
           mdastRoot: parseMdx(issue962Markdown),
-          visitors: [
-            MdastRootVisitor,
-            MdastParagraphVisitor,
-            MdastTextVisitor,
-            MdastMdxJsxElementVisitor
-          ] as unknown as MdastTreeImportOptions['visitors'],
+          visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastMdxJsxElementVisitor],
           jsxComponentDescriptors: issue962Descriptors,
           jsxKindMismatchPolicy: 'normalize',
           directiveDescriptors: [],
@@ -374,21 +366,21 @@ describe('jsx markdown import export', () => {
     {
       name: 'a block descriptor inside a heading',
       markdown: '# <Block>content</Block>',
-      descriptors: [{ name: 'Block', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Block', kind: 'flow' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     },
     {
       name: 'a text descriptor containing a non-paragraph block',
       markdown: '<Inline>\n# Heading\n</Inline>',
-      descriptors: [{ name: 'Inline', kind: 'text', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Inline', kind: 'text' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     }
   ])('rejects normalization for $name', ({ markdown, descriptors }) => {
-    expect(() => reconcileJsxKindMismatches(parseMdx(markdown), descriptors as JsxComponentDescriptor[], 'normalize')).toThrow(
-      JsxKindMismatchError
-    )
+    expect(() => reconcileJsxKindMismatches(parseMdx(markdown), descriptors, 'normalize')).toThrow(JsxKindMismatchError)
   })
 
   it('rejects a mismatch under an MDAST parent with an unknown content model', () => {
-    const jsxNode = (parseMdx('<Block>content</Block>').children[0] as Mdast.Paragraph).children[0]
+    const paragraph = parseMdx('<Block>content</Block>').children[0]
+    if (paragraph.type !== 'paragraph') throw new Error('Expected a paragraph')
+    const jsxNode = paragraph.children[0]
     const tree = {
       type: 'root',
       children: [{ type: 'customParent', children: [jsxNode] }]
@@ -435,12 +427,12 @@ describe('jsx markdown import export', () => {
     {
       name: 'a block descriptor embedded in surrounding phrasing',
       markdown: 'Before <Block>content</Block> after',
-      descriptors: [{ name: 'Block', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Block', kind: 'flow' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     },
     {
       name: 'a text descriptor with multiple flow blocks',
       markdown: '<Inline>\nfirst\n\nsecond\n</Inline>',
-      descriptors: [{ name: 'Inline', kind: 'text', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Inline', kind: 'text' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     }
   ])('reports an actionable normalization error for $name', async ({ markdown, descriptors }) => {
     const ref = React.createRef<MDXEditorMethods>()
@@ -450,7 +442,7 @@ describe('jsx markdown import export', () => {
         ref={ref}
         markdown={markdown}
         onError={onError}
-        plugins={[jsxPlugin({ jsxComponentDescriptors: descriptors as JsxComponentDescriptor[], kindMismatchPolicy: 'normalize' })]}
+        plugins={[jsxPlugin({ jsxComponentDescriptors: descriptors, kindMismatchPolicy: 'normalize' })]}
       />
     )
 

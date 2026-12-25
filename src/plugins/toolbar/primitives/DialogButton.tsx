@@ -102,7 +102,16 @@ const DialogForm: React.FC<{
 
   const enableAutoComplete = autocompleteSuggestions.length > 0
 
-  const { isOpen, getToggleButtonProps, getMenuProps, getInputProps, highlightedIndex, getItemProps, selectedItem } = useCombobox({
+  const {
+    isOpen,
+    getToggleButtonProps,
+    getMenuProps,
+    getInputProps,
+    highlightedIndex,
+    getItemProps,
+    inputValue: currentValue,
+    selectedItem
+  } = useCombobox({
     initialInputValue: '',
     onInputValueChange({ inputValue }) {
       inputValue = inputValue?.toLowerCase() ?? ''
@@ -126,10 +135,10 @@ const DialogForm: React.FC<{
   const onKeyDownEH = React.useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Escape') {
-        ;(e.target as HTMLInputElement).form?.reset()
+        e.currentTarget.form?.reset()
       } else if (e.key === 'Enter' && (!isOpen || items.length === 0)) {
         e.preventDefault()
-        onSubmitCallback((e.target as HTMLInputElement).value)
+        onSubmitCallback(e.currentTarget.value)
       }
     },
     [isOpen, items, onSubmitCallback]
@@ -151,7 +160,7 @@ const DialogForm: React.FC<{
   const onSubmitEH = (e: React.FormEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    onSubmitCallback((inputProps as { value: string }).value)
+    onSubmitCallback(currentValue)
   }
 
   const dropdownIsVisible = isOpen && items.length > 0

@@ -32,12 +32,10 @@ import {
   addToMarkdownExtension$
 } from '../'
 
-import * as Mdast from 'mdast'
-
 import admonitionMarkdown from './assets/admonition.md?raw'
 import { TextDirective, Directives, LeafDirective, directiveFromMarkdown, directiveToMarkdown } from 'mdast-util-directive'
 import { directive } from 'micromark-extension-directive'
-import { ElementNode } from 'lexical'
+import { getImportPoint } from '../utils/getImportPoint'
 import { usePublisher } from '@mdxeditor/gurx'
 import { YoutubeDirectiveDescriptor } from './_boilerplate'
 
@@ -246,9 +244,9 @@ const MdastImageDirectiveVisitor: MdastImportVisitor<TextDirective> = {
   visitNode({ mdastNode, lexicalParent }) {
     const payload: CreateImageNodeParameters = {
       src: mdastNode.attributes?.src ?? '',
-      altText: (mdastNode.children[0] as Mdast.Text).value
+      altText: mdastNode.children[0]?.type === 'text' ? mdastNode.children[0].value : ''
     }
-    ;(lexicalParent as ElementNode).append($createImageNode(payload))
+    getImportPoint(lexicalParent).append($createImageNode(payload))
   }
 }
 

@@ -1,4 +1,3 @@
-import { PhrasingContent } from 'mdast'
 import {
   MdxJsxAttribute,
   MdxJsxAttributeValueExpression,
@@ -124,7 +123,7 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
       {descriptor.hasChildren ? (
         <NestedLexicalEditor<MdxJsxTextElement | MdxJsxFlowElement>
           block={mdastNode.type === 'mdxJsxFlowElement'}
-          getContent={(node) => node.children as PhrasingContent[]}
+          getContent={(node) => node.children}
           getUpdatedMdastNode={(node, children) => {
             return { ...node, children } as any
           }}

@@ -23,7 +23,6 @@ import {
   COMMAND_PRIORITY_LOW,
   COPY_COMMAND,
   CUT_COMMAND,
-  ElementNode,
   getDOMSelectionPoints,
   isSelectionWithinEditor,
   KEY_DOWN_COMMAND,
@@ -184,7 +183,7 @@ export const frontmatterPlugin = realmPlugin<{
 
               if ($isRangeSelection(selection)) {
                 if (selection.isCollapsed() && selection.anchor.offset === 0 && selection.focus.offset === 0 && event.key === 'Backspace') {
-                  let node = selection.getNodes()[0] as ElementNode | null
+                  let node = selection.getNodes().at(0) ?? null
                   if ($isTextNode(node)) {
                     node = node.getParent()
                   }

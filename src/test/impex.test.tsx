@@ -4,9 +4,6 @@ import { MDXEditor, MDXEditorMethods } from '../'
 import { render } from '@testing-library/react'
 import { describe, it } from 'vite-plus/test'
 
-// oxlint-disable-next-line typescript/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-
 function _testIdenticalMarkdown(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
   render(<MDXEditor ref={ref} markdown={markdown} />)

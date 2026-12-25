@@ -4,6 +4,7 @@ import {
   $getSelection,
   $isRangeSelection,
   createEditor,
+  isHTMLElement,
   ElementNode,
   LexicalEditor,
   RangeSelection,
@@ -19,11 +20,7 @@ import { ExportMarkdownFromLexicalOptions, exportMarkdownFromLexical } from '../
  * @group Utils
  */
 export function fromWithinEditorRead<T>(editor: LexicalEditor, fn: () => T): T {
-  let result: T | null = null
-  editor.getEditorState().read(() => {
-    result = fn()
-  })
-  return result as T
+  return editor.getEditorState().read(fn)
 }
 
 /**
@@ -135,6 +132,7 @@ export function getSelectionRectangle(editor: LexicalEditor) {
   if (
     selection !== null &&
     nativeSelection !== null &&
+    nativeSelection.rangeCount > 0 &&
     rootElement !== null &&
     rootElement.contains(nativeSelection.anchorNode) &&
     editor.isEditable()
@@ -147,13 +145,14 @@ export function getSelectionRectangle(editor: LexicalEditor) {
       if (node?.nodeType == 3) {
         node = node.parentNode
       }
-      rect = (node as HTMLElement).getBoundingClientRect()
+      if (!isHTMLElement(node)) return null
+      rect = node.getBoundingClientRect()
       rect.width = 0
     } else {
       if (nativeSelection.anchorNode === rootElement) {
-        let inner = rootElement
+        let inner: Element = rootElement
         while (inner.firstElementChild != null) {
-          inner = inner.firstElementChild as HTMLElement
+          inner = inner.firstElementChild
         }
         rect = inner.getBoundingClientRect()
       } else {

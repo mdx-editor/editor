@@ -50,7 +50,7 @@ function open() {
 function valueField(key: string) {
   const row = screen
     .getAllByRole('textbox', { name: 'Key' })
-    .find((input) => (input as HTMLInputElement).value === key)!
+    .find((input) => input instanceof HTMLInputElement && input.value === key)!
     .closest('tr')!
   return within(row).getByRole('textbox', { name: 'Value' })
 }
