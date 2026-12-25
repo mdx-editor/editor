@@ -57,6 +57,7 @@ export const YoutubeDirectiveDescriptor: DirectiveDescriptor<YoutubeDirectiveNod
         >
           delete
         </button>
+        {/* oxlint-disable-next-line react/iframe-missing-sandbox -- The cross-origin YouTube player requires scripts and its own origin. */}
         <iframe
           width="560"
           height="315"

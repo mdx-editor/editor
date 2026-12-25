@@ -1,3 +1,4 @@
+import { renderPluginChildren } from './plugins/core/renderPluginChildren'
 import { type Realm, useCellValue, useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import React, { JSX } from 'react'
 import {
@@ -82,9 +83,7 @@ const RichTextEditor: React.FC = () => {
     )
   return (
     <>
-      {topAreaChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
+      {renderPluginChildren(topAreaChildren)}
       <RenderRecursiveWrappers wrappers={editorWrappers}>
         <div className={classNames(styles.rootContentEditableWrapper, 'mdxeditor-root-contenteditable')}>
           <RichTextPlugin
@@ -106,12 +105,8 @@ const RichTextEditor: React.FC = () => {
           />
         </div>
       </RenderRecursiveWrappers>
-      {composerChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
-      {bottomAreaChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
+      {renderPluginChildren(composerChildren)}
+      {renderPluginChildren(bottomAreaChildren)}
     </>
   )
 }

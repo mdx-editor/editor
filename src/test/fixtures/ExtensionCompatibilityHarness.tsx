@@ -172,6 +172,8 @@ const emptyProbeStats = (): ProbeStats => ({
   table: { mounts: 0, cleanups: 0 }
 })
 
+const toolbarContents = () => <UndoRedo />
+
 export const ExtensionCompatibilityHarness = () => {
   const editorRef = React.useRef<MDXEditorMethods>(null)
   const editorIds = React.useRef(new WeakMap<LexicalEditor, number>())
@@ -195,9 +197,11 @@ export const ExtensionCompatibilityHarness = () => {
 
   React.useLayoutEffect(() => {
     setLayoutRefReady(mounted && editorRef.current !== null)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each editor key change must probe the new ref even when mounted stays true.
   }, [generation, mounted, strictMode, suppressed])
   React.useEffect(() => {
     setEffectRefReady(mounted && editorRef.current !== null)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each editor key change must probe the new ref even when mounted stays true.
   }, [generation, mounted, strictMode, suppressed])
 
   const editorId = React.useCallback((editor: LexicalEditor) => {
@@ -230,7 +234,7 @@ export const ExtensionCompatibilityHarness = () => {
   )
   const probeContext = React.useMemo(() => ({ mount, cleanup, editorId }), [cleanup, editorId, mount])
   const plugins = React.useMemo(
-    () => [consumerPlugin(), jsxPlugin({ jsxComponentDescriptors }), tablePlugin(), toolbarPlugin({ toolbarContents: () => <UndoRedo /> })],
+    () => [consumerPlugin(), jsxPlugin({ jsxComponentDescriptors }), tablePlugin(), toolbarPlugin({ toolbarContents })],
     []
   )
 

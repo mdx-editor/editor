@@ -62,11 +62,12 @@ export function RealmWithPlugins({ children, plugins }: { children: React.ReactN
       }
       throw error
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- Children need the initialized realm, whose plugins must only run after commit.
     setTheRealm(realm)
     return () => {
       disposeRealmSession(realm)
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Plugin updates run separately so rerenders retain the editor session.
   }, [])
 
   React.useEffect(() => {

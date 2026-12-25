@@ -36,6 +36,7 @@ export const PropertyPopover: React.FC<{
 
   React.useEffect(() => {
     if (readOnly) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Discard the open draft so unlocking cannot reopen it.
       setOpen(false)
       reset(properties)
     }

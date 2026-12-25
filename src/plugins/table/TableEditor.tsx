@@ -1,3 +1,4 @@
+import { renderPluginChildren } from '../core/renderPluginChildren'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { LexicalExtensionEditorComposer } from '@lexical/react/LexicalExtensionEditorComposer'
@@ -33,7 +34,7 @@ import {
   NodeKey
 } from 'lexical'
 import * as Mdast from 'mdast'
-import React, { ElementType } from 'react'
+import React from 'react'
 import { exportLexicalTreeToMdast } from '../../exportMarkdownFromLexical'
 import { importMdastTreeToLexical } from '../../importMarkdownToLexical'
 import { $isTableNode, TableNode } from './TableNode'
@@ -67,19 +68,6 @@ import {
 } from '../core'
 import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 import { createExtensionEditor } from '../core/lexicalExtensions'
-
-/**
- * Returns the element type for the cell based on the rowIndex
- *
- * If the rowIndex is 0, it returns 'th' for the header cell
- * Otherwise, it returns 'td' for the data cell
- */
-const getCellType = (rowIndex: number): ElementType => {
-  if (rowIndex === 0) {
-    return 'th'
-  }
-  return 'td'
-}
 
 const AlignToTailwindClassMap = {
   center: styles.centeredCell,
@@ -329,7 +317,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
 
       <tbody>
         {mdastNode.children.map((row, rowIndex) => {
-          const CellElement = getCellType(rowIndex)
+          const CellElement = rowIndex === 0 ? 'th' : 'td'
           return (
             <tr key={lexicalTable.__rowKeys[rowIndex]}>
               {readOnly || (
@@ -464,12 +452,12 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         })
       }
     })
+    // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
     setEditor(cellEditor)
     return () => {
       cellEditor.dispose()
     }
-    // The editor owns the complete mount-time plugin/configuration snapshot.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
   }, [])
 
   // Only a changed persisted source (e.g. parent Undo) replaces local content.
@@ -660,11 +648,12 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     )
   }, [colIndex, editor, focus, rootEditor, rowIndex, rowLength, save, saveAndFocus, setActiveCell, setEditorInFocus])
 
-  const CellElement = getCellType(rowIndex)
+  const CellElement = rowIndex === 0 ? 'th' : 'td'
   React.useEffect(() => {
     if (focus && editor) {
       editor.focus()
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching between th and td replaces the focused DOM subtree.
   }, [focus, editor, CellElement])
   return (
     <CellElement
@@ -682,9 +671,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
             ErrorBoundary={LexicalErrorBoundary}
           />
 
-          {tableCellEditorChildren.map((Child, index) => (
-            <Child key={index} />
-          ))}
+          {renderPluginChildren(tableCellEditorChildren)}
         </LexicalExtensionEditorComposer>
       )}
     </CellElement>

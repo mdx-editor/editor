@@ -80,6 +80,14 @@ const codeBlockEditorDescriptor: CodeBlockEditorDescriptor = {
 
 const normalizeLineEndings = (markdown: string) => markdown.replaceAll('\r\n', '\n')
 
+const toolbarContents = () => (
+  <>
+    <UndoRedo />
+    <ListsToggle />
+    <CreateLink />
+  </>
+)
+
 export const LexicalCompatibilityHarness = () => {
   const editorRef = React.useRef<MDXEditorMethods>(null)
   const cappedEditorRef = React.useRef<MDXEditorMethods>(null)
@@ -109,13 +117,7 @@ export const LexicalCompatibilityHarness = () => {
       jsxPlugin({ jsxComponentDescriptors }),
       markdownShortcutPlugin(),
       toolbarPlugin({
-        toolbarContents: () => (
-          <>
-            <UndoRedo />
-            <ListsToggle />
-            <CreateLink />
-          </>
-        )
+        toolbarContents
       })
     ],
     []

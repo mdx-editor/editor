@@ -242,6 +242,14 @@ const SearchControls = () => {
   )
 }
 
+const toolbarContents = () => (
+  <>
+    <UndoRedo />
+    <BoldItalicUnderlineToggles />
+    <SearchControls />
+  </>
+)
+
 export const SearchReplaceHarness = () => {
   const editorRef = React.useRef<MDXEditorMethods>(null)
   const [mounted, setMounted] = React.useState(true)
@@ -260,13 +268,7 @@ export const SearchReplaceHarness = () => {
       codeBlockPlugin({ codeBlockEditorDescriptors: [codeBlockEditorDescriptor] }),
       searchPlugin(),
       toolbarPlugin({
-        toolbarContents: () => (
-          <>
-            <UndoRedo />
-            <BoldItalicUnderlineToggles />
-            <SearchControls />
-          </>
-        )
+        toolbarContents
       })
     ],
     []

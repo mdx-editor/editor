@@ -111,6 +111,7 @@ export const Select = <T extends string>(props: {
       <SelectContent>
         {props.items.map((item, index) => {
           if (item === 'separator') {
+            // oxlint-disable-next-line react/no-array-index-key -- Separators have no state or unique value.
             return <RadixSelect.Separator key={index} />
           }
           return (

@@ -25,7 +25,7 @@ import { useCellValue } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { $createCodeBlockNode, CodeBlockNode } from '../codeblock/CodeBlockNode'
 import { activePlugins$, addComposerChild$, addNestedEditorChild$, addTableCellEditorChild$ } from '../core'
-import { HEADING_LEVEL, allowedHeadingLevels$ } from '../headings'
+import { allowedHeadingLevels$ } from '../headings'
 import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode'
 
 /**
@@ -47,12 +47,11 @@ const MarkdownShortcuts: React.FC<{ excludeLists?: boolean }> = ({ excludeLists 
   const pluginIds = useCellValue(activePlugins$)
   const allowedHeadingLevels = useCellValue(allowedHeadingLevels$)
   // headingsPlugin republishes its levels on every editor render, usually as a new array with the same contents.
-  const headingLevelsKey = allowedHeadingLevels.join()
+  const headingPattern = pluginIds.includes('headings') ? allowedHeadingLevels.map((level) => '#'.repeat(level)).join('|') : ''
   const transformers = React.useMemo(() => {
-    const activeTransformers = pickTransformersForActivePlugins(pluginIds, pluginIds.includes('headings') ? allowedHeadingLevels : [])
+    const activeTransformers = pickTransformersForActivePlugins(pluginIds, headingPattern)
     return excludeLists ? activeTransformers.filter((t) => !LIST_TRANSFORMERS.has(t)) : activeTransformers
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- headingLevelsKey stands in for allowedHeadingLevels
-  }, [pluginIds, headingLevelsKey, excludeLists])
+  }, [pluginIds, headingPattern, excludeLists])
   return <MarkdownShortcutPlugin transformers={transformers} />
 }
 
@@ -88,7 +87,7 @@ const THEMATIC_BREAK: ElementTransformer = {
 
 const LIST_TRANSFORMERS: ReadonlySet<Transformer> = new Set([ORDERED_LIST, UNORDERED_LIST, CHECK_LIST])
 
-function pickTransformersForActivePlugins(pluginIds: string[], allowedHeadingLevels: readonly HEADING_LEVEL[]) {
+function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: string) {
   const transformers: Transformer[] = [
     BOLD_ITALIC_STAR,
     BOLD_ITALIC_UNDERSCORE,
@@ -101,8 +100,8 @@ function pickTransformersForActivePlugins(pluginIds: string[], allowedHeadingLev
     // STRIKETHROUGH
   ]
 
-  if (pluginIds.includes('headings') && allowedHeadingLevels.length > 0) {
-    const headingRegExp = new RegExp(`^(${allowedHeadingLevels.map((level) => '#'.repeat(level)).join('|')})\\s`)
+  if (headingPattern) {
+    const headingRegExp = new RegExp(`^(${headingPattern})\\s`)
 
     const HEADING: ElementTransformer = {
       dependencies: [HeadingNode],

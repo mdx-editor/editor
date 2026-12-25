@@ -101,6 +101,7 @@ export const MultipleChoiceToggleGroup: React.FC<{
     <div className={styles.toolbarGroupOfGroups}>
       {items.map((item, index) => (
         <ToggleSingleGroupWithItem
+          // oxlint-disable-next-line react/no-array-index-key -- Toggle slots have no ID and translated titles can repeat or change while focused.
           key={index}
           title={item.title}
           on={item.active}

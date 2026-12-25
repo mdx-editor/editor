@@ -224,7 +224,7 @@ const CatchAllDescriptor: JsxComponentDescriptor[] = [
 ]
 
 export const ImportStatements = () => {
-  const rawMd = React.useRef(`
+  const rawMd = `
 import { Foo } from '@bar/foo';
 import Bar from '@foo/bar';
 
@@ -232,20 +232,20 @@ Hello
 
 <Foo />
 <Bar />
-        `)
+        `
   const [md, setMd] = React.useState('')
   return (
     <div>
       <h3>Original Source</h3>
       <pre>
-        <code>{rawMd.current}</code>
+        <code>{rawMd}</code>
       </pre>
       <h3>MDXEditor</h3>
       <MDXEditor
         onChange={(e) => {
           setMd(e)
         }}
-        markdown={rawMd.current}
+        markdown={rawMd}
         plugins={[jsxPlugin({ jsxComponentDescriptors: CatchAllDescriptor })]}
       />
       <h3>Serialized MDX Editor</h3>
@@ -256,7 +256,7 @@ Hello
   )
 }
 export const ImportStatementsNested = () => {
-  const rawMd = React.useRef(`
+  const rawMd = `
 Hello
 
 import Foo from '@bar';
@@ -269,20 +269,20 @@ import Buzz from '@buzz';
 Hello from <Buzz />
 :::
 
-        `)
+        `
   const [md, setMd] = React.useState('')
   return (
     <div>
       <h3>Original Source</h3>
       <pre>
-        <code>{rawMd.current}</code>
+        <code>{rawMd}</code>
       </pre>
       <h3>MDXEditor</h3>
       <MDXEditor
         onChange={(e) => {
           setMd(e)
         }}
-        markdown={rawMd.current}
+        markdown={rawMd}
         plugins={[
           directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
           headingsPlugin(),

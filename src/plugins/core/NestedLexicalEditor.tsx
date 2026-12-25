@@ -1,4 +1,5 @@
 /* oxlint-disable typescript/no-unsafe-argument */
+import { renderPluginChildren } from './renderPluginChildren'
 import {
   isHTMLElement,
   $addUpdateTag,
@@ -264,6 +265,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         })
       }
     })
+    // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
     setEditor(nestedEditor)
     return () => {
       if (realm.getValue(editorInFocus$)?.editorRef === nestedEditor) {
@@ -274,8 +276,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       }
       nestedEditor.dispose()
     }
-    // The editor owns the complete mount-time plugin/configuration snapshot.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
   }, [])
 
   React.useEffect(() => {
@@ -410,9 +411,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         placeholder={null}
         ErrorBoundary={LexicalErrorBoundary}
       />
-      {nestedEditorChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
+      {renderPluginChildren(nestedEditorChildren)}
     </LexicalExtensionEditorComposer>
   )
 }

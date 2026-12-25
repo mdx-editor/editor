@@ -81,9 +81,9 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
     control,
     name: 'yamlConfig'
   })
-  // Field-array operations refresh item.value from the current form. Keep the
-  // initial YAML value by stable row identity so edits can still be reverted.
-  const originalValues = React.useRef(new Map<string, unknown>())
+  // Removing a row refreshes item.value from the draft. Keep the original types above the portal
+  // so moving the dialog cannot reset them. Newly appended rows always start as empty strings.
+  const [originalValues] = React.useState(() => new Map(fields.map((item) => [item.id, item.value])))
 
   const onSubmit = React.useCallback(
     ({ yamlConfig: updatedConfig }: { yamlConfig: YamlConfig }) => {
@@ -158,8 +158,7 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
                 </thead>
                 <tbody>
                   {fields.map((item, index) => {
-                    if (!originalValues.current.has(item.id)) originalValues.current.set(item.id, item.value)
-                    const original = originalValues.current.get(item.id)
+                    const original = originalValues.has(item.id) ? originalValues.get(item.id) : ''
                     // A single-line input drops line breaks as soon as it is focused, so
                     // multiline strings stay read-only like structured values.
                     const preserved =

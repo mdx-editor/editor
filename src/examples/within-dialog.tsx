@@ -19,7 +19,7 @@ export function WithinDialog() {
       <button onClick={showDialog}>Show dialog</button>
       <dialog ref={dialogRef}>
         <button onClick={closeDialog}>Close dialog</button>
-        {dialogRef.current && (
+        {overlayContainer && (
           <MDXEditor
             overlayContainer={overlayContainer}
             markdown="# Hello Dialog"

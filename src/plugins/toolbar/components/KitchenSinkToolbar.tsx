@@ -34,61 +34,61 @@ function whenInAdmonition(editorInFocus: EditorInFocus | null) {
 export const KitchenSinkToolbar: React.FC = () => {
   return (
     <DiffSourceToggleWrapper>
-      <ConditionalContents
-        options={[
-          { when: (editor) => editor?.editorType === 'codeblock', contents: () => <ChangeCodeMirrorLanguage /> },
-          {
-            fallback: () => (
-              <>
-                <UndoRedo />
-                <Separator />
-                <BoldItalicUnderlineToggles />
-                <CodeToggle />
-                <HighlightToggle />
-                <Separator />
-                <StrikeThroughSupSubToggles />
-                <Separator />
-                <ListsToggle />
-                <Separator />
-
-                <ConditionalContents
-                  options={[{ when: whenInAdmonition, contents: () => <ChangeAdmonitionType /> }, { fallback: () => <BlockTypeSelect /> }]}
-                />
-
-                <Separator />
-
-                <CreateLink />
-                <InsertImage />
-
-                <Separator />
-
-                <InsertTable />
-                <InsertThematicBreak />
-
-                <Separator />
-                <InsertCodeBlock />
-
-                <ConditionalContents
-                  options={[
-                    {
-                      when: (editorInFocus) => !whenInAdmonition(editorInFocus),
-                      contents: () => (
-                        <>
-                          <Separator />
-                          <InsertAdmonition />
-                        </>
-                      )
-                    }
-                  ]}
-                />
-
-                <Separator />
-                <InsertFrontmatter />
-              </>
-            )
-          }
-        ]}
-      />
+      <ConditionalContents options={toolbarOptions} />
     </DiffSourceToggleWrapper>
   )
 }
+
+const toolbarOptions: React.ComponentProps<typeof ConditionalContents>['options'] = [
+  { when: (editor) => editor?.editorType === 'codeblock', contents: () => <ChangeCodeMirrorLanguage /> },
+  {
+    fallback: () => (
+      <>
+        <UndoRedo />
+        <Separator />
+        <BoldItalicUnderlineToggles />
+        <CodeToggle />
+        <HighlightToggle />
+        <Separator />
+        <StrikeThroughSupSubToggles />
+        <Separator />
+        <ListsToggle />
+        <Separator />
+
+        <ConditionalContents
+          options={[{ when: whenInAdmonition, contents: () => <ChangeAdmonitionType /> }, { fallback: () => <BlockTypeSelect /> }]}
+        />
+
+        <Separator />
+
+        <CreateLink />
+        <InsertImage />
+
+        <Separator />
+
+        <InsertTable />
+        <InsertThematicBreak />
+
+        <Separator />
+        <InsertCodeBlock />
+
+        <ConditionalContents
+          options={[
+            {
+              when: (editorInFocus) => !whenInAdmonition(editorInFocus),
+              contents: () => (
+                <>
+                  <Separator />
+                  <InsertAdmonition />
+                </>
+              )
+            }
+          ]}
+        />
+
+        <Separator />
+        <InsertFrontmatter />
+      </>
+    )
+  }
+]

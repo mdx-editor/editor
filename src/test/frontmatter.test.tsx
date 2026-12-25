@@ -221,6 +221,23 @@ describe('default frontmatter key-value form', () => {
     expect(parse(editor.markdown())).toEqual({ renamed: false, count: 0, nothing: null, flag: 'false' })
   })
 
+  it('retains the draft and original YAML type when the open form moves to another overlay', async () => {
+    const overlayContainer = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => {
+      overlayContainer.remove()
+    })
+    const editor = setup('before: remove me\nflag: false')
+    open()
+    fireEvent.change(valueField('flag'), { target: { value: 'temporary' } })
+    fireEvent.click(valueField('before').closest('tr')!.querySelector('button')!)
+    editor.rerenderEditor({ overlayContainer })
+    expect(overlayContainer).toContainElement(valueField('flag'))
+    expect(valueField('flag')).toHaveValue('temporary')
+    fireEvent.change(valueField('flag'), { target: { value: 'false' } })
+    await save()
+    expect(parse(editor.markdown())).toEqual({ flag: false })
+  })
+
   it('discards canceled edits and loads external changes when reopened', async () => {
     const editor = setup('title: original')
     open()
