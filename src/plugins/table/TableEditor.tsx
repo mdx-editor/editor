@@ -50,6 +50,7 @@ import {
   defaultCodeBlockLanguage$,
   directiveDescriptors$,
   editorDirection$,
+  editorInFocus$,
   editorRootElementRef$,
   exportVisitors$,
   iconComponentFor$,
@@ -62,7 +63,7 @@ import {
   useTranslation,
   usedLexicalNodes$
 } from '../core'
-import { useCellValues } from '@mdxeditor/gurx'
+import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 import { createExtensionEditor } from '../core/lexicalExtensions'
 
 /**
@@ -426,6 +427,7 @@ const Cell: React.FC<Omit<CellProps, 'focus'>> = ({ align, ...props }) => {
 
 const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, lexicalTable, contents, colIndex, rowIndex }) => {
   const tableKey = lexicalTable.getKey()
+  const setEditorInFocus = usePublisher(editorInFocus$)
   const [
     importVisitors,
     exportVisitors,
@@ -602,7 +604,8 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
 
       editor.registerCommand(
         FOCUS_COMMAND,
-        () => {
+        (_, focusedEditor) => {
+          if (focusedEditor === editor) setEditorInFocus(null)
           setActiveCell([colIndex, rowIndex])
           return false
         },
@@ -653,7 +656,7 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
         COMMAND_PRIORITY_EDITOR
       )
     )
-  }, [colIndex, editor, focus, rootEditor, rowIndex, save, saveAndFocus, setActiveCell])
+  }, [colIndex, editor, focus, rootEditor, rowIndex, save, saveAndFocus, setActiveCell, setEditorInFocus])
 
   React.useEffect(() => {
     if (focus && editor) {

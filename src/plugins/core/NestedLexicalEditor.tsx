@@ -218,6 +218,14 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
 
   React.useEffect(() => {
+    // Parent updates replace the decorator while its nested editor stays mounted.
+    const focused = realm.getValue(editorInFocus$)
+    if (editor && focused?.editorRef === editor && focused.rootNode !== lexicalNode) {
+      setEditorInFocus({ ...focused, rootNode: lexicalNode })
+    }
+  }, [editor, lexicalNode, realm, setEditorInFocus])
+
+  React.useEffect(() => {
     if (!rootEditor) {
       return
     }
