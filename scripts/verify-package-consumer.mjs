@@ -47,7 +47,7 @@ try {
       markdown: input
     })
     await installAndBuildConsumer(appRoot, cacheRoot, label)
-    await assertLexicalGraph(appRoot, '0.48.0')
+    await assertLexicalGraph(appRoot, '0.54.0')
     const output = (await captureConsumerMarkdown(appRoot, browser, label)).trimEnd()
     if (output !== expected) throw new Error(`${label} public ref output differs from the checked-in 0.35 expectation`)
     assertConstructAnchors(output, label)

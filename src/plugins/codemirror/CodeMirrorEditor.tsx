@@ -35,7 +35,9 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     codeBlockLanguages$
   )
 
-  const codeMirrorRef = useCodeMirrorRef(nodeKey, language, focusEmitter)
+  const { codeMirrorRef, onFocusHandler, onKeyDownHandler } = useCodeMirrorRef(nodeKey, focusEmitter)
+  const focusHandler = React.useRef(onFocusHandler)
+  focusHandler.current = onFocusHandler
   const { setCode } = useCodeBlockEditorContext()
   const editorViewRef = React.useRef<EditorView | null>(null)
   const elRef = React.useRef<HTMLDivElement | null>(null)
@@ -67,6 +69,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
         }),
         EditorView.domEventHandlers({
           focus: () => {
+            focusHandler.current()
             parentEditor.update(() => {
               $setSelection(null)
             })
@@ -108,10 +111,12 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
         state: EditorState.create({ doc: code, extensions })
       })
 
+      editorViewRef.current.contentDOM.addEventListener('keydown', onKeyDownHandler)
       el.addEventListener('keydown', stopPropagationHandler)
     })()
     return () => {
       disposed = true
+      editorViewRef.current?.contentDOM.removeEventListener('keydown', onKeyDownHandler)
       editorViewRef.current?.destroy()
       editorViewRef.current = null
       el.removeEventListener('keydown', stopPropagationHandler)

@@ -401,7 +401,9 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
       return mergeRegister(
         editor.registerCommand<InsertImagePayload>(
           INSERT_IMAGE_COMMAND,
-          (payload) => {
+          (payload, source) => {
+            // A late upload in a nested editor can bubble to a newly focused parent.
+            if (source !== editor) return false
             $insertImageNode(payload)
             return true
           },
@@ -431,9 +433,10 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         ),
         editor.registerCommand(
           PASTE_COMMAND,
-          (event: ClipboardEvent) => {
+          (event) => {
+            if (!('clipboardData' in event) || !event.clipboardData) return false
             if (!theUploadHandler) {
-              let fromWeb = Array.from(event.clipboardData?.items ?? [])
+              let fromWeb = Array.from(event.clipboardData.items)
               fromWeb = fromWeb.filter((i) => i.type.includes('text')) // Strip out the non-image bits
 
               if (!fromWeb.length || fromWeb.length === 0) {
@@ -442,7 +445,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
               return false // If from web, bail.
             }
 
-            const cbPayload = Array.from(event.clipboardData?.items ?? [])
+            const cbPayload = Array.from(event.clipboardData.items)
             const isMixedPayload = cbPayload.some((item) => !item.type.includes('image'))
             if (isMixedPayload) return false
 

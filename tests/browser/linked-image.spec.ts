@@ -15,6 +15,10 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') errors.push(`console.error: ${message.text()}`)
   })
 
+  // Keep the actual Markdown URLs and avoid depending on a third-party image service.
+  await page.route('https://picsum.photos/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300" />' })
+  )
   await page.goto(storyUrl)
   await expect(page.getByRole('img', { name: 'plain image' })).toBeVisible()
 })

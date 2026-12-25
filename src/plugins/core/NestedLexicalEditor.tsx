@@ -4,17 +4,13 @@ import {
   $getNodeByKey,
   $getRoot,
   BLUR_COMMAND,
-  FOCUS_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_EDITOR,
-  COMMAND_PRIORITY_HIGH,
   DecoratorNode,
   EditorConfig,
   KEY_BACKSPACE_COMMAND,
   LexicalEditor,
-  LexicalEditorWithDispose,
-  SELECTION_CHANGE_COMMAND,
-  COMMAND_PRIORITY_LOW
+  LexicalEditorWithDispose
 } from 'lexical'
 import * as Mdast from 'mdast'
 import { Node } from 'unist'
@@ -49,6 +45,7 @@ import { mergeRegister } from '@lexical/utils'
 import { VoidEmitter } from '../../utils/voidEmitter'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
+import { registerEditorFocus } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { DirectiveNode } from '../directives'
 import { LexicalJsxNode } from '../jsx/LexicalJsxNode'
@@ -317,14 +314,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     }
 
     return mergeRegister(
-      editor.registerCommand(
-        FOCUS_COMMAND,
-        () => {
-          setEditorInFocus({ editorType: 'lexical', rootNode: lexicalNode, editorRef: editor })
-          return false
-        },
-        COMMAND_PRIORITY_LOW
-      ),
+      registerEditorFocus(realm, editor, lexicalNode),
       editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
@@ -352,14 +342,6 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         COMMAND_PRIORITY_EDITOR
       ),
       editor.registerCommand(
-        SELECTION_CHANGE_COMMAND,
-        () => {
-          setEditorInFocus({ editorType: 'lexical', rootNode: lexicalNode, editorRef: editor })
-          return false
-        },
-        COMMAND_PRIORITY_HIGH
-      ),
-      editor.registerCommand(
         KEY_BACKSPACE_COMMAND,
         (_, editor) => {
           const editorElement = editor.getRootElement()
@@ -384,6 +366,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     mdastNode,
     parentEditor,
     removeNode,
+    realm,
     setEditorInFocus,
     updateMdastNode,
     rootEditor

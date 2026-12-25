@@ -64,12 +64,39 @@ test('saves an edit to an existing table image before leaving the dialog (#991)'
   await expect(image).toHaveAttribute('src', imageUrl)
 })
 
-for (const source of ['cell', 'root'] as const) {
-  test(`keeps a ${source} paste upload that finishes after moving to another cell`, async ({ page }) => {
+test('focuses the root for imperative insertion and image dialogs after a cell', async ({ page }) => {
+  await page.goto('/?story=bug-991--table-image-dialog&mode=preview')
+  const cell = page.locator('td [contenteditable]').first()
+  await cell.click()
+  await page.getByRole('button', { name: 'Insert at root' }).click()
+  const paragraph = page.locator('.mdxeditor-contenteditable-wrapper > [contenteditable] > p')
+  await expect(paragraph).toContainText('Inserted')
+  await cell.click()
+  await paragraph.click()
+  await page.keyboard.press('End')
+  await page.getByRole('button', { name: 'Insert image', exact: true }).click()
+  await page.getByRole('dialog').locator('input[name="src"]').fill(imageUrl)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(paragraph.locator('img[src]')).toHaveAttribute('src', imageUrl)
+  await page.getByRole('button', { name: 'Reload saved Markdown' }).click()
+  await expect(cell).toHaveText('A')
+  await expect(paragraph.locator('img[src]')).toHaveAttribute('src', imageUrl)
+})
+
+for (const [source, destination] of [
+  ['cell', 'cell'],
+  ['root', 'cell'],
+  ['cell', 'root'],
+  ['directive', 'root'],
+  ['root', 'directive']
+] as const) {
+  test(`keeps a ${source} paste upload that finishes after moving to a ${destination}`, async ({ page }) => {
     await page.goto('/?story=bug-991--table-late-upload&mode=preview')
     const cells = page.locator('table tbody [contenteditable="true"]')
-    const target = cells.nth(3)
-    const pasteTarget = source === 'cell' ? cells.nth(2) : page.getByText('Outside the table.', { exact: true })
+    const root = page.locator('.mdxeditor-contenteditable-wrapper > [contenteditable] > p').first()
+    const directive = page.getByRole('textbox', { name: 'Component content' })
+    const target = destination === 'cell' ? cells.nth(3) : destination === 'root' ? root : directive
+    const pasteTarget = source === 'cell' ? cells.nth(2) : source === 'root' ? root : directive
     await pasteTarget.click()
     await page.keyboard.press('End')
     await pasteTarget.evaluate((element) => {
@@ -85,18 +112,25 @@ for (const source of ['cell', 'root'] as const) {
       }
       element.dispatchEvent(event)
     })
-    await target.click()
+    if (source === 'cell' && destination === 'cell') await page.keyboard.press('Tab')
+    else await target.click()
+    await page.keyboard.press('End')
     await page.keyboard.type('typing')
     await page.evaluate(() => {
       window.finishTableImageUpload!()
     })
 
     await expect(page.getByLabel('Saved Markdown', { exact: true })).toContainText('https://example.com/late-991.png')
-    const imageContainer = source === 'cell' ? cells.nth(2) : page.locator('.mdxeditor-root-contenteditable [contenteditable] > p')
-    await expect(imageContainer.locator('img[src="https://example.com/late-991.png"]')).toHaveCount(1)
-    // The user keeps working in the cell they moved to.
-    await expect(target.locator('xpath=ancestor::td')).toHaveAttribute('data-active', 'true')
+    const imageContainer = source === 'root' ? page.locator('.mdxeditor-contenteditable-wrapper > [contenteditable] > p') : pasteTarget
+    const image = imageContainer.locator('img[src="https://example.com/late-991.png"]')
+    await expect(image).toHaveCount(1)
+    if (destination === 'cell') await expect(target.locator('xpath=ancestor::td')).toHaveAttribute('data-active', 'true')
     await page.keyboard.type(' more')
-    await expect(target).toHaveText('Btyping more')
+    const expected = { cell: 'B', root: 'Outside the table.', directive: 'Inside' }[destination] + 'typing more'
+    await expect(target).toHaveText(expected)
+    await page.getByRole('button', { name: 'Reload saved Markdown' }).click()
+    await expect(image).toHaveCount(1)
+    await expect(target).toHaveText(expected)
+    await expect(page.locator('img[src="https://example.com/late-991.png"]')).toHaveCount(1)
   })
 }

@@ -19,6 +19,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  COMMAND_PRIORITY_BEFORE_CRITICAL,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   COPY_COMMAND,
@@ -151,7 +152,8 @@ function registerFrontmatterClipboard(editor: LexicalEditor) {
       COMMAND_PRIORITY_LOW
     ),
     editor.registerCommand(CUT_COMMAND, $restrictToBody, COMMAND_PRIORITY_LOW),
-    editor.registerCommand(PASTE_COMMAND, $restrictToBody, COMMAND_PRIORITY_LOW)
+    // Limit the selection before the critical image upload handler consumes the paste.
+    editor.registerCommand(PASTE_COMMAND, $restrictToBody, COMMAND_PRIORITY_BEFORE_CRITICAL)
   )
 }
 
