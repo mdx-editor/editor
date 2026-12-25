@@ -966,8 +966,19 @@
   cursor: -webkit-grab;
 }
 
+.imageFrame {
+  position: relative;
+  width: fit-content;
+}
+
 .editImageToolbar {
   @mixin nested-editor-toolbar;
+  width: max-content;
+}
+
+.editImageToolbar[data-below] {
+  position: static;
+  margin-top: var(--spacing-2);
 }
 
 .editImageButton {

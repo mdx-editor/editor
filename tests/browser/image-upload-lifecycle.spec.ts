@@ -94,3 +94,23 @@ test('keeps an idle URL dialog and its fields during a parent Markdown resync', 
   await expect(dialog).toHaveCount(0)
   await expect(page.getByLabel('Saved Markdown', { exact: true })).toContainText(src)
 })
+
+for (const [width, height] of [
+  [90, 20],
+  [24, 24]
+]) {
+  test(`clicking a ${width}x${height} image selects it without hitting a toolbar action`, async ({ page }) => {
+    await page.route('https://example.com/badge.svg', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>` })
+    )
+    await page.goto('/?story=image-upload-lifecycle--upload-lifecycle&mode=preview')
+    await expect(page.getByRole('textbox')).toBeVisible()
+    await page.evaluate(() => window.replaceImageDialogDocument!('![Badge](https://example.com/badge.svg)'))
+    const image = page.getByRole('img', { name: 'Badge' })
+    await image.click()
+    await expect(image).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Delete image', exact: true }).click()
+    await expect(image).toHaveCount(0)
+  })
+}

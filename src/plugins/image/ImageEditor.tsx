@@ -305,25 +305,27 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
   return imageSource !== null ? (
     <React.Suspense fallback={ImagePlaceholderComponent ? <ImagePlaceholderComponent /> : null}>
       <div className={styles.imageWrapper} data-editor-block-type="image">
-        <div draggable={draggable}>
-          <LazyImage
-            width={displayDimension('width', width)}
-            height={displayDimension('height', height)}
-            className={classNames(
-              {
-                [styles.focusedImage]: isFocused
-              },
-              passedClassName
-            )}
-            src={imageSource}
-            title={title ?? ''}
-            alt={alt ?? ''}
-            imageRef={imageRef}
-          />
+        <div className={styles.imageFrame}>
+          <div draggable={draggable}>
+            <LazyImage
+              width={displayDimension('width', width)}
+              height={displayDimension('height', height)}
+              className={classNames(
+                {
+                  [styles.focusedImage]: isFocused
+                },
+                passedClassName
+              )}
+              src={imageSource}
+              title={title ?? ''}
+              alt={alt ?? ''}
+              imageRef={imageRef}
+            />
+          </div>
+          {draggable && isFocused && !disableImageResize && (
+            <ImageResizer editor={editor} imageRef={imageRef} onResizeStart={onResizeStart} onResizeEnd={onResizeEnd} />
+          )}
         </div>
-        {draggable && isFocused && !disableImageResize && (
-          <ImageResizer editor={editor} imageRef={imageRef} onResizeStart={onResizeStart} onResizeEnd={onResizeEnd} />
-        )}
         {readOnly || (
           <EditImageToolbar
             nodeKey={nodeKey}

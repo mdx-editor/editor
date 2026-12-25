@@ -25,8 +25,27 @@ export function EditImageToolbar(props: EditImageToolbarProps): JSX.Element {
   const setActiveEditor = usePublisher(activeEditor$)
   const t = useTranslation()
 
+  const toolbarRef = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const toolbar = toolbarRef.current
+    const image = toolbar?.parentElement?.querySelector('img')
+    if (!toolbar || !image) return undefined
+    // Keep the center of small images selectable without hitting either action.
+    const measure = () => {
+      toolbar.toggleAttribute('data-below', image.offsetWidth <= toolbar.offsetWidth * 2 || image.offsetHeight <= toolbar.offsetHeight * 2)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(image)
+    observer.observe(toolbar)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
   return (
-    <div className={styles.editImageToolbar}>
+    <div ref={toolbarRef} className={styles.editImageToolbar}>
       <button
         className={styles.iconButton}
         type="button"
