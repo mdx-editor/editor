@@ -1,5 +1,5 @@
 import React from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { addNestedEditorChild$, GenericJsxEditor, JsxComponentDescriptor, MDXEditor, MDXEditorMethods, jsxPlugin, realmPlugin } from '../'
 import { render, act, fireEvent, waitFor } from '@testing-library/react'
 import { fromMarkdown } from 'mdast-util-from-markdown'
@@ -9,15 +9,12 @@ import { JsxKindMismatchError, reconcileJsxKindMismatches } from '../plugins/jsx
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { $createParagraphNode, $createTextNode, $getRoot, createEditor, ParagraphNode, TextNode, type LexicalEditor } from 'lexical'
 import type * as Mdast from 'mdast'
-import { importMdastTreeToLexical, type MdastTreeImportOptions } from '../importMarkdownToLexical'
+import { importMdastTreeToLexical } from '../importMarkdownToLexical'
 import { MdastRootVisitor } from '../plugins/core/MdastRootVisitor'
 import { MdastParagraphVisitor } from '../plugins/core/MdastParagraphVisitor'
 import { MdastTextVisitor } from '../plugins/core/MdastTextVisitor'
 import { $isLexicalJsxNode, LexicalJsxNode } from '../plugins/jsx/LexicalJsxNode'
 import { MdastMdxJsxElementVisitor } from '../plugins/jsx/MdastMdxJsxElementVisitor'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const jsxComponentDescriptors: JsxComponentDescriptor[] = [
   {
@@ -241,12 +238,7 @@ describe('jsx markdown import export', () => {
         importMdastTreeToLexical({
           root: $getRoot(),
           mdastRoot: parseMdx(issue962Markdown),
-          visitors: [
-            MdastRootVisitor,
-            MdastParagraphVisitor,
-            MdastTextVisitor,
-            MdastMdxJsxElementVisitor
-          ] as unknown as MdastTreeImportOptions['visitors'],
+          visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastMdxJsxElementVisitor],
           jsxComponentDescriptors: issue962Descriptors,
           jsxKindMismatchPolicy: 'normalize',
           directiveDescriptors: [],
@@ -374,28 +366,29 @@ describe('jsx markdown import export', () => {
     {
       name: 'a block descriptor inside a heading',
       markdown: '# <Block>content</Block>',
-      descriptors: [{ name: 'Block', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Block', kind: 'flow' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     },
     {
       name: 'a text descriptor containing a non-paragraph block',
       markdown: '<Inline>\n# Heading\n</Inline>',
-      descriptors: [{ name: 'Inline', kind: 'text', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Inline', kind: 'text' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     }
   ])('rejects normalization for $name', ({ markdown, descriptors }) => {
-    expect(() => reconcileJsxKindMismatches(parseMdx(markdown), descriptors as JsxComponentDescriptor[], 'normalize')).toThrowError(
-      JsxKindMismatchError
-    )
+    expect(() => reconcileJsxKindMismatches(parseMdx(markdown), descriptors, 'normalize')).toThrow(JsxKindMismatchError)
   })
 
   it('rejects a mismatch under an MDAST parent with an unknown content model', () => {
-    const jsxNode = (parseMdx('<Block>content</Block>').children[0] as Mdast.Paragraph).children[0]
+    const paragraph = parseMdx('<Block>content</Block>').children[0]
+    if (paragraph.type !== 'paragraph') throw new Error('Expected a paragraph')
+    const jsxNode = paragraph.children[0]
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- This fixture intentionally supplies an unknown parent to test rejection.
     const tree = {
       type: 'root',
       children: [{ type: 'customParent', children: [jsxNode] }]
     } as unknown as Mdast.Root
     const descriptors: JsxComponentDescriptor[] = [{ name: 'Block', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }]
 
-    expect(() => reconcileJsxKindMismatches(tree, descriptors, 'normalize')).toThrowError(
+    expect(() => reconcileJsxKindMismatches(tree, descriptors, 'normalize')).toThrow(
       'customParent parent does not declare whether its children are flow or phrasing content'
     )
   })
@@ -435,22 +428,22 @@ describe('jsx markdown import export', () => {
     {
       name: 'a block descriptor embedded in surrounding phrasing',
       markdown: 'Before <Block>content</Block> after',
-      descriptors: [{ name: 'Block', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Block', kind: 'flow' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     },
     {
       name: 'a text descriptor with multiple flow blocks',
       markdown: '<Inline>\nfirst\n\nsecond\n</Inline>',
-      descriptors: [{ name: 'Inline', kind: 'text', props: [], hasChildren: true, Editor: GenericJsxEditor }]
+      descriptors: [{ name: 'Inline', kind: 'text' as const, props: [], hasChildren: true, Editor: GenericJsxEditor }]
     }
   ])('reports an actionable normalization error for $name', async ({ markdown, descriptors }) => {
     const ref = React.createRef<MDXEditorMethods>()
-    const onError = vi.fn<[payload: { error: string; source: string }]>()
+    const onError = vi.fn<(payload: { error: string; source: string }) => void>()
     render(
       <MDXEditor
         ref={ref}
         markdown={markdown}
         onError={onError}
-        plugins={[jsxPlugin({ jsxComponentDescriptors: descriptors as JsxComponentDescriptor[], kindMismatchPolicy: 'normalize' })]}
+        plugins={[jsxPlugin({ jsxComponentDescriptors: descriptors, kindMismatchPolicy: 'normalize' })]}
       />
     )
 
@@ -474,14 +467,14 @@ describe('jsx markdown import export', () => {
     ]
     const parsed = parseMdx('<Block>content</Block>')
 
-    expect(() => reconcileJsxKindMismatches(parsed, namedDescriptors, 'error')).toThrowError(JsxKindMismatchError)
-    expect(() => reconcileJsxKindMismatches(parseMdx('<>content</>'), fragmentDescriptors, 'error')).toThrowError(JsxKindMismatchError)
-    expect(() => reconcileJsxKindMismatches(parseMdx('<Unknown>content</Unknown>'), wildcardDescriptors, 'error')).toThrowError(
+    expect(() => reconcileJsxKindMismatches(parsed, namedDescriptors, 'error')).toThrow(JsxKindMismatchError)
+    expect(() => reconcileJsxKindMismatches(parseMdx('<>content</>'), fragmentDescriptors, 'error')).toThrow(JsxKindMismatchError)
+    expect(() => reconcileJsxKindMismatches(parseMdx('<Unknown>content</Unknown>'), wildcardDescriptors, 'error')).toThrow(
       JsxKindMismatchError
     )
     expect(() => reconcileJsxKindMismatches(parseMdx('<Block>\ncontent\n</Block>'), namedDescriptors, 'error')).not.toThrow()
 
-    const onError = vi.fn<[payload: { error: string; source: string }]>()
+    const onError = vi.fn<(payload: { error: string; source: string }) => void>()
     render(
       <MDXEditor
         markdown={'<Block>content</Block>'}

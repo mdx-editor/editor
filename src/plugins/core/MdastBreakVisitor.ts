@@ -1,10 +1,11 @@
-import { $createLineBreakNode, ElementNode } from 'lexical'
+import { $createLineBreakNode } from 'lexical'
 import * as Mdast from 'mdast'
+import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
-export const MdastBreakVisitor: MdastImportVisitor<Mdast.Paragraph> = {
+export const MdastBreakVisitor: MdastImportVisitor<Mdast.Break> = {
   testNode: 'break',
   visitNode: function ({ lexicalParent }): void {
-    ;(lexicalParent as ElementNode).append($createLineBreakNode())
+    getImportPoint(lexicalParent).append($createLineBreakNode())
   }
 }

@@ -4,6 +4,9 @@ import { $getSelection, $isRangeSelection, EditorState, RootNode } from 'lexical
 import { realmPlugin } from '../../RealmWithPlugins'
 import { createRootEditorSubscription$ } from '../core'
 
+// Unicode mode matches only unpaired surrogates, leaving intact pairs alone.
+const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
+
 /**
  * A plugin that limits the maximum length of the text content of the editor.
  * Adapted from the Lexical plugin. https://github.com/facebook/lexical/blob/main/packages/lexical-playground/src/plugins/MaxLengthPlugin/index.tsx
@@ -37,7 +40,20 @@ export const maxLengthPlugin = realmPlugin<number>({
               lastRestoredEditorState = prevEditorState
               $restoreEditorState(editor, prevEditorState)
             } else {
+              // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical constructs Point instances but exposes selection endpoints as PointType.
               $trimTextContentFromAnchor(editor, anchor, delCount)
+              // Lexical can cut a surrogate pair in a preceding node during a multi-node paste.
+              for (const node of rootNode.getAllTextNodes()) {
+                const text = node.getTextContent()
+                const valid = text.replace(UNPAIRED_SURROGATE, '')
+                if (valid === text) continue
+                node.setTextContent(valid)
+                const caret = $getSelection()
+                if ($isRangeSelection(caret) && caret.isCollapsed() && caret.anchor.key === node.getKey()) {
+                  const offset = text.slice(0, caret.anchor.offset).replace(UNPAIRED_SURROGATE, '').length
+                  caret.setTextNodeRange(node, offset, node, offset)
+                }
+              }
             }
           }
         }

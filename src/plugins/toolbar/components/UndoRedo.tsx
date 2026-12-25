@@ -24,8 +24,7 @@ export const UndoRedo: React.FC = () => {
       ? getPeerDependencyFromEditor<typeof HistoryExtension>(activeEditor, HistoryExtension.name)?.output
       : undefined
     const historyState = history?.disabled.value ? undefined : history?.historyState.value
-    // Availability commands only describe future changes. Conditional toolbar
-    // contents can mount after those commands have already been dispatched.
+    // oxlint-disable-next-line react/set-state-in-effect -- Conditional toolbars can mount after Lexical sent its last history availability commands.
     setCanUndo((historyState?.undoStack.length ?? 0) > 0)
     setCanRedo((historyState?.redoStack.length ?? 0) > 0)
     if (activeEditor) {
@@ -48,6 +47,7 @@ export const UndoRedo: React.FC = () => {
         )
       )
     }
+    return undefined
   }, [activeEditor])
 
   return (

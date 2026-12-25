@@ -4,6 +4,7 @@ import { JSX } from 'react'
 import {
   $createNodeSelection,
   $createTextNode,
+  isDOMNode,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getSelection,
@@ -241,7 +242,7 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
           title,
           url,
           href: getPreviewHref(editor, linkNodeKey, url)
-        } as PreviewLinkDialog)
+        } satisfies PreviewLinkDialog)
         return
       }
 
@@ -284,12 +285,13 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
         )
       }
 
+      if (state.type === 'inactive') return
       // The edit dialog has no key for a new link. Resolve it from the committed selection.
       const link = editor?.read(() => {
         const current = $getSelection()
         return $isRangeSelection(current) ? getLinkNodeInSelection(current) : null
       })
-      const linkNodeKey = link?.getKey() ?? state.linkNodeKey ?? ''
+      const linkNodeKey = link?.getKey() ?? state.linkNodeKey
       r.pub(linkDialogState$, {
         type: 'preview',
         linkNodeKey,
@@ -297,7 +299,7 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
         title,
         url,
         href: getPreviewHref(editor, linkNodeKey, url)
-      } as PreviewLinkDialog)
+      } satisfies PreviewLinkDialog)
     } else {
       if (state.type === 'edit' && state.initialUrl !== '') {
         if (state.decoratorNodeKey !== undefined) {
@@ -336,11 +338,12 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
             return {
               type: 'preview' as const,
               url: state.initialUrl,
+              title: state.title,
               href: getPreviewHref(editor, state.linkNodeKey, state.initialUrl),
               linkNodeKey: state.linkNodeKey,
               decoratorNodeKey: state.decoratorNodeKey,
               rectangle: state.rectangle
-            } as PreviewLinkDialog
+            } satisfies PreviewLinkDialog
           }
         } else {
           throw new Error('Cannot cancel edit when not in edit mode')
@@ -388,9 +391,9 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
               url: node.getURL(),
               href: node.sanitizeUrl(node.getURL()),
               linkNodeKey: node.getKey(),
-              title: node.getTitle(),
+              title: node.getTitle() ?? '',
               rectangle: rect
-            } as PreviewLinkDialog
+            } satisfies PreviewLinkDialog
           } else {
             return { type: 'inactive' } as InactiveLinkDialog
           }
@@ -539,7 +542,8 @@ export const onReadOnlyClickLinkCallback$ = Cell<ReadOnlyClickLinkCallback | nul
         return
       }
       editor.update(() => {
-        const nearestNode = $getNearestNodeFromDOMNode(event.target as Element)
+        if (!isDOMNode(event.target)) return
+        const nearestNode = $getNearestNodeFromDOMNode(event.target)
         if (nearestNode !== null) {
           const targetNode = $findMatchingParent(nearestNode, (node) => node instanceof LinkNode) as LinkNode | null
           if (targetNode !== null) {

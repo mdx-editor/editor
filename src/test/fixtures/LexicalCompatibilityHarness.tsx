@@ -1,3 +1,4 @@
+import { withBlockChildren } from './withBlockChildren'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx'
 import React from 'react'
 import {
@@ -36,11 +37,7 @@ import {
 
 const GridEditor = () => (
   <div data-testid="compatibility-nested-editor" style={{ border: '1px solid #999', padding: 8 }}>
-    <NestedLexicalEditor<MdxJsxFlowElement>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as MdxJsxFlowElement['children'] })}
-    />
+    <NestedLexicalEditor<MdxJsxFlowElement> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 
@@ -80,6 +77,14 @@ const codeBlockEditorDescriptor: CodeBlockEditorDescriptor = {
 
 const normalizeLineEndings = (markdown: string) => markdown.replaceAll('\r\n', '\n')
 
+const toolbarContents = () => (
+  <>
+    <UndoRedo />
+    <ListsToggle />
+    <CreateLink />
+  </>
+)
+
 export const LexicalCompatibilityHarness = () => {
   const editorRef = React.useRef<MDXEditorMethods>(null)
   const cappedEditorRef = React.useRef<MDXEditorMethods>(null)
@@ -109,13 +114,7 @@ export const LexicalCompatibilityHarness = () => {
       jsxPlugin({ jsxComponentDescriptors }),
       markdownShortcutPlugin(),
       toolbarPlugin({
-        toolbarContents: () => (
-          <>
-            <UndoRedo />
-            <ListsToggle />
-            <CreateLink />
-          </>
-        )
+        toolbarContents
       })
     ],
     []

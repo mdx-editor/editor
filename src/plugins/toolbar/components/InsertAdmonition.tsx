@@ -28,7 +28,7 @@ export const InsertAdmonition = () => {
       onChoose={(admonitionName) => {
         insertDirective({
           type: 'containerDirective',
-          name: admonitionName
+          name: admonitionName || items[0].value
         })
       }}
       items={items}

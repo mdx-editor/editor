@@ -1,17 +1,23 @@
 import { render } from '@testing-library/react'
-import { $createParagraphNode, $createTextNode, $getRoot, createEditor, ParagraphNode, TextNode, type LexicalNode } from 'lexical'
+import {
+  $isElementNode,
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+  ParagraphNode,
+  TextNode,
+  type LexicalNode
+} from 'lexical'
 import { $createLinkNode, LinkNode } from '@lexical/link'
 import { $createListItemNode, $createListNode, ListItemNode, ListNode, registerList } from '@lexical/list'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor, type CodeBlockEditorDescriptor, type MDXEditorMethods } from '../'
 import { codeBlockPlugin } from '../plugins/codeblock'
 import { $createCodeBlockNode, CodeBlockNode } from '../plugins/codeblock/CodeBlockNode'
 import { $insertDecoratorNodeAtSelection } from '../plugins/core'
 import { listsPlugin } from '../plugins/lists'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const anyCodeBlockDescriptor: CodeBlockEditorDescriptor = {
   priority: 0,
@@ -24,8 +30,8 @@ const listPlugins = [listsPlugin(), codeBlockPlugin({ codeBlockEditorDescriptors
 /** Renders the lexical tree as indented lines so that nesting can be asserted. */
 function describeTree(node: LexicalNode, depth = 0): string[] {
   const lines = ['  '.repeat(depth) + node.getType()]
-  if ('getChildren' in node) {
-    for (const child of (node as unknown as { getChildren: () => LexicalNode[] }).getChildren()) {
+  if ($isElementNode(node)) {
+    for (const child of node.getChildren()) {
       lines.push(...describeTree(child, depth + 1))
     }
   }

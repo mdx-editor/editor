@@ -1,4 +1,3 @@
-import type { MdxJsxAttribute } from 'mdast-util-mdx'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 import { $createGenericHTMLNode } from './GenericHTMLNode'
 import { isMdastHTMLNode, MdastHTMLNode } from './MdastHTMLNode'
@@ -21,7 +20,7 @@ export const MdastHTMLVisitor: MdastImportVisitor<MdastHTMLNode> = {
       actions.addStyle(mdastNode.attributes[0].value, mdastNode)
       actions.visitChildren(mdastNode, lexicalParent)
     } else {
-      actions.addAndStepInto($createGenericHTMLNode(mdastNode.name, mdastNode.type, mdastNode.attributes as MdxJsxAttribute[]))
+      actions.addAndStepInto($createGenericHTMLNode(mdastNode.name, mdastNode.type, mdastNode.attributes))
     }
   },
   priority: -100

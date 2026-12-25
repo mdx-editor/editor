@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { act, render } from '@testing-library/react'
 import { QUOTE, registerMarkdownShortcuts, type ElementTransformer, type Transformer } from '@lexical/markdown'
 import { $isHeadingNode, HeadingNode } from '@lexical/rich-text'
@@ -42,7 +42,11 @@ function renderShortcuts(allowedHeadingLevels: readonly HEADING_LEVEL[] | undefi
   headingsPlugin({ allowedHeadingLevels }).init?.(realm)
   markdownShortcutPlugin().init?.(realm)
 
-  const ShortcutChild = realm.getValue(cell)[0] as React.ComponentType
+  return renderRealmShortcuts(realm, cell)
+}
+
+function renderRealmShortcuts(realm: Realm, cell = composerChildren$) {
+  const ShortcutChild = realm.getValue(cell)[0]
   renderedTransformers.length = 0
   render(
     <RealmContext.Provider value={realm}>
@@ -185,14 +189,7 @@ describe('markdownShortcutPlugin plugin ordering', () => {
     quotePlugin().init?.(realm)
     headingsPlugin().init?.(realm)
 
-    const ShortcutChild = realm.getValue(composerChildren$)[0] as React.ComponentType
-    renderedTransformers.length = 0
-    render(
-      <RealmContext.Provider value={realm}>
-        <ShortcutChild />
-      </RealmContext.Provider>
-    )
-    const transformers = renderedTransformers[renderedTransformers.length - 1]
+    const transformers = renderRealmShortcuts(realm).transformers()
 
     expect(transformers).toContain(QUOTE)
     expect(findHeadingTransformer(transformers)).toBeDefined()

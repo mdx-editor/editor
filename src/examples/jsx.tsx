@@ -34,7 +34,7 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
           <NestedLexicalEditor<MdxJsxTextElement>
             getContent={(node) => node.children}
             getUpdatedMdastNode={(mdastNode, children: any) => {
-              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+              // oxlint-disable-next-line typescript/no-unsafe-assignment
               return { ...mdastNode, children }
             }}
           />
@@ -224,7 +224,7 @@ const CatchAllDescriptor: JsxComponentDescriptor[] = [
 ]
 
 export const ImportStatements = () => {
-  const rawMd = React.useRef(`
+  const rawMd = `
 import { Foo } from '@bar/foo';
 import Bar from '@foo/bar';
 
@@ -232,20 +232,20 @@ Hello
 
 <Foo />
 <Bar />
-        `)
+        `
   const [md, setMd] = React.useState('')
   return (
     <div>
       <h3>Original Source</h3>
       <pre>
-        <code>{rawMd.current}</code>
+        <code>{rawMd}</code>
       </pre>
       <h3>MDXEditor</h3>
       <MDXEditor
         onChange={(e) => {
           setMd(e)
         }}
-        markdown={rawMd.current}
+        markdown={rawMd}
         plugins={[jsxPlugin({ jsxComponentDescriptors: CatchAllDescriptor })]}
       />
       <h3>Serialized MDX Editor</h3>
@@ -256,7 +256,7 @@ Hello
   )
 }
 export const ImportStatementsNested = () => {
-  const rawMd = React.useRef(`
+  const rawMd = `
 Hello
 
 import Foo from '@bar';
@@ -269,20 +269,20 @@ import Buzz from '@buzz';
 Hello from <Buzz />
 :::
 
-        `)
+        `
   const [md, setMd] = React.useState('')
   return (
     <div>
       <h3>Original Source</h3>
       <pre>
-        <code>{rawMd.current}</code>
+        <code>{rawMd}</code>
       </pre>
       <h3>MDXEditor</h3>
       <MDXEditor
         onChange={(e) => {
           setMd(e)
         }}
-        markdown={rawMd.current}
+        markdown={rawMd}
         plugins={[
           directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
           headingsPlugin(),
@@ -301,26 +301,7 @@ Hello from <Buzz />
             ]
           }),
           toolbarPlugin({
-            toolbarContents: () => {
-              // eslint-disable-next-line react-hooks/rules-of-hooks
-              const insertJsx = usePublisher(insertJsx$)
-              return (
-                <>
-                  <Button
-                    onClick={() => {
-                      insertJsx({
-                        name: 'Zazz',
-                        kind: 'flow',
-                        props: {},
-                        children: [{ type: 'paragraph', children: [{ type: 'text', value: 'Hello from Zazz' }] }]
-                      })
-                    }}
-                  >
-                    Zazz
-                  </Button>
-                </>
-              )
-            }
+            toolbarContents: () => <InsertZazz />
           })
         ]}
       />
@@ -347,7 +328,7 @@ const htmlTagNameDescriptors: JsxComponentDescriptor[] = [
 ]
 
 export const HtmlTagNames = () => {
-  const markdown = `Known jsx component with name of HTML tag:
+  const initialMarkdown = `Known jsx component with name of HTML tag:
 
 <Section>Section content</Section>
 
@@ -355,5 +336,25 @@ Unknown jsx component with name of HTML tag:
 
 <Button>Click me</Button>
 `
-  return <MDXEditor markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: htmlTagNameDescriptors })]} />
+  return <MDXEditor markdown={initialMarkdown} plugins={[jsxPlugin({ jsxComponentDescriptors: htmlTagNameDescriptors })]} />
+}
+
+function InsertZazz() {
+  const insertJsx = usePublisher(insertJsx$)
+  return (
+    <>
+      <Button
+        onClick={() => {
+          insertJsx({
+            name: 'Zazz',
+            kind: 'flow',
+            props: {},
+            children: [{ type: 'paragraph', children: [{ type: 'text', value: 'Hello from Zazz' }] }]
+          })
+        }}
+      >
+        Zazz
+      </Button>
+    </>
+  )
 }

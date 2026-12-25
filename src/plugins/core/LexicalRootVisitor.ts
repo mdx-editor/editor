@@ -2,9 +2,9 @@ import { $isRootNode, RootNode as LexicalRootNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 
-export const LexicalRootVisitor: LexicalExportVisitor<LexicalRootNode, Mdast.Root> = {
+export const LexicalRootVisitor = {
   testLexicalNode: $isRootNode,
-  visitLexicalNode: ({ actions }) => {
-    actions.addAndStepInto('root')
+  visitLexicalNode: ({ actions, lexicalNode, mdastParent }) => {
+    actions.visitChildren(lexicalNode, mdastParent)
   }
-}
+} satisfies LexicalExportVisitor<LexicalRootNode, Mdast.Root>

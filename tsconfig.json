@@ -8,18 +8,13 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "stripInternal": true,
     "skipLibCheck": true,
     "rootDir": "./src",
-    "typeRoots": ["./node_modules/@types", "./src/@types", "./node_modules"],
-    "types": ["vite/client", "vite-plugin-svgr/client", "@testing-library/jest-dom", "user-agent-data-types"],
+    "types": ["node", "vite/client", "vite-plugin-svgr/client", "@testing-library/jest-dom/vitest", "user-agent-data-types"],
     "paths": {
       "@/*": ["./src/*"]
-    },
-    "plugins": [
-      {
-        "name": "typescript-plugin-css-modules"
-      }
-    ]
+    }
   },
   "include": ["src"]
 }

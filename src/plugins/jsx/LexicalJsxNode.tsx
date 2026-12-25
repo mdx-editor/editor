@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import type { EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread } from 'lexical'
 import { DecoratorNode } from 'lexical'
 import React, { JSX } from 'react'
@@ -112,11 +111,15 @@ export function JsxEditorContainer(props: {
   config: EditorConfig
   focusEmitter: VoidEmitter
 }) {
-  const { mdastNode } = props
+  const { mdastNode, config, focusEmitter, parentEditor, lexicalJsxNode } = props
+  const context = React.useMemo(
+    () => ({ config, focusEmitter, mdastNode, parentEditor, lexicalNode: lexicalJsxNode }),
+    [config, focusEmitter, mdastNode, parentEditor, lexicalJsxNode]
+  )
   const jsxComponentDescriptors = useCellValue(jsxComponentDescriptors$)
   const descriptor =
-    jsxComponentDescriptors.find((descriptor) => descriptor.name === mdastNode.name) ??
-    jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+    jsxComponentDescriptors.find((candidate) => candidate.name === mdastNode.name) ??
+    jsxComponentDescriptors.find((candidate) => candidate.name === '*')
 
   if (!descriptor) {
     throw new Error(`No JSX descriptor found for ${mdastNode.name}`)
@@ -124,15 +127,7 @@ export function JsxEditorContainer(props: {
   const Editor = descriptor.Editor
 
   return (
-    <NestedEditorsContext.Provider
-      value={{
-        config: props.config,
-        focusEmitter: props.focusEmitter,
-        mdastNode: mdastNode,
-        parentEditor: props.parentEditor,
-        lexicalNode: props.lexicalJsxNode
-      }}
-    >
+    <NestedEditorsContext.Provider value={context}>
       <Editor descriptor={descriptor} mdastNode={mdastNode} />
     </NestedEditorsContext.Provider>
   )

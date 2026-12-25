@@ -25,9 +25,9 @@ import {
 import { sanitizeStyle } from './htmlSanitization'
 
 // Direct stack updates during focus changes bypass HistoryExtension's availability signals.
-// eslint-disable-next-line @typescript-eslint/no-deprecated
+// oxlint-disable-next-line typescript/no-deprecated
 export const CAN_UNDO_COMMAND = canUndo
-// eslint-disable-next-line @typescript-eslint/no-deprecated
+// oxlint-disable-next-line typescript/no-deprecated
 export const CAN_REDO_COMMAND = canRedo
 
 export type EditorHistoryMode = 'none' | 'root-shared' | 'nested-shared' | 'nested-external' | 'table-local'

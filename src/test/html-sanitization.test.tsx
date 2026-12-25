@@ -1,8 +1,8 @@
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from '@testing-library/react'
 import { createEditor } from 'lexical'
-import { MDXEditor, MDXEditorMethods, UnsafeHTMLTag, imagePlugin } from '../'
+import { MDXEditor, MDXEditorMethods, jsxPlugin, UnsafeHTMLTag, imagePlugin } from '../'
 import {
   isHtmlTagRenderable,
   isSafeUrl,
@@ -10,9 +10,6 @@ import {
   sanitizeHtmlAttributes,
   sanitizeStyle
 } from '../plugins/core/htmlSanitization'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function renderEditor(markdown: string, allowedUnsafeHtmlTags?: UnsafeHTMLTag[]) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -51,6 +48,21 @@ describe('isSafeUrl', () => {
   })
 })
 
+function sanitizedAttributes(tag: string, attributes: [string, string][]) {
+  return sanitizeHtmlAttributes(
+    attributes.map(([name, value]) => ({ type: 'mdxJsxAttribute', name, value })),
+    tag
+  ).map(({ name, value }) => `${name}=${value}`)
+}
+
+function sanitizeControlType(tag: string, type: string) {
+  return sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'type', value: type }], tag)
+}
+
+function sanitizeTarget(value: string) {
+  return sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'target', value }], 'a')
+}
+
 describe('sanitizeHtmlAttributes', () => {
   it('removes event handlers, srcdoc and unsafe URLs, and keeps the rest', () => {
     expect(
@@ -73,14 +85,8 @@ describe('sanitizeHtmlAttributes', () => {
   })
 
   it('keeps only allowed attribute names', () => {
-    const names = (tag: string, attributes: [string, string][]) =>
-      sanitizeHtmlAttributes(
-        attributes.map(([name, value]) => ({ type: 'mdxJsxAttribute', name, value })),
-        tag
-      ).map(({ name, value }) => `${name}=${value}`)
-
     expect(
-      names('div', [
+      sanitizedAttributes('div', [
         ['id', 'hostForm'],
         ['name', 'getElementById'],
         ['data-action', 'click->x#y'],
@@ -98,21 +104,17 @@ describe('sanitizeHtmlAttributes', () => {
   })
 
   it('keeps allowed form controls from acting on a host form', () => {
-    const sanitize = (tag: string, type: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'type', value: type }], tag)
-
-    expect(sanitize('button', 'submit')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('button', 'submit')).toEqual([{ name: 'type', value: 'button' }])
     expect(sanitizeHtmlAttributes([], 'button')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', ' Submit ')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', 'image')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', 'checkbox')).toEqual([{ name: 'type', value: 'checkbox' }])
+    expect(sanitizeControlType('input', ' Submit ')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('input', 'image')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('input', 'checkbox')).toEqual([{ name: 'type', value: 'checkbox' }])
   })
 
   it('keeps only the _blank target', () => {
-    const sanitize = (value: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'target', value }], 'a')
-
-    expect(sanitize('_blank')).toHaveLength(1)
-    expect(sanitize('hostFrame')).toEqual([])
-    expect(sanitize('_top')).toEqual([])
+    expect(sanitizeTarget('_blank')).toHaveLength(1)
+    expect(sanitizeTarget('hostFrame')).toEqual([])
+    expect(sanitizeTarget('_top')).toEqual([])
   })
 })
 
@@ -248,4 +250,26 @@ describe('generic HTML rendering', () => {
     expect(markdown).toContain('src="x&quot; onerror=&quot;alert(1)"')
     expect(markdown).not.toContain(' onerror="')
   })
+})
+
+it.each(['className', 'style'])('preserves nested spans when %s is not a string', (name) => {
+  const markdown = `A <span ${name}><span ${name}="inner">word</span></span>`
+  expect(renderEditor(markdown).markdown).toBe(markdown)
+})
+
+it.each(['u', 'code', 'sub', 'sup'])('keeps attributes on %s with and without JSX', (tag) => {
+  const markdown = 'A <' + tag + ' title="tip">word</' + tag + '> B'
+  expect(renderEditor(markdown).markdown).toBe(markdown)
+  const ref = React.createRef<MDXEditorMethods>()
+  render(<MDXEditor ref={ref} markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: [] })]} />)
+  expect(ref.current!.getMarkdown()).toBe(markdown)
+})
+
+it('exports the children of both adjacent spans when joining them', () => {
+  expect(renderEditor('x <span>one</span><span>two</span>').markdown).toBe('x <span>onetwo</span>')
+})
+
+it('preserves both titles when nested spans cannot be merged', () => {
+  const source = 'x <span title="first"><span title="second">text</span></span>'
+  expect(renderEditor(source).markdown).toBe(source)
 })

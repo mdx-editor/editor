@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import * as RadixPopover from '@radix-ui/react-popover'
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import styles from '../../styles/ui.module.css'
 
-import { useCellValue } from '@mdxeditor/gurx'
-import { iconComponentFor$, useTranslation } from '.'
+import { useCellValue, useRealm } from '@mdxeditor/gurx'
+import { iconComponentFor$, readOnly$, useTranslation } from '.'
 import { PopoverContent, PopoverPortal } from './ui/PopoverUtils'
 
 /**
@@ -27,20 +26,33 @@ export const PropertyPopover: React.FC<{
    */
   title: string
 }> = ({ title, properties, onChange }) => {
+  const realm = useRealm()
+  const readOnly = useCellValue(readOnly$)
   const [open, setOpen] = React.useState(false)
   const iconComponentFor = useCellValue(iconComponentFor$)
   const t = useTranslation()
 
   const { register, handleSubmit, reset } = useForm({ defaultValues: properties })
 
+  React.useEffect(() => {
+    if (readOnly) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Discard the open draft so unlocking cannot reopen it.
+      setOpen(false)
+      reset(properties)
+    }
+  }, [readOnly, reset, properties])
+
   return (
     <RadixPopover.Root
-      open={open}
+      open={open && !readOnly}
       onOpenChange={(v) => {
+        // Undo and redo can replace the properties while the form is closed.
+        if (v) reset(properties)
         setOpen(v)
       }}
     >
       <RadixPopover.Trigger
+        disabled={readOnly}
         className={styles.iconButton}
         aria-label={t('jsxEditor.editProperties', 'Edit {{componentName}} properties', { componentName: title })}
         title={t('jsxEditor.editProperties', 'Edit {{componentName}} properties', { componentName: title })}
@@ -51,7 +63,9 @@ export const PropertyPopover: React.FC<{
         <PopoverContent>
           <form
             onSubmit={(e) => {
-              void handleSubmit(onChange)(e)
+              void handleSubmit((values) => {
+                if (!realm.getValue(readOnly$)) onChange(values)
+              })(e)
               setOpen(false)
               e.preventDefault()
               e.stopPropagation()

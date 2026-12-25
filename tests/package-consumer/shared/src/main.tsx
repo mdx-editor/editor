@@ -12,6 +12,7 @@ import {
   directivesPlugin,
   frontmatterPlugin,
   headingsPlugin,
+  importVisitors$,
   lexical,
   rootEditor$,
   jsxPlugin,
@@ -49,6 +50,8 @@ const PackageRealmMarker = () => <output aria-label="Package realm plugin">{useC
 
 const packageRealmPlugin = realmPlugin({
   init(realm) {
+    const visitors = realm.getValue(importVisitors$)
+    if (!Array.isArray(visitors)) throw new Error('Expected the editor to expose its Markdown import visitors')
     realm.pub(addComposerChild$, PackageRealmMarker)
   },
   postInit(realm) {

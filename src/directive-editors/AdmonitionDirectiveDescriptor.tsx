@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* oxlint-disable typescript/no-unsafe-assignment */
 import React from 'react'
 import { NestedLexicalEditor, useNestedEditorContext } from '../plugins/core/NestedLexicalEditor'
 import { DirectiveDescriptor } from '../plugins/directives'
@@ -26,18 +25,19 @@ export const AdmonitionDirectiveDescriptor: DirectiveDescriptor = {
   attributes: [],
   hasChildren: true,
   testNode(node) {
-    return ADMONITION_TYPES.includes(node.name as AdmonitionKind)
+    return ADMONITION_TYPES.some((type) => type === node.name)
   },
   Editor({ mdastNode }) {
     const {
       config: { theme }
     } = useNestedEditorContext()
+    const kind = ADMONITION_TYPES.find((type) => type === mdastNode.name)
     return (
-      <div className={theme.admonition?.[mdastNode.name as AdmonitionKind]}>
+      <div className={kind && theme.admonition?.[kind]}>
         <NestedLexicalEditor<ContainerDirective>
           block
           getContent={(node) => node.children}
-          getUpdatedMdastNode={(mdastNode, children: any) => ({ ...mdastNode, children })}
+          getUpdatedMdastNode={(node, children: any) => ({ ...node, children })}
         />
       </div>
     )

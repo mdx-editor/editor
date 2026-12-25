@@ -1,5 +1,6 @@
 import { useCellValues } from '@mdxeditor/gurx'
 import React from 'react'
+import { changeCodeBlockLanguage } from '../../codemirror/codeBlockActions'
 import styles from '../../../styles/ui.module.css'
 import { $isCodeBlockNode } from '../../codeblock/CodeBlockNode'
 import { EMPTY_VALUE, codeBlockLanguages$, getCodeBlockLanguageSelectData } from '../../codemirror'
@@ -14,10 +15,10 @@ import { Select } from '.././primitives/select'
  */
 export const ChangeCodeMirrorLanguage = () => {
   const [editorInFocus, theEditor, codeBlockLanguages] = useCellValues(editorInFocus$, activeEditor$, codeBlockLanguages$)
-  const codeBlockNode = $isCodeBlockNode(editorInFocus!.rootNode) ? editorInFocus!.rootNode : null
+  const codeBlockNode = editorInFocus?.rootNode
   const t = useTranslation()
 
-  if (!codeBlockNode) {
+  if (!$isCodeBlockNode(codeBlockNode)) {
     return null
   }
 
@@ -29,14 +30,7 @@ export const ChangeCodeMirrorLanguage = () => {
       <Select
         value={currentLanguage || EMPTY_VALUE}
         onChange={(language) => {
-          theEditor?.update(() => {
-            codeBlockNode.setLanguage(language === EMPTY_VALUE ? '' : language)
-            setTimeout(() => {
-              theEditor.update(() => {
-                codeBlockNode.getLatest().select()
-              })
-            })
-          })
+          if (theEditor) changeCodeBlockLanguage(theEditor, codeBlockNode.getKey(), language === EMPTY_VALUE ? '' : language)
         }}
         triggerTitle={t('codeBlock.selectLanguage', 'Select code block language')}
         placeholder={t('codeBlock.language', 'Code block language')}

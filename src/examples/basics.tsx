@@ -239,7 +239,6 @@ export function Link() {
 }
 
 export function Images() {
-  // eslint-disable-next-line @typescript-eslint/require-await
   return (
     <MDXEditor
       markdown={imageMarkdown}

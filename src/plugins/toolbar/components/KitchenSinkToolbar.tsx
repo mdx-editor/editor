@@ -1,7 +1,7 @@
-import { AdmonitionKind } from 'lexical'
+import { ADMONITION_TYPES } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import React from 'react'
 import { EditorInFocus } from '../../core'
-import type { DirectiveNode } from '../../directives/DirectiveNode'
+import { $isDirectiveNode } from '../../directives/DirectiveNode'
 import { ConditionalContents, Separator } from '../primitives/toolbar'
 import { BlockTypeSelect } from './BlockTypeSelect'
 import { BoldItalicUnderlineToggles, StrikeThroughSupSubToggles } from './BoldItalicUnderlineToggles'
@@ -22,11 +22,7 @@ import { HighlightToggle } from './HighlightToggle'
 
 function whenInAdmonition(editorInFocus: EditorInFocus | null) {
   const node = editorInFocus?.rootNode
-  if (node?.getType() !== 'directive') {
-    return false
-  }
-
-  return ['note', 'tip', 'danger', 'info', 'caution'].includes((node as DirectiveNode).getMdastNode().name as AdmonitionKind)
+  return $isDirectiveNode(node) && ADMONITION_TYPES.some((type) => type === node.getMdastNode().name)
 }
 
 /**
@@ -38,61 +34,61 @@ function whenInAdmonition(editorInFocus: EditorInFocus | null) {
 export const KitchenSinkToolbar: React.FC = () => {
   return (
     <DiffSourceToggleWrapper>
-      <ConditionalContents
-        options={[
-          { when: (editor) => editor?.editorType === 'codeblock', contents: () => <ChangeCodeMirrorLanguage /> },
-          {
-            fallback: () => (
-              <>
-                <UndoRedo />
-                <Separator />
-                <BoldItalicUnderlineToggles />
-                <CodeToggle />
-                <HighlightToggle />
-                <Separator />
-                <StrikeThroughSupSubToggles />
-                <Separator />
-                <ListsToggle />
-                <Separator />
-
-                <ConditionalContents
-                  options={[{ when: whenInAdmonition, contents: () => <ChangeAdmonitionType /> }, { fallback: () => <BlockTypeSelect /> }]}
-                />
-
-                <Separator />
-
-                <CreateLink />
-                <InsertImage />
-
-                <Separator />
-
-                <InsertTable />
-                <InsertThematicBreak />
-
-                <Separator />
-                <InsertCodeBlock />
-
-                <ConditionalContents
-                  options={[
-                    {
-                      when: (editorInFocus) => !whenInAdmonition(editorInFocus),
-                      contents: () => (
-                        <>
-                          <Separator />
-                          <InsertAdmonition />
-                        </>
-                      )
-                    }
-                  ]}
-                />
-
-                <Separator />
-                <InsertFrontmatter />
-              </>
-            )
-          }
-        ]}
-      />
+      <ConditionalContents options={toolbarOptions} />
     </DiffSourceToggleWrapper>
   )
 }
+
+const toolbarOptions: React.ComponentProps<typeof ConditionalContents>['options'] = [
+  { when: (editor) => editor?.editorType === 'codeblock', contents: () => <ChangeCodeMirrorLanguage /> },
+  {
+    fallback: () => (
+      <>
+        <UndoRedo />
+        <Separator />
+        <BoldItalicUnderlineToggles />
+        <CodeToggle />
+        <HighlightToggle />
+        <Separator />
+        <StrikeThroughSupSubToggles />
+        <Separator />
+        <ListsToggle />
+        <Separator />
+
+        <ConditionalContents
+          options={[{ when: whenInAdmonition, contents: () => <ChangeAdmonitionType /> }, { fallback: () => <BlockTypeSelect /> }]}
+        />
+
+        <Separator />
+
+        <CreateLink />
+        <InsertImage />
+
+        <Separator />
+
+        <InsertTable />
+        <InsertThematicBreak />
+
+        <Separator />
+        <InsertCodeBlock />
+
+        <ConditionalContents
+          options={[
+            {
+              when: (editorInFocus) => !whenInAdmonition(editorInFocus),
+              contents: () => (
+                <>
+                  <Separator />
+                  <InsertAdmonition />
+                </>
+              )
+            }
+          ]}
+        />
+
+        <Separator />
+        <InsertFrontmatter />
+      </>
+    )
+  }
+]

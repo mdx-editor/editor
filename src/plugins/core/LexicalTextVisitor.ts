@@ -16,7 +16,7 @@ import { type MdxJsxTextElement } from 'mdast-util-mdx-jsx'
 export function isMdastText(mdastNode: Mdast.Nodes): mdastNode is Mdast.Text {
   return mdastNode.type === 'text'
 }
-const JOINABLE_TAGS = ['u', 'span', 'sub', 'sup']
+const JOINABLE_TAGS = new Set(['u', 'span', 'sub', 'sup'])
 
 type FormatContainerNode = Mdast.Emphasis | Mdast.Strong | Mdast.Delete | Mdast.Highlight | MdxJsxTextElement
 
@@ -75,12 +75,11 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
 
     if (
       prevNode.type === 'mdxJsxTextElement' &&
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       currentNode.type === 'mdxJsxTextElement' &&
-      JOINABLE_TAGS.includes((currentNode as unknown as MdxJsxTextElement).name!)
+      currentNode.name !== null &&
+      JOINABLE_TAGS.has(currentNode.name)
     ) {
-      const currentMdxNode: MdxJsxTextElement = currentNode as unknown as MdxJsxTextElement
-      return prevNode.name === currentMdxNode.name && JSON.stringify(prevNode.attributes) === JSON.stringify(currentMdxNode.attributes)
+      return prevNode.name === currentNode.name && JSON.stringify(prevNode.attributes) === JSON.stringify(currentNode.attributes)
     }
     return false
   },
@@ -88,15 +87,17 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
   join<T extends Mdast.Nodes>(prevNode: T, currentNode: T) {
     if (isMdastText(prevNode) && isMdastText(currentNode)) {
       return {
-        type: 'text',
-        value: prevNode.value + currentNode.value
-      } as unknown as T
-    } else {
-      return {
         ...prevNode,
-        children: [...(prevNode as unknown as Mdast.Parent).children, ...(currentNode as unknown as Mdast.Parent).children]
+        value: prevNode.value + currentNode.value
       }
     }
+    if ('children' in prevNode && 'children' in currentNode) {
+      return {
+        ...prevNode,
+        children: [...prevNode.children, ...currentNode.children]
+      }
+    }
+    throw new Error('Cannot join incompatible Markdown nodes')
   },
 
   testLexicalNode: $isTextNode,
@@ -109,12 +110,14 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
     let localParentNode = mdastParent
 
     if (style) {
-      localParentNode = actions.appendToParent(localParentNode, {
+      const span = actions.appendToParent(localParentNode, {
         type: 'mdxJsxTextElement',
         name: 'span',
         children: [],
         attributes: [{ type: 'mdxJsxAttribute', name: 'style', value: style }]
-      }) as Mdast.Parent
+      })
+      if (!('children' in span)) throw new Error('Expected a span with children')
+      localParentNode = span
     }
 
     // Step into the still-open containers of the preceding text directly. Re-appending them relies on joining with the
@@ -124,21 +127,25 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
       const lastChild = localParentNode.children.at(-1)
       const container =
         lastChild && FORMAT_CONTAINERS.find((c) => format & c.format && !(continuedFormats & c.format) && c.matches(lastChild))
-      if (!container) {
+      if (!container || !('children' in lastChild)) {
         break
       }
       continuedFormats |= container.format
-      localParentNode = lastChild as Mdast.Parent
+      localParentNode = lastChild
     }
 
     // A format that runs further must wrap the shorter ones, or it gets split when they end. Tags stay outside of
     // markdown markers, because a marker next to `<` inside a word cannot open or close emphasis (#735).
-    const containersToOpen = FORMAT_CONTAINERS.filter((c) => format & c.format && !(continuedFormats & c.format))
-      .map((container) => ({ container, runLength: countFollowingTextNodesWithFormat(lexicalNode, container.format) }))
-      .sort((a, b) => Number(b.container.isTag) - Number(a.container.isTag) || b.runLength - a.runLength)
+    const containersToOpen = FORMAT_CONTAINERS.filter((c) => format & c.format && !(continuedFormats & c.format)).map((container) => ({
+      container,
+      runLength: countFollowingTextNodesWithFormat(lexicalNode, container.format)
+    }))
+    containersToOpen.sort((a, b) => Number(b.container.isTag) - Number(a.container.isTag) || b.runLength - a.runLength)
 
     for (const { container } of containersToOpen) {
-      localParentNode = actions.appendToParent(localParentNode, container.create()) as Mdast.Parent
+      const appended = actions.appendToParent(localParentNode, container.create())
+      if (!('children' in appended)) throw new Error('Expected a formatting node with children')
+      localParentNode = appended
     }
 
     if (format & IS_CODE) {

@@ -5,12 +5,13 @@ import React from 'react'
 
 import classNames from 'classnames'
 import { useCombobox } from 'downshift'
-import { editorRootElementRef$, iconComponentFor$, readOnly$, useTranslation } from '../../core'
+import { popupContainer$, iconComponentFor$, readOnly$, useTranslation } from '../../core'
 import styles from '../../../styles/ui.module.css'
 import { TooltipWrap } from './TooltipWrap'
 import { useCellValue, useCellValues } from '@mdxeditor/gurx'
 
 const MAX_SUGGESTIONS = 20
+const EMPTY_SUGGESTIONS: string[] = []
 
 /**
  * Use this primitive to create a toolbar button that opens a dialog with a text input, autocomplete suggestions, and a submit button.
@@ -48,57 +49,83 @@ export const DialogButton = React.forwardRef<
      */
     submitButtonTitle: string
   }
->(({ autocompleteSuggestions = [], submitButtonTitle, dialogInputPlaceholder, onSubmit, tooltipTitle, buttonContent }, forwardedRef) => {
-  const [editorRootElementRef, readOnly] = useCellValues(editorRootElementRef$, readOnly$)
-  const [open, setOpen] = React.useState(false)
+>(
+  (
+    { autocompleteSuggestions = EMPTY_SUGGESTIONS, submitButtonTitle, dialogInputPlaceholder, onSubmit, tooltipTitle, buttonContent },
+    forwardedRef
+  ) => {
+    const [popupContainer, readOnly] = useCellValues(popupContainer$, readOnly$)
+    const [open, setOpen] = React.useState(false)
+    const [draft, setDraft] = React.useState('')
 
-  const onSubmitCallback = React.useCallback(
-    (value: string) => {
-      onSubmit(value)
-      setOpen(false)
-    },
-    [onSubmit]
-  )
+    const onSubmitCallback = React.useCallback(
+      (value: string) => {
+        onSubmit(value)
+        setOpen(false)
+      },
+      [onSubmit]
+    )
 
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <RadixToolbar.Button aria-label={tooltipTitle} className={styles.toolbarButton} ref={forwardedRef} disabled={readOnly}>
-          <TooltipWrap title={tooltipTitle}>{buttonContent}</TooltipWrap>
-        </RadixToolbar.Button>
-      </Dialog.Trigger>
-      <Dialog.Portal container={editorRootElementRef?.current}>
-        <Dialog.Overlay className={styles.dialogOverlay} />
-        <Dialog.Content className={styles.dialogContent}>
-          <Dialog.Title className={styles.visuallyHidden}>{tooltipTitle}</Dialog.Title>
-          <Dialog.Description className={styles.visuallyHidden}>{dialogInputPlaceholder}</Dialog.Description>
-          <DialogForm
-            submitButtonTitle={submitButtonTitle}
-            autocompleteSuggestions={autocompleteSuggestions}
-            onSubmitCallback={onSubmitCallback}
-            dialogInputPlaceholder={dialogInputPlaceholder}
-          />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
-})
+    return (
+      <Dialog.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (next) setDraft('')
+          setOpen(next)
+        }}
+      >
+        <Dialog.Trigger asChild>
+          <RadixToolbar.Button aria-label={tooltipTitle} className={styles.toolbarButton} ref={forwardedRef} disabled={readOnly}>
+            <TooltipWrap title={tooltipTitle}>{buttonContent}</TooltipWrap>
+          </RadixToolbar.Button>
+        </Dialog.Trigger>
+        <Dialog.Portal container={popupContainer}>
+          <Dialog.Overlay className={styles.dialogOverlay} />
+          <Dialog.Content className={styles.dialogContent}>
+            <Dialog.Title className={styles.visuallyHidden}>{tooltipTitle}</Dialog.Title>
+            <Dialog.Description className={styles.visuallyHidden}>{dialogInputPlaceholder}</Dialog.Description>
+            <DialogForm
+              draft={draft}
+              onDraftChange={setDraft}
+              submitButtonTitle={submitButtonTitle}
+              autocompleteSuggestions={autocompleteSuggestions}
+              onSubmitCallback={onSubmitCallback}
+              dialogInputPlaceholder={dialogInputPlaceholder}
+            />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    )
+  }
+)
 
 const DialogForm: React.FC<{
+  draft: string
+  onDraftChange: (value: string) => void
   submitButtonTitle: string
   autocompleteSuggestions: string[]
   dialogInputPlaceholder: string
   onSubmitCallback: (value: string) => void
-}> = ({ autocompleteSuggestions, onSubmitCallback, dialogInputPlaceholder, submitButtonTitle }) => {
+}> = ({ draft, onDraftChange, autocompleteSuggestions, onSubmitCallback, dialogInputPlaceholder, submitButtonTitle }) => {
   const [items, setItems] = React.useState(autocompleteSuggestions.slice(0, MAX_SUGGESTIONS))
   const iconComponentFor = useCellValue(iconComponentFor$)
   const t = useTranslation()
 
   const enableAutoComplete = autocompleteSuggestions.length > 0
 
-  const { isOpen, getToggleButtonProps, getMenuProps, getInputProps, highlightedIndex, getItemProps, selectedItem } = useCombobox({
-    initialInputValue: '',
+  const {
+    isOpen,
+    getToggleButtonProps,
+    getMenuProps,
+    getInputProps,
+    highlightedIndex,
+    getItemProps,
+    inputValue: currentValue,
+    selectedItem
+  } = useCombobox({
+    initialInputValue: draft,
     onInputValueChange({ inputValue }) {
+      onDraftChange(inputValue ?? '')
       inputValue = inputValue?.toLowerCase() ?? ''
       const matchingItems = []
       for (const suggestion of autocompleteSuggestions) {
@@ -120,24 +147,24 @@ const DialogForm: React.FC<{
   const onKeyDownEH = React.useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Escape') {
-        ;(e.target as HTMLInputElement).form?.reset()
+        e.currentTarget.form?.reset()
       } else if (e.key === 'Enter' && (!isOpen || items.length === 0)) {
         e.preventDefault()
-        onSubmitCallback((e.target as HTMLInputElement).value)
+        onSubmitCallback(e.currentTarget.value)
       }
     },
     [isOpen, items, onSubmitCallback]
   )
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const downshiftInputProps = getInputProps()
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const inputProps = {
     ...downshiftInputProps,
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
       onKeyDownEH(e)
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call
       downshiftInputProps.onKeyDown(e)
     }
   }
@@ -145,7 +172,7 @@ const DialogForm: React.FC<{
   const onSubmitEH = (e: React.FormEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    onSubmitCallback((inputProps as { value: string }).value)
+    onSubmitCallback(currentValue)
   }
 
   const dropdownIsVisible = isOpen && items.length > 0
@@ -174,7 +201,8 @@ const DialogForm: React.FC<{
               <li
                 data-selected={selectedItem === item}
                 data-highlighted={highlightedIndex === index}
-                key={`${item}${index}`}
+                // oxlint-disable-next-line react/no-array-index-key -- Suggestions can repeat and Downshift identifies each option by position.
+                key={`${index}:${item}`}
                 {...getItemProps({ item, index })}
               >
                 {item}

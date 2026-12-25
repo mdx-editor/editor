@@ -73,7 +73,7 @@ export const DownshiftAutoCompleteWithSuggestions: React.FC<DownshiftAutoComplet
           name={inputName}
           control={control}
           render={({ field }) => {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            // oxlint-disable-next-line typescript/no-unsafe-assignment
             const downshiftSrcProps = getInputProps()
             return (
               <input
@@ -101,7 +101,8 @@ export const DownshiftAutoCompleteWithSuggestions: React.FC<DownshiftAutoComplet
             <li
               data-selected={selectedItem === item}
               data-highlighted={highlightedIndex === index}
-              key={`${item}${index}`}
+              // oxlint-disable-next-line react/no-array-index-key -- Suggestions can repeat and Downshift identifies each option by position.
+              key={`${index}:${item}`}
               {...getItemProps({ item, index })}
             >
               {item}

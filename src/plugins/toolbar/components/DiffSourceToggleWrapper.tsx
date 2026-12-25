@@ -4,6 +4,8 @@ import React from 'react'
 import styles from '../../../styles/ui.module.css'
 import { SingleChoiceToggleGroup } from '.././primitives/toolbar'
 
+const DEFAULT_OPTIONS: ViewMode[] = ['rich-text', 'diff', 'source']
+
 /**
  * A wrapper element for the toolbar contents that lets the user toggle between rich text, diff and source mode.
  * Put the rich text toolbar contents as children of this component.
@@ -23,7 +25,7 @@ import { SingleChoiceToggleGroup } from '.././primitives/toolbar'
 export const DiffSourceToggleWrapper: React.FC<{ children: React.ReactNode; options?: ViewMode[]; SourceToolbar?: React.ReactNode }> = ({
   children,
   SourceToolbar,
-  options = ['rich-text', 'diff', 'source']
+  options = DEFAULT_OPTIONS
 }) => {
   const [viewMode, iconComponentFor] = useCellValues(viewMode$, iconComponentFor$)
   const changeViewMode = usePublisher(viewMode$)
@@ -52,7 +54,7 @@ export const DiffSourceToggleWrapper: React.FC<{ children: React.ReactNode; opti
       ) : viewMode === 'diff' ? (
         <span className={styles.toolbarTitleMode}>{t('toolbar.diffMode', 'Diff mode')}</span>
       ) : (
-        SourceToolbar ?? <span className={styles.toolbarTitleMode}>{t('toolbar.source', 'Source mode')}</span>
+        (SourceToolbar ?? <span className={styles.toolbarTitleMode}>{t('toolbar.source', 'Source mode')}</span>)
       )}
 
       <div className={styles.diffSourceToggleWrapper}>

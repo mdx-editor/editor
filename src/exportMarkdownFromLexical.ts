@@ -15,7 +15,7 @@ import {
 } from './plugins/jsx/imports'
 
 // Keep this as an interface so API Extractor emits the package-root import.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type
 export interface ToMarkdownOptions extends MdastToMarkdownOptions {}
 
 /**
@@ -39,7 +39,7 @@ export interface LexicalExportVisitor<LN extends LexicalNode, UN extends Mdast.N
      */
     lexicalNode: LN
     /**
-     * The mdast parent node that the result of the lexical node conversion should be appended to.
+     * The output parent. Root visitors receive the initially empty document root.
      */
     mdastParent: Mdast.Parent
     /**
@@ -113,7 +113,7 @@ export interface ExportLexicalTreeOptions {
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
-  return (node as { children?: any[] }).children instanceof Array
+  return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
 export function exportLexicalTreeToMdast({
@@ -123,13 +123,13 @@ export function exportLexicalTreeToMdast({
   jsxIsAvailable,
   addImportStatements = true
 }: ExportLexicalTreeOptions): Mdast.Root {
-  let unistRoot: Mdast.Root | null = null
+  let typedRoot: Mdast.Root = { type: 'root', children: [] }
   const referredComponents = new Set<string>()
   const knownImportSources = new Map<string, ImportStatement>()
 
   visitors = [...visitors].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
 
-  visit(root, null)
+  visit(root, typedRoot)
 
   function registerReferredComponent(componentName: string | null, importStatement?: ImportStatement) {
     if (
@@ -144,10 +144,10 @@ export function exportLexicalTreeToMdast({
     }
   }
 
-  function appendToParent<C extends Mdast.RootContent>(parentNode: Mdast.Parent, node: C): C | Mdast.Root {
-    if (unistRoot === null) {
-      unistRoot = node as unknown as Mdast.Root
-      return unistRoot
+  function appendToParent(parentNode: Mdast.Parent, node: Mdast.Nodes): Mdast.Nodes {
+    if (node.type === 'root') {
+      typedRoot = node
+      return typedRoot
     }
 
     if (!isParent(parentNode)) {
@@ -160,7 +160,7 @@ export function exportLexicalTreeToMdast({
     if (prevSibling) {
       const joinVisitor = visitors.find((visitor) => visitor.shouldJoin?.(prevSibling, node))
       if (joinVisitor) {
-        const joinedNode = joinVisitor.join!(prevSibling, node) as C
+        const joinedNode = joinVisitor.join!(prevSibling, node)
         siblings.splice(siblings.length - 1, 1, joinedNode)
         return joinedNode
       }
@@ -176,12 +176,12 @@ export function exportLexicalTreeToMdast({
     })
   }
 
-  function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent | null, usedVisitors: Set<number> | null = null) {
-    const visitor = visitors.find((visitor, index) => {
+  function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent, usedVisitors: Set<number> | null = null) {
+    const visitor = visitors.find((candidate, index) => {
       if (usedVisitors?.has(index)) {
         return false
       }
-      return visitor.testLexicalNode?.(lexicalNode)
+      return candidate.testLexicalNode?.(lexicalNode)
     })
     if (!visitor) {
       throw new Error(`no lexical visitor found for ${lexicalNode.getType()}`, {
@@ -190,7 +190,7 @@ export function exportLexicalTreeToMdast({
     }
     visitor.visitLexicalNode?.({
       lexicalNode,
-      mdastParent: mdastParent!,
+      mdastParent,
       actions: {
         addAndStepInto(type: string, props = {}, hasChildren = true) {
           const newNode = {
@@ -198,9 +198,10 @@ export function exportLexicalTreeToMdast({
             ...props,
             ...(hasChildren ? { children: [] } : {})
           }
-          appendToParent(mdastParent!, newNode as unknown as Mdast.RootContent)
-          if ($isElementNode(lexicalNode) && hasChildren) {
-            visitChildren(lexicalNode, newNode as Mdast.Parent)
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Custom visitors supply the node type and its corresponding fields.
+          const appended = appendToParent(mdastParent, newNode as Mdast.Nodes)
+          if (hasChildren && $isElementNode(lexicalNode) && isParent(appended)) {
+            visitChildren(lexicalNode, appended)
           }
         },
         appendToParent,
@@ -215,12 +216,6 @@ export function exportLexicalTreeToMdast({
     })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (unistRoot === null) {
-    throw new Error('traversal ended with no root element')
-  }
-
-  const typedRoot = unistRoot as Mdast.Root
   const preservedImports = new Set<string>()
   const collectPreservedImports = (node: Mdast.Nodes) => {
     if (node.type === 'mdxjsEsm') {
@@ -238,8 +233,8 @@ export function exportLexicalTreeToMdast({
     const registerNestedComponents = (node: Mdast.Nodes) => {
       if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name !== null) {
         const descriptor =
-          jsxComponentDescriptors.find((descriptor) => descriptor.name === node.name) ??
-          jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+          jsxComponentDescriptors.find((candidate) => candidate.name === node.name) ??
+          jsxComponentDescriptors.find((candidate) => candidate.name === '*')
         if (descriptor?.source || getComponentImport(node)) {
           registerReferredComponent(node.name, getComponentImport(node))
         }
@@ -269,9 +264,9 @@ export function exportLexicalTreeToMdast({
       continue
     }
     const descriptor =
-      jsxComponentDescriptors.find((descriptor) => descriptor.name === componentName) ??
+      jsxComponentDescriptors.find((candidate) => candidate.name === componentName) ??
       original ??
-      jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+      jsxComponentDescriptors.find((candidate) => candidate.name === '*')
     if (!descriptor) {
       throw new Error(`Component ${componentName} is used but not imported`)
     }
@@ -323,19 +318,32 @@ function collapseNestedHtmlTags(node: Mdast.Nodes) {
   if ('children' in node && node.children.length > 0) {
     if (isMdastHTMLNode(node) && node.children.length === 1) {
       const onlyChild = node.children[0]
-      if (onlyChild.type === 'mdxJsxTextElement' && onlyChild.name === 'span') {
+      if (
+        onlyChild.type === 'mdxJsxTextElement' &&
+        onlyChild.name === 'span' &&
+        [...node.attributes, ...onlyChild.attributes].every((attr) => attr.type === 'mdxJsxAttribute' && typeof attr.value === 'string') &&
+        !onlyChild.attributes.some(
+          (child) =>
+            child.type === 'mdxJsxAttribute' &&
+            child.name !== 'className' &&
+            child.name !== 'style' &&
+            node.attributes.some(
+              (parent) => parent.type === 'mdxJsxAttribute' && parent.name === child.name && parent.value !== child.value
+            )
+        )
+      ) {
+        // The visitor may have passed through the Lexical node's own attributes.
+        node.attributes = node.attributes.map((attribute) => ({ ...attribute }))
         onlyChild.attributes.forEach((attribute) => {
           if (attribute.type === 'mdxJsxAttribute') {
             const parentAttribute = node.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === attribute.name)
             if (parentAttribute) {
+              if (typeof parentAttribute.value !== 'string' || typeof attribute.value !== 'string') return
               if (attribute.name === 'className') {
-                const mergedClassesSet = new Set([
-                  ...(parentAttribute.value as string).split(' '),
-                  ...(attribute.value as string).split(' ')
-                ])
+                const mergedClassesSet = new Set([...parentAttribute.value.split(' '), ...attribute.value.split(' ')])
                 parentAttribute.value = Array.from(mergedClassesSet).join(' ')
               } else if (attribute.name === 'style') {
-                parentAttribute.value = mergeStyleAttributes(parentAttribute.value as string, attribute.value as string)
+                parentAttribute.value = mergeStyleAttributes(parentAttribute.value, attribute.value)
               }
             } else {
               node.attributes.push(attribute)
@@ -353,12 +361,12 @@ function collapseNestedHtmlTags(node: Mdast.Nodes) {
 }
 
 function convertUnderlineJsxToHtml(node: Mdast.Parent | Mdast.RootContent) {
-  if (Object.hasOwn(node, 'children')) {
-    const nodeAsParent = node as Mdast.Parent
+  if (isParent(node)) {
+    const nodeAsParent: Mdast.Parent = node
     const newChildren = [] as Mdast.RootContent[]
     nodeAsParent.children.forEach((child) => {
-      if (child.type === 'mdxJsxTextElement' && child.name === 'u') {
-        newChildren.push(...[{ type: 'html', value: '<u>' } as const, ...child.children, { type: 'html', value: '</u>' } as const])
+      if (child.type === 'mdxJsxTextElement' && child.name === 'u' && child.attributes.length === 0) {
+        newChildren.push({ type: 'html', value: '<u>' } as const, ...child.children, { type: 'html', value: '</u>' } as const)
       } else {
         newChildren.push(child)
         convertUnderlineJsxToHtml(child)
@@ -419,7 +427,7 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
         lastChild.value = lastChild.value.replace(TRAILING_WHITESPACE_REGEXP, '')
         const parent = parentChain.at(-1)
         if (parent) {
-          parent.children.splice(parent.children.indexOf(node as unknown as Mdast.RootContent) + 1, 0, {
+          parent.children.splice(parent.children.findIndex((child) => child === node) + 1, 0, {
             type: 'text',
             value: trailingWhitespace[0]
           })
@@ -435,10 +443,14 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
 
         const parent = parentChain.at(-1)
         if (parent) {
-          parent.children.splice(parent.children.indexOf(node as unknown as Mdast.RootContent), 0, {
-            type: 'text',
-            value: leadingWhitespace[0]
-          })
+          parent.children.splice(
+            parent.children.findIndex((child) => child === node),
+            0,
+            {
+              type: 'text',
+              value: leadingWhitespace[0]
+            }
+          )
           fixWrappingWhitespace(parent, parentChain.slice(0, -1))
         }
       }
@@ -453,7 +465,7 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
 }
 
 // Keep this as an interface so API Extractor does not rewrite it to mdast-util-to-markdown/lib/types.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type
 export interface ToMarkdownExtension extends ToMarkdownOptions {}
 
 export interface ExportMarkdownFromLexicalOptions extends ExportLexicalTreeOptions {

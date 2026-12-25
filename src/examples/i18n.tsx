@@ -1,5 +1,5 @@
 import React from 'react'
-import i18next from 'i18next'
+import { init, t } from 'i18next'
 import markdown from './assets/live-demo-contents.md?raw'
 import { MDXEditor } from '..'
 import { ALL_PLUGINS } from './_boilerplate'
@@ -21,7 +21,7 @@ const sl = {
   }
 }
 
-void i18next.init({
+void init({
   lng: 'sl', // if you're using a language detector, do not define the lng option
   debug: true,
   resources: {
@@ -35,7 +35,8 @@ export const Example = () => {
   return (
     <MDXEditor
       translation={(key, defaultValue, interpolations) => {
-        return i18next.t(key, defaultValue, interpolations) as string
+        const translation = t(key, defaultValue, interpolations)
+        return typeof translation === 'string' ? translation : defaultValue
       }}
       markdown={markdown}
       onChange={(md) => {

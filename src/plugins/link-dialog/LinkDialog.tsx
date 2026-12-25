@@ -1,11 +1,8 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import * as Popover from '@radix-ui/react-popover'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import React from 'react'
 
-import { activeEditor$, contentEditableWrapperElement$, editorRootElementRef$, iconComponentFor$, useTranslation } from '../core'
+import { activeEditor$, contentEditableWrapperElement$, popupContainer$, iconComponentFor$, useTranslation } from '../core'
 import { DownshiftAutoComplete } from '../core/ui/DownshiftAutoComplete'
 import styles from '@/styles/ui.module.css'
 import classNames from 'classnames'
@@ -146,7 +143,7 @@ export function LinkEditForm({
 function canCopyToClipboard() {
   if (typeof (window.navigator.clipboard as Clipboard | undefined)?.writeText === 'function') return true
   const doc = document as Partial<Pick<Document, 'execCommand' | 'queryCommandSupported'>>
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // oxlint-disable-next-line typescript/no-deprecated
   return typeof doc.execCommand === 'function' && doc.queryCommandSupported?.('copy') !== false
 }
 
@@ -180,7 +177,7 @@ function copyWithExecCommand(text: string, container: HTMLElement): boolean {
     textarea.select()
     // iOS ignores select() on readonly fields.
     textarea.setSelectionRange(0, text.length)
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    // oxlint-disable-next-line typescript/no-deprecated
     return document.execCommand('copy')
   } catch {
     return false
@@ -201,7 +198,7 @@ function copyWithExecCommand(text: string, container: HTMLElement): boolean {
 /** @internal */
 export const LinkDialog: React.FC = () => {
   const [
-    editorRootElementRef,
+    popupContainer,
     contentEditableWrapperElement,
     activeEditor,
     iconComponentFor,
@@ -210,7 +207,7 @@ export const LinkDialog: React.FC = () => {
     onClickLinkCallback,
     showLinkTitleField
   ] = useCellValues(
-    editorRootElementRef$,
+    popupContainer$,
     contentEditableWrapperElement$,
     activeEditor$,
     iconComponentFor$,
@@ -267,7 +264,7 @@ export const LinkDialog: React.FC = () => {
         }}
       />
 
-      <Popover.Portal container={editorRootElementRef?.current}>
+      <Popover.Portal container={popupContainer}>
         <Popover.Content
           className={classNames(styles.linkDialogPopoverContent)}
           sideOffset={5}
@@ -328,7 +325,7 @@ export const LinkDialog: React.FC = () => {
                         title={t('linkPreview.copyToClipboard', 'Copy to clipboard')}
                         aria-label={t('linkPreview.copyToClipboard', 'Copy to clipboard')}
                         onClick={() => {
-                          void copyToClipboard(linkDialogState.url, editorRootElementRef?.current ?? document.body).then((copied) => {
+                          void copyToClipboard(linkDialogState.url, popupContainer ?? document.body).then((copied) => {
                             if (!copied) return
                             setCopyUrlTooltipOpen(true)
                             setTimeout(() => {
@@ -340,7 +337,7 @@ export const LinkDialog: React.FC = () => {
                         {copyUrlTooltipOpen ? iconComponentFor('check') : iconComponentFor('content_copy')}
                       </ActionButton>
                     </Tooltip.Trigger>
-                    <Tooltip.Portal container={editorRootElementRef?.current}>
+                    <Tooltip.Portal container={popupContainer}>
                       <Tooltip.Content className={classNames(styles.tooltipContent)} sideOffset={5}>
                         {t('linkPreview.copied', 'Copied!')}
                         <Tooltip.Arrow />

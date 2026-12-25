@@ -1,11 +1,41 @@
+import { runInNewContext } from 'node:vm'
 import React from 'react'
-import { describe, expect, it, test, vi } from 'vitest'
-import { codeBlockPlugin, codeMirrorPlugin, linkPlugin, MDXEditor, MDXEditorMethods, thematicBreakPlugin } from '../'
-import { render } from '@testing-library/react'
-import { $getRoot, createEditor, ParagraphNode, TextNode } from 'lexical'
+import { expectTypeOf, describe, expect, it, test, vi } from 'vite-plus/test'
+import {
+  addImportVisitor$,
+  addExportVisitor$,
+  maxLengthPlugin,
+  $isGenericHTMLNode,
+  importVisitors$,
+  codeBlockPlugin,
+  codeMirrorPlugin,
+  linkPlugin,
+  MDXEditor,
+  MDXEditorMethods,
+  thematicBreakPlugin
+} from '../'
+import { act, render } from '@testing-library/react'
+import {
+  $isRootNode,
+  $getSelection,
+  $isRangeSelection,
+  getNearestEditorFromDOMNode,
+  $createParagraphNode,
+  $createTextNode,
+  type LexicalNode,
+  $getRoot,
+  createEditor,
+  ParagraphNode,
+  TextNode
+} from 'lexical'
 import { QuoteNode } from '@lexical/rich-text'
-import { importMarkdownToLexical, type MarkdownParseOptions, type MdastImportVisitor } from '../importMarkdownToLexical'
-import { exportMarkdownFromLexical, type ExportMarkdownFromLexicalOptions } from '../exportMarkdownFromLexical'
+import {
+  importMdastTreeToLexical,
+  importMarkdownToLexical,
+  type MarkdownParseOptions,
+  type MdastImportVisitor
+} from '../importMarkdownToLexical'
+import { exportMarkdownFromLexical } from '../exportMarkdownFromLexical'
 import { MdastRootVisitor } from '../plugins/core/MdastRootVisitor'
 import { MdastParagraphVisitor } from '../plugins/core/MdastParagraphVisitor'
 import { MdastTextVisitor } from '../plugins/core/MdastTextVisitor'
@@ -28,9 +58,6 @@ import { LinkNode } from '@lexical/link'
 import type * as Mdast from 'mdast'
 import { MdastLinkVisitor } from '../plugins/link/MdastLinkVisitor'
 import { IS_ITALIC, IS_UNDERLINE } from '../FormatConstants'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function testIdenticalMarkdown(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -73,20 +100,8 @@ describe('markdown import export', () => {
   })
 
   it('preserves empty lines inside blockquotes across lexical markdown round-trips', () => {
-    const mdastVisitors = [
-      MdastRootVisitor,
-      MdastParagraphVisitor,
-      MdastTextVisitor,
-      MdastBreakVisitor,
-      MdastBlockQuoteVisitor
-    ] as unknown as MarkdownParseOptions['visitors']
-    const lexicalVisitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      LexicalTextVisitor,
-      LexicalLinebreakVisitor,
-      LexicalQuoteVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+    const mdastVisitors = [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastBreakVisitor, MdastBlockQuoteVisitor]
+    const lexicalVisitors = [LexicalRootVisitor, LexicalParagraphVisitor, LexicalTextVisitor, LexicalLinebreakVisitor, LexicalQuoteVisitor]
 
     const editor = createEditor({
       namespace: 'test-editor',
@@ -200,13 +215,7 @@ describe('markdown import export', () => {
       importMarkdownToLexical({
         root: $getRoot(),
         markdown: '*[a](https://x.com)*',
-        visitors: [
-          MdastRootVisitor,
-          MdastParagraphVisitor,
-          MdastTextVisitor,
-          MdastLinkVisitor,
-          UnderlineLinksInEmphasisVisitor
-        ] as unknown as MarkdownParseOptions['visitors'],
+        visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastLinkVisitor, UnderlineLinksInEmphasisVisitor],
         syntaxExtensions: [],
         mdastExtensions: [],
         jsxComponentDescriptors: [],
@@ -281,16 +290,16 @@ After fence.
 
     editor.update(
       () => {
+        const base = { type: 'codeblock', version: 1 }
         const serializedNodes = [
           CodeBlockNode.importJSON({
-            type: 'codeblock',
-            version: 1,
+            ...base,
             code: 'const valid = true',
             language: 'ts',
             meta: 'live'
           }),
-          CodeBlockNode.importJSON({ type: 'codeblock', version: 1 }),
-          CodeBlockNode.importJSON({ type: 'codeblock', version: 1, code: 42, language: null, meta: false })
+          CodeBlockNode.importJSON(base),
+          CodeBlockNode.importJSON({ ...base, code: 42, language: null, meta: false })
         ]
         expect(serializedNodes.map((node) => node.exportJSON())).toEqual([
           { type: 'codeblock', version: 1, code: 'const valid = true', language: 'ts', meta: 'live' },
@@ -310,63 +319,63 @@ After fence.
   })
 })
 
+const parseAndExportList = (markdown: string) => {
+  const mdastVisitors = [
+    MdastRootVisitor,
+    MdastParagraphVisitor,
+    MdastTextVisitor,
+    MdastBreakVisitor,
+    MdastListVisitor,
+    MdastListItemVisitor,
+    MdastCodeVisitor
+  ]
+  const lexicalVisitors = [
+    LexicalRootVisitor,
+    LexicalParagraphVisitor,
+    LexicalTextVisitor,
+    LexicalLinebreakVisitor,
+    LexicalListVisitor,
+    LexicalListItemVisitor,
+    CodeBlockVisitor
+  ]
+
+  const editor = createEditor({
+    namespace: 'test-editor',
+    nodes: [ParagraphNode, TextNode, ListItemNode, ListNode, CodeBlockNode],
+    onError(error) {
+      throw error
+    }
+  })
+
+  let exportedMarkdown = ''
+
+  editor.update(() => {
+    importMarkdownToLexical({
+      root: $getRoot(),
+      markdown,
+      visitors: mdastVisitors,
+      syntaxExtensions: [],
+      mdastExtensions: [],
+      jsxComponentDescriptors: [],
+      directiveDescriptors: [],
+      codeBlockEditorDescriptors: [{ match: () => true, priority: 0, Editor: () => null }],
+      defaultCodeBlockLanguage: ''
+    })
+
+    exportedMarkdown = exportMarkdownFromLexical({
+      root: $getRoot(),
+      visitors: lexicalVisitors,
+      toMarkdownExtensions: [],
+      toMarkdownOptions: {},
+      jsxComponentDescriptors: [],
+      jsxIsAvailable: false
+    }).trim()
+  })
+
+  return exportedMarkdown
+}
+
 describe('List parsing and serialization', () => {
-  const parseAndExport = (markdown: string) => {
-    const mdastVisitors = [
-      MdastRootVisitor,
-      MdastParagraphVisitor,
-      MdastTextVisitor,
-      MdastBreakVisitor,
-      MdastListVisitor,
-      MdastListItemVisitor,
-      MdastCodeVisitor
-    ] as unknown as MarkdownParseOptions['visitors']
-    const lexicalVisitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      LexicalTextVisitor,
-      LexicalLinebreakVisitor,
-      LexicalListVisitor,
-      LexicalListItemVisitor,
-      CodeBlockVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
-
-    const editor = createEditor({
-      namespace: 'test-editor',
-      nodes: [ParagraphNode, TextNode, ListItemNode, ListNode, CodeBlockNode],
-      onError(error) {
-        throw error
-      }
-    })
-
-    let exportedMarkdown = ''
-
-    editor.update(() => {
-      importMarkdownToLexical({
-        root: $getRoot(),
-        markdown,
-        visitors: mdastVisitors,
-        syntaxExtensions: [],
-        mdastExtensions: [],
-        jsxComponentDescriptors: [],
-        directiveDescriptors: [],
-        codeBlockEditorDescriptors: [{ match: () => true, priority: 0, Editor: () => null }],
-        defaultCodeBlockLanguage: ''
-      })
-
-      exportedMarkdown = exportMarkdownFromLexical({
-        root: $getRoot(),
-        visitors: lexicalVisitors,
-        toMarkdownExtensions: [],
-        toMarkdownOptions: {},
-        jsxComponentDescriptors: [],
-        jsxIsAvailable: false
-      }).trim()
-    })
-
-    return exportedMarkdown
-  }
-
   test('preserves empty lines inside unordered lists', () => {
     const markdown = `* This is the first list item.
 * Here's the second list item.
@@ -376,7 +385,7 @@ describe('List parsing and serialization', () => {
   And another one.
 * And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
 
@@ -389,7 +398,7 @@ describe('List parsing and serialization', () => {
    And another one.
 3. And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
 
@@ -402,7 +411,233 @@ describe('List parsing and serialization', () => {
   I need to add another paragraph below the code block.
 * And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
+})
+
+it.each([true, false])('accepts a foreign tree without reordering visitors (frozen %s)', (frozen) => {
+  let visitors!: MarkdownParseOptions['visitors']
+  render(
+    <MDXEditor
+      markdown=""
+      plugins={[
+        {
+          postInit: (realm) => {
+            visitors = [...realm.getValue(importVisitors$)]
+          }
+        }
+      ]}
+    />
+  )
+  const visitNode = vi.fn((context: Parameters<typeof MdastTextVisitor.visitNode>[0]) => {
+    MdastTextVisitor.visitNode(context)
+  })
+  visitors.push({ ...MdastTextVisitor, priority: 100, visitNode })
+  const last = visitors.at(-1)!
+  if (frozen) Object.freeze(visitors)
+  const tree: Mdast.Root = { type: 'root', children: [] }
+  runInNewContext('tree.children = [{type:"paragraph",children:[{type:"text",value:"foreign"}]}]', { tree })
+  expect(tree.children).not.toBeInstanceOf(Array)
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      importMdastTreeToLexical({
+        root: $getRoot(),
+        visitors,
+        mdastRoot: tree,
+        directiveDescriptors: [],
+        jsxComponentDescriptors: [],
+        codeBlockEditorDescriptors: []
+      })
+      expect($getRoot().getTextContent()).toBe('foreign')
+    },
+    { discrete: true }
+  )
+  expect(visitNode).toHaveBeenCalledOnce()
+  expect(visitors.at(-1)).toBe(last)
+})
+
+it('imports into an insertion point without requiring a Lexical element', () => {
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      const collected: LexicalNode[] = []
+      importMdastTreeToLexical({
+        root: {
+          getType: () => 'root',
+          append: (node) => {
+            collected.push(node)
+          }
+        },
+        visitors: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastBreakVisitor],
+        mdastRoot: {
+          type: 'root',
+          children: [{ type: 'paragraph', children: [{ type: 'text', value: 'one' }, { type: 'break' }, { type: 'text', value: 'two' }] }]
+        },
+        directiveDescriptors: [],
+        jsxComponentDescriptors: [],
+        codeBlockEditorDescriptors: []
+      })
+      expect(collected.map((node) => node.getTextContent())).toEqual(['one\ntwo'])
+    },
+    { discrete: true }
+  )
+})
+
+it('respects a visitor that supplies its own children and disables traversal', () => {
+  const editor = createEditor({
+    onError: (error) => {
+      throw error
+    }
+  })
+  editor.update(
+    () => {
+      $getRoot().append($createParagraphNode().append($createTextNode('original')))
+      const result = exportMarkdownFromLexical({
+        root: $getRoot(),
+        visitors: [
+          LexicalRootVisitor,
+          {
+            ...LexicalParagraphVisitor,
+            visitLexicalNode({ actions }) {
+              actions.addAndStepInto('paragraph', { children: [{ type: 'text', value: 'replacement' }] }, false)
+            }
+          },
+          LexicalTextVisitor
+        ],
+        toMarkdownExtensions: [],
+        toMarkdownOptions: {},
+        jsxComponentDescriptors: [],
+        jsxIsAvailable: false
+      })
+      expect(result.trim()).toBe('replacement')
+    },
+    { discrete: true }
+  )
+})
+
+it.each([
+  [1, 'A'],
+  [2, 'A'],
+  [3, 'A😀']
+] as const)('keeps whole Unicode characters when truncating to %i UTF-16 units', (limit, expected) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="" plugins={[maxLengthPlugin(limit)]} />)
+  const root = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    root.update(
+      () => {
+        $getRoot().selectEnd().insertText('A😀B')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected)
+  if (limit === 2) {
+    act(() => {
+      root.update(
+        () => {
+          const selection = $getSelection()
+          if (!$isRangeSelection(selection)) throw new Error('Expected caret')
+          expect(selection.anchor.offset).toBe(1)
+          expect(selection.isCollapsed()).toBe(true)
+          selection.insertText('Z')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    expect(ref.current!.getMarkdown()).toBe('AZ')
+  }
+})
+
+it('provides a real output root to a custom root visitor', () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown="example"
+      plugins={[
+        {
+          init(realm) {
+            realm.pub(addExportVisitor$, {
+              priority: 1000,
+              testLexicalNode: $isRootNode,
+              visitLexicalNode({ mdastParent, actions, lexicalNode }) {
+                expect(mdastParent.type).toBe('root')
+                actions.visitChildren(lexicalNode, mdastParent)
+              }
+            })
+          }
+        }
+      ]}
+    />
+  )
+  expect(ref.current!.getMarkdown()).toBe('example')
+})
+
+it('distinguishes insertion points from Lexical nodes in custom import visitors', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const parents: string[] = []
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown="example"
+      plugins={[
+        {
+          init(realm) {
+            realm.pub(addImportVisitor$, {
+              priority: 1000,
+              testNode: 'paragraph',
+              visitNode({ lexicalParent, actions }) {
+                expectTypeOf(lexicalParent).toEqualTypeOf<LexicalNode | import('../importMarkdownToLexical').ImportPoint>()
+                parents.push('getKey' in lexicalParent ? lexicalParent.getKey() : 'insertion')
+                actions.nextVisitor()
+              }
+            })
+          }
+        }
+      ]}
+    />
+  )
+  const root = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    root.update(
+      () => {
+        $getRoot().selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  await act(async () => {
+    ref.current!.insertMarkdown('more')
+    await Promise.resolve()
+  })
+  expect(parents).toEqual(['root', 'insertion'])
+  expect(ref.current!.getMarkdown()).toContain('more')
+})
+
+it('exposes and preserves spread attributes on generic HTML nodes', () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const markdown = 'x <span {...props} title="label">text</span>'
+  const { container } = render(<MDXEditor ref={ref} markdown={markdown} />)
+  const root = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  root.read(() => {
+    const paragraph = $getRoot().getFirstChild()
+    if (!(paragraph instanceof ParagraphNode)) throw new Error('Expected paragraph')
+    const html = paragraph.getLastChild()
+    if (!$isGenericHTMLNode(html)) throw new Error('Expected HTML')
+    const attributes = html.getAttributes()
+    expectTypeOf(attributes).toEqualTypeOf<import('mdast-util-mdx-jsx').MdxJsxTextElement['attributes']>()
+    expect(attributes.map((attr) => (attr.type === 'mdxJsxAttribute' ? attr.name : attr.value))).toEqual(['...props', 'title'])
+  })
+  expect(ref.current!.getMarkdown()).toBe(markdown)
 })

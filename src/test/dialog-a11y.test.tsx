@@ -1,13 +1,10 @@
 import { useRealm } from '@mdxeditor/gurx'
 import { fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor, frontmatterPlugin, imagePlugin, insertFrontmatter$, toolbarPlugin } from '../'
 import { InsertImage } from '../plugins/toolbar/components/InsertImage'
 import { DialogButton } from '../plugins/toolbar/primitives/DialogButton'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const FrontmatterTrigger = () => {
   const realm = useRealm()

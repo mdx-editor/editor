@@ -2,16 +2,16 @@
 
 ## Getting Started
 
-Install dependencies:
+Use the Node.js version in `.nvmrc` and pnpm 12.30.1 as pinned in `package.json`. Keep npm available for the isolated consumer checks. Install dependencies with the committed lockfile.
 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 Run the development server with component examples:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 This starts Ladle on <http://localhost:61000> where you can browse and test the examples.
@@ -20,23 +20,29 @@ This starts Ladle on <http://localhost:61000> where you can browse and test the 
 
 **Build and development:**
 
-- `npm run build` - Build the library with Vite
-- `npm run dev` - Start Ladle dev server (component explorer)
-- `npm start` - Alias for `npm run dev`
+- `pnpm run build` - Build the library with Vite+
+- `pnpm run dev` - Start Ladle dev server (component explorer)
+- `pnpm start` - Alias for `pnpm run dev`
 
 **Code quality:**
 
-- `npm run typecheck` - Run TypeScript type checking
-- `npm run lint` - Lint source files with ESLint
+- `pnpm run typecheck` - Run TypeScript type checking
+- `pnpm run lint` - Lint source files with Oxlint and import checks
+- `pnpm run format:check` - Check source formatting with Oxfmt
+- `pnpm run format` - Format source with Oxfmt
+
+Lint errors and formatting differences fail CI. Run `pnpm run lint` locally to see advisory warnings. CI uses `--quiet` to annotate only errors. Oxlint handles JSX references and unused variables together. Its core rules cover empty functions, array constructors, unused expressions and useless constructors. TypeScript rejects legacy octal literals. React lifecycle checks and type-aware deprecation checks cover deprecated APIs, but cannot flag every historical React API accessed through untyped values. The manifest check catches undeclared imports even when they resolve locally.
+
+The build uses TypeScript 7 throughout. `vp build` emits JavaScript and CSS, then `vp pack` bundles declarations with `tsgo`. API docs use the pinned `typedoc-ts7` fork under the `typedoc` alias for Markdown plugin compatibility. Revisit the alias when [upstream TypeDoc supports TypeScript 7](https://github.com/TypeStrong/typedoc/issues/3098).
 
 **Testing:**
 
-- `npm test` - Run Vitest in watch mode
-- `npm run test:once` - Run Vitest once (CI mode)
-- `npm run test:compat` - Run the focused jsdom and three-browser Lexical compatibility gate
-- `npm run test:lexical-versions` - Assert that the complete installed Lexical graph is on the supported lockstep version
-- `npm run test:package` - Pack the built library and verify React 18 and React 19 consumers
-- `npm run test:cross-version` - Replay the compatibility fixture through the packed package and the published legacy package
+- `pnpm test` - Run Vite+ Vitest in watch mode
+- `pnpm run test:once` - Run Vite+ Vitest once (CI mode)
+- `pnpm run test:compat` - Run the focused jsdom and three-browser Lexical compatibility gate
+- `pnpm run test:lexical-versions` - Assert that the complete installed Lexical graph is on the supported lockstep version
+- `pnpm run test:package` - Pack the built library and verify React 18 and React 19 consumers
+- `pnpm run test:cross-version` - Replay the compatibility fixture through the packed package and the published legacy package
 
 Tests are located in `src/test/**/*.test.{ts,tsx}`
 
@@ -45,20 +51,20 @@ Tests are located in `src/test/**/*.test.{ts,tsx}`
 Install the Playwright-matched browsers once after installing dependencies:
 
 ```bash
-npm exec playwright install chromium firefox webkit
+pnpm exec playwright install chromium firefox webkit
 ```
 
 The browser tooling requires Node.js 18 or newer. This does not change the library's published Node.js engine support.
 
-Run the complete Lexical compatibility contract with `npm run test:compat`. The focused commands below localize a failure without replaying every passing phase:
+Run the complete Lexical compatibility contract with `pnpm run test:compat`. The focused commands below localize a failure without replaying every passing phase:
 
 ```bash
-npm run test:compat:unit
-npm run test:browser
-npm run test:browser -- --project=chromium
-npm run test:browser -- --project=firefox
-npm run test:browser -- --project=webkit
-npm run test:browser -- --project=chromium --grep CX-3
+pnpm run test:compat:unit
+pnpm run test:browser
+pnpm run test:browser --project=chromium
+pnpm run test:browser --project=firefox
+pnpm run test:browser --project=webkit
+pnpm run test:browser --project=chromium --grep CX-3
 ```
 
 Playwright owns the Ladle service and port `61000` for browser runs, including shutdown after success or failure. Do not start a separate Ladle process on that port while running the suite. Failure traces, screenshots, and videos are written under `test-results/`; the HTML report is written to `playwright-report/`. CI uploads both directories when the browser job fails.
@@ -70,10 +76,10 @@ The paste scenario dispatches a real DOM `ClipboardEvent` with `text/plain` data
 Build the package and install the Playwright-matched Chromium browser before running the package gates:
 
 ```bash
-npm run build
-npm exec playwright install chromium
-npm run test:package
-npm run test:cross-version
+pnpm run build
+pnpm exec playwright install chromium
+pnpm run test:package
+pnpm run test:cross-version
 ```
 
 Both commands pack `dist`, create disposable consumers, and use an isolated temporary npm cache. `test:package` typechecks, Vite-bundles, serves, and renders the artifact with the pinned React 18 and React 19 toolchains. `test:cross-version` captures the packed package's public-ref Markdown, installs published `@mdxeditor/editor@4.0.4` with its complete Lexical graph pinned to 0.35.0, and directly replays the captured document.
@@ -81,9 +87,9 @@ Both commands pack `dist`, create disposable consumers, and use an isolated temp
 Use these failure-local commands while iterating:
 
 ```bash
-npm run test:package -- --react=18
-npm run test:package -- --react=19
-npm run test:cross-version
+pnpm run test:package --react=18
+pnpm run test:package --react=19
+pnpm run test:cross-version
 ```
 
 The gates require npm registry access for their disposable installations. They own their Chromium pages, preview servers, allocated loopback ports, tarballs, caches, and temporary applications, and clean them up on success or failure.
@@ -170,7 +176,7 @@ Each plugin registers both import and export visitors for its node types.
 
 ## Pull Requests
 
-- Ensure `npm run typecheck` and `npm run lint` pass
+- Ensure `pnpm run typecheck` and `pnpm run lint` pass
 - Add tests for new features
 - Update examples in `src/examples/` to demonstrate the feature
 - Keep commits focused and well-described

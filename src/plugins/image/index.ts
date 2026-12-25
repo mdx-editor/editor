@@ -1,9 +1,11 @@
-/* eslint-disable @typescript-eslint/no-deprecated */
+/* oxlint-disable typescript/no-deprecated */
 import { ImagePlaceholder } from '@/plugins/image/ImagePlaceholder'
 import { $wrapNodeInElement, mergeRegister } from '@lexical/utils'
 import { JSX } from 'react'
 import { Action, Cell, Signal, filter, map, mapTo, withLatestFrom } from '@mdxeditor/gurx'
 import {
+  isDOMDocumentNode,
+  isDOMNode,
   $createParagraphNode,
   $createRangeSelection,
   $getNodeByKey,
@@ -140,6 +142,17 @@ function $insertImageNode(payload: InsertImagePayload) {
   }
 }
 
+function insertImage(editor: LexicalEditor, values: SrcImageParameters) {
+  editor.update(() => {
+    $insertImageNode({
+      ...values,
+      altText: values.altText ?? '',
+      width: parseImageDimension(values.width),
+      height: parseImageDimension(values.height)
+    })
+  }, syncNestedEditorOnUpdate(editor))
+}
+
 function insertUploadedImages(editor: LexicalEditor, urls: string[]) {
   // An editor that still has focus saves on its own blur, and synchronizing would
   // deactivate its table cell. Once focus has moved on, synchronize instead, and
@@ -268,7 +281,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
 
     const startRequest = (editor: LexicalEditor | null, dialog: DialogSession | null) => {
       const rootElement = editor?.getRootElement()
-      if (disposed || !editor || !rootElement?.isConnected || !editor.isEditable() || r.getValue(readOnly$)) return
+      if (disposed || !editor || !rootElement?.isConnected || !editor.isEditable() || r.getValue(readOnly$)) return undefined
       const token = { dialog }
       requests.add(token)
       return {
@@ -286,21 +299,11 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         }
       }
     }
-    const insert = (editor: LexicalEditor, values: SrcImageParameters) => {
-      editor.update(() => {
-        $insertImageNode({
-          ...values,
-          altText: values.altText ?? '',
-          width: parseImageDimension(values.width),
-          height: parseImageDimension(values.height)
-        })
-      }, syncNestedEditorOnUpdate(editor))
-    }
     r.sub(r.pipe(insertImage$, withLatestFrom(activeEditor$, imageUploadHandler$)), ([values, editor, upload]) => {
       if (!editor) return
       // Synchronous public insertion retains its pre-upload-lifecycle semantics.
       if (!('file' in values)) {
-        insert(editor, values)
+        insertImage(editor, values)
         return
       }
       const request = startRequest(editor, null)
@@ -310,7 +313,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
           request.finish()
           return
         }
-        insert(editor, { ...values, src })
+        insertImage(editor, { ...values, src })
         request.finish()
       }
       const fail = (error: unknown) => {
@@ -364,7 +367,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
               }
             }, syncNestedEditorOnUpdate(editor))
           } else {
-            insert(editor, { ...values, src })
+            insertImage(editor, { ...values, src })
           }
           request?.finish()
           if (ownsDialogState()) r.pub(closeImageDialog$)
@@ -720,7 +723,7 @@ function getDragImageData(event: DragEvent): null | InsertImagePayload {
   if (!dragData) {
     return null
   }
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const { type, data } = JSON.parse(dragData)
   if (type !== 'image') {
     return null
@@ -743,11 +746,14 @@ function canDropImage(event: DragEvent): boolean {
 
 function getDragSelection(event: DragEvent): Range | null | undefined {
   let range
-  const target = event.target as null | Element | Document
-  const targetWindow =
-    target == null ? null : target.nodeType === 9 ? (target as Document).defaultView : (target as Element).ownerDocument.defaultView
+  const target = event.target
+  const targetWindow = isDOMDocumentNode(target)
+    ? target.defaultView
+    : isDOMNode(target)
+      ? (target.ownerDocument?.defaultView ?? null)
+      : null
   const domSelection = getDOMSelection(targetWindow)
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   if (document.caretRangeFromPoint) {
     range = document.caretRangeFromPoint(event.clientX, event.clientY)
   } else if (event.rangeParent && domSelection !== null) {

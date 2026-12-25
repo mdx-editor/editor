@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { createCommand, createEditor, $getRoot, type LexicalEditor, FOCUS_COMMAND, PASTE_COMMAND, COMMAND_PRIORITY_LOW } from 'lexical'
 import React from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vite-plus/test'
 import { publishFocus } from '../plugins/core/editorFocus'
 import { Realm } from '@mdxeditor/gurx'
 import {
@@ -23,7 +23,7 @@ afterEach(() => {
 
 it.each(['selection', 'format', 'focus', 'owner'])('keeps edits after a failing %s observer', (cell) => {
   const ref = React.createRef<MDXEditorMethods>()
-  const onChange = vi.fn<[string, boolean], undefined>()
+  const onChange = vi.fn<(markdown: string, initial: boolean) => void>()
   const report = vi.fn()
   vi.stubGlobal('reportError', report)
   const failure = new Error('consumer failed')

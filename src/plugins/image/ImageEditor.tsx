@@ -60,19 +60,19 @@ const imgCache = {
     if (!this.__cache[src]) {
       this.__cache[src] = new Promise<void>((resolve) => {
         const img = new Image()
-        img.onerror = () => {
+        img.addEventListener('error', () => {
           this.__cache[src] = BROKEN_IMG_URI
           resolve()
-        }
-        img.onload = () => {
+        })
+        img.addEventListener('load', () => {
           this.__cache[src] = src
           resolve()
-        }
+        })
         img.src = src
       })
     }
     if (this.__cache[src] instanceof Promise) {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // oxlint-disable-next-line typescript/only-throw-error
       throw this.__cache[src]
     }
     return this.__cache[src] as string
@@ -93,8 +93,8 @@ function LazyImage({
   className: string | null
   imageRef: { current: null | HTMLImageElement }
   src: string
-  width: number | 'inherit'
-  height: number | 'inherit'
+  width: number | string
+  height: number | string
 }) {
   return (
     <img
@@ -129,7 +129,6 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
   const activeEditorRef = React.useRef<LexicalEditor | null>(null)
   const [isResizing, setIsResizing] = React.useState<boolean>(false)
   const [imageSource, setImageSource] = React.useState<string | null>(null)
-  const [initialImagePath, setInitialImagePath] = React.useState<string | null>(null)
 
   const onDelete = React.useCallback(
     (payload: KeyboardEvent) => {
@@ -181,19 +180,19 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
   )
 
   React.useEffect(() => {
-    if (imagePreviewHandler) {
-      const callPreviewHandler = async () => {
-        if (!initialImagePath) setInitialImagePath(src)
-        const updatedSrc = await imagePreviewHandler(src)
-        setImageSource(updatedSrc)
-      }
-      callPreviewHandler().catch((e: unknown) => {
-        console.error(e)
-      })
-    } else {
-      setImageSource(src)
+    let cancelled = false
+    const loadPreview = async () => {
+      if (imagePreviewHandler) setImageSource(null)
+      const preview = imagePreviewHandler ? await imagePreviewHandler(src) : src
+      if (!cancelled) setImageSource(preview)
     }
-  }, [src, imagePreviewHandler, initialImagePath])
+    loadPreview().catch((error: unknown) => {
+      if (!cancelled) console.error(error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [src, imagePreviewHandler])
 
   React.useEffect(() => {
     if (allowSetImageDimensions && imageRef.current) {
@@ -264,7 +263,7 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
       isMounted = false
       unregister()
     }
-  }, [clearSelection, editor, isResizing, isSelected, nodeKey, onDelete, onEnter, onEscape, setSelected])
+  }, [clearSelection, editor, isResizing, isSelected, onDelete, onEnter, onEscape, setSelected])
 
   const onResizeEnd = (nextWidth: 'inherit' | number, nextHeight: 'inherit' | number) => {
     // Delay hiding the resize bars for click case
@@ -292,19 +291,24 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
       return null
     }
     const className = rest.find((attr) => attr.type === 'mdxJsxAttribute' && (attr.name === 'class' || attr.name === 'className'))
-    if (className) {
-      return className.value as string
+    if (typeof className?.value === 'string') {
+      return className.value
     }
     return null
   }, [rest])
+
+  function displayDimension(name: 'width' | 'height', value: number | 'inherit') {
+    const literal = rest.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === name)
+    return value === 'inherit' && typeof literal?.value === 'string' ? literal.value : value
+  }
 
   return imageSource !== null ? (
     <React.Suspense fallback={ImagePlaceholderComponent ? <ImagePlaceholderComponent /> : null}>
       <div className={styles.imageWrapper} data-editor-block-type="image">
         <div draggable={draggable}>
           <LazyImage
-            width={width}
-            height={height}
+            width={displayDimension('width', width)}
+            height={displayDimension('height', height)}
             className={classNames(
               {
                 [styles.focusedImage]: isFocused
@@ -324,7 +328,7 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
           <EditImageToolbar
             nodeKey={nodeKey}
             imageSource={imageSource}
-            initialImagePath={initialImagePath}
+            initialImagePath={imagePreviewHandler ? src : null}
             title={title ?? ''}
             alt={alt ?? ''}
             width={width}

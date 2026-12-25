@@ -13,7 +13,6 @@ import {
   toolbarPlugin,
   usePublisher
 } from '../'
-import { Story } from '@ladle/react'
 import { expressImageUploadHandler } from './_boilerplate'
 
 const markdownWithHtmlImages = `
@@ -35,7 +34,7 @@ Image with a class attribute:
 some
 `
 
-export const ImageWithNoBackend: Story<{ readOnly: boolean }> = () => {
+export const ImageWithNoBackend = () => {
   return (
     <>
       <MDXEditor
@@ -57,7 +56,7 @@ export const ImageWithNoBackend: Story<{ readOnly: boolean }> = () => {
   )
 }
 
-export const ImageWithBackend: Story<{ readOnly: boolean }> = () => {
+export const ImageWithBackend = () => {
   return (
     <>
       <MDXEditor
@@ -130,7 +129,7 @@ const urlToObject = async (url: string, name: string) => {
   return file
 }
 
-export const InsertImageSignal: Story<{ readOnly: boolean }> = () => {
+export const InsertImageSignal = () => {
   return (
     <>
       <MDXEditor
@@ -154,7 +153,7 @@ export const InsertImageSignal: Story<{ readOnly: boolean }> = () => {
   )
 }
 
-export const HtmlImage: Story<{ readOnly: boolean }> = ({ readOnly }) => {
+export const HtmlImage = ({ readOnly }: { readOnly: boolean }) => {
   return (
     <>
       <MDXEditor
@@ -254,7 +253,7 @@ A paragraph with some text.
 [![linked image](https://picsum.photos/id/237/200/300)](https://example.com)
 `
 
-export const ImageWithLinkDialog: Story = () => {
+export const ImageWithLinkDialog = () => {
   const [markdown, setMarkdown] = React.useState(linkedImageMarkdown.trim())
 
   return (
@@ -282,7 +281,7 @@ export const ImageWithLinkDialog: Story = () => {
   )
 }
 
-export const ImageDimensionsExample: Story = () => {
+export const ImageDimensionsExample = () => {
   return (
     <>
       <MDXEditor

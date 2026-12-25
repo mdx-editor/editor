@@ -1,11 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import classNames from 'classnames'
-import YamlParser from 'js-yaml'
+import * as YamlParser from 'js-yaml'
 import React from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { frontmatterDialogOpen$, removeFrontmatter$ } from '.'
 import styles from '../../styles/ui.module.css'
-import { editorRootElementRef$, iconComponentFor$, readOnly$, useTranslation } from '../core'
+import { popupContainer$, iconComponentFor$, readOnly$, useTranslation } from '../core'
 import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 
 type YamlConfig = { key: string; value: unknown }[]
@@ -32,9 +32,9 @@ export const FrontmatterEditor = ({ yaml, onChange }: FrontmatterEditorProps) =>
 }
 
 const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
-  const [readOnly, editorRootElementRef, iconComponentFor, frontmatterDialogOpen] = useCellValues(
+  const [readOnly, popupContainer, iconComponentFor, frontmatterDialogOpen] = useCellValues(
     readOnly$,
-    editorRootElementRef$,
+    popupContainer$,
     iconComponentFor$,
     frontmatterDialogOpen$
   )
@@ -62,7 +62,10 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
       // The form library clones defaults recursively; recursive aliases cannot
       // safely become form values. Leave their original source untouched.
       JSON.stringify(value)
-      return { yamlConfig: Object.entries(value as Record<string, unknown>).map(([key, value]) => ({ key, value })), invalid: false }
+      return {
+        yamlConfig: Object.entries(value).map(([key, entryValue]: [string, unknown]) => ({ key, value: entryValue })),
+        invalid: false
+      }
     } catch {
       return { yamlConfig: [], invalid: true }
     }
@@ -78,9 +81,9 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
     control,
     name: 'yamlConfig'
   })
-  // Field-array operations refresh item.value from the current form. Keep the
-  // initial YAML value by stable row identity so edits can still be reverted.
-  const originalValues = React.useRef(new Map<string, unknown>())
+  // Removing a row refreshes item.value from the draft. Keep the original types above the portal
+  // so moving the dialog cannot reset them. Newly appended rows always start as empty strings.
+  const [originalValues] = React.useState(() => new Map(fields.map((item) => [item.id, item.value])))
 
   const onSubmit = React.useCallback(
     ({ yamlConfig: updatedConfig }: { yamlConfig: YamlConfig }) => {
@@ -99,9 +102,9 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
         setFrontmatterDialogOpen(false)
         return
       }
-      const yaml = Object.fromEntries(updatedConfig.filter(({ key }) => key).map(({ key, value }) => [key, value] as const))
+      const updatedYaml = Object.fromEntries(updatedConfig.filter(({ key }) => key).map(({ key, value }) => [key, value] as const))
       // Strip only the serializer's final newline; more would cut a `|+` block scalar's content.
-      onChange(YamlParser.dump(yaml, options).replace(/\n$/, ''))
+      onChange(YamlParser.dump(updatedYaml, options).replace(/\n$/, ''))
       setFrontmatterDialogOpen(false)
     },
     [onChange, setFrontmatterDialogOpen, removeFrontmatter, yamlConfig, readOnly, invalid]
@@ -115,7 +118,7 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
           setFrontmatterDialogOpen(open)
         }}
       >
-        <Dialog.Portal container={editorRootElementRef?.current}>
+        <Dialog.Portal container={popupContainer}>
           <Dialog.Overlay className={styles.dialogOverlay} />
           <Dialog.Content className={styles.largeDialogContent} data-editor-type="frontmatter">
             <Dialog.Title className={styles.dialogTitle}>{t('frontmatterEditor.title', 'Edit document frontmatter')}</Dialog.Title>
@@ -155,8 +158,7 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
                 </thead>
                 <tbody>
                   {fields.map((item, index) => {
-                    if (!originalValues.current.has(item.id)) originalValues.current.set(item.id, item.value)
-                    const original = originalValues.current.get(item.id)
+                    const original = originalValues.has(item.id) ? originalValues.get(item.id) : ''
                     // A single-line input drops line breaks as soon as it is focused, so
                     // multiline strings stay read-only like structured values.
                     const preserved =

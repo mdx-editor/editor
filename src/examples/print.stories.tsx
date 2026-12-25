@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-deprecated */
+/* oxlint-disable typescript/no-deprecated */
 import React from 'react'
 import { MDXEditor, MDXEditorMethods, directivesPlugin } from '../'
 
@@ -115,34 +115,7 @@ function BasicsContent() {
                 testNode: (node) => node.name === 'asyncDirective',
                 attributes: [],
                 hasChildren: false,
-                Editor: () => {
-                  const [isReady, setIsReady] = React.useState(false)
-                  const { registerDirective, markReady } = useAsyncDirectiveContext()
-                  const directiveIdRef = React.useRef(`async-directive-${Math.random()}`)
-
-                  React.useLayoutEffect(() => {
-                    const id = directiveIdRef.current
-                    registerDirective(id)
-
-                    const timeout = setTimeout(() => {
-                      setIsReady(true)
-                      // wait for the set state to re-render
-                      setTimeout(() => {
-                        markReady(id)
-                      }, 50)
-                    }, 500)
-
-                    return () => {
-                      clearTimeout(timeout)
-                    }
-                  }, [registerDirective, markReady])
-
-                  if (!isReady) {
-                    return <div>Loading async directive...</div>
-                  }
-
-                  return <div>Async Directive Content</div>
-                }
+                Editor: AsyncDirectiveEditor
               }
             ]
           })
@@ -158,4 +131,32 @@ export function Basics() {
       <BasicsContent />
     </AsyncDirectiveProvider>
   )
+}
+
+function AsyncDirectiveEditor() {
+  const [isReady, setIsReady] = React.useState(false)
+  const { registerDirective, markReady } = useAsyncDirectiveContext()
+  const id = React.useId()
+
+  React.useLayoutEffect(() => {
+    registerDirective(id)
+
+    const timeout = setTimeout(() => {
+      setIsReady(true)
+      // wait for the set state to re-render
+      setTimeout(() => {
+        markReady(id)
+      }, 50)
+    }, 500)
+
+    return () => {
+      clearTimeout(timeout)
+    }
+  }, [id, registerDirective, markReady])
+
+  if (!isReady) {
+    return <div>Loading async directive...</div>
+  }
+
+  return <div>Async Directive Content</div>
 }

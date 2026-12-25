@@ -1,3 +1,5 @@
+import { useCellValue } from '@mdxeditor/gurx'
+import { NESTED_EDITOR_UPDATED_COMMAND, readOnly$ } from '../core'
 import React, { JSX } from 'react'
 import {
   $applyNodeReplacement,
@@ -157,38 +159,53 @@ export class LexicalMdxExpressionNode extends DecoratorNode<JSX.Element> {
   }
 
   decorate(editor: LexicalEditor) {
-    return (
-      <>
-        {'{'}
-        <span className={styles.inputSizer} data-value={this.getValue()}>
-          <input
-            size={1}
-            onKeyDown={(e) => {
-              const value = (e.target as HTMLInputElement).value
-              if ((value === '' && e.key === 'Backspace') || e.key === 'Delete') {
-                e.stopPropagation()
-                e.nativeEvent.stopImmediatePropagation()
-                e.preventDefault()
-                editor.update(() => {
-                  this.selectPrevious()
-                  this.remove()
-                })
-              }
-            }}
-            onChange={(e) => {
-              e.target.parentElement!.dataset.value = e.target.value
-              editor.update(() => {
-                this.getWritable().__value = e.target.value
-              })
-            }}
-            type="text"
-            value={this.getValue()}
-          />
-        </span>
-        {'}'}
-      </>
-    )
+    return <ExpressionInput node={this} editor={editor} />
   }
+}
+
+function ExpressionInput({ node, editor }: { node: LexicalMdxExpressionNode; editor: LexicalEditor }) {
+  const readOnly = useCellValue(readOnly$)
+  function commit(change: () => void) {
+    if (!editor.isEditable()) return
+    editor.update(change, {
+      onUpdate: () => {
+        if (editor._parentEditor) editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+      }
+    })
+  }
+  return (
+    <>
+      {'{'}
+      <span className={styles.inputSizer} data-value={node.getValue()}>
+        <input
+          size={1}
+          readOnly={readOnly}
+          onKeyDown={(e) => {
+            if (!editor.isEditable()) return
+            const value = e.currentTarget.value
+            if (value === '' && (e.key === 'Backspace' || e.key === 'Delete')) {
+              e.stopPropagation()
+              e.nativeEvent.stopImmediatePropagation()
+              e.preventDefault()
+              commit(() => {
+                node.selectPrevious()
+                node.remove()
+              })
+            }
+          }}
+          onChange={(e) => {
+            const value = e.currentTarget.value
+            commit(() => {
+              node.getWritable().__value = value
+            })
+          }}
+          type="text"
+          value={node.getValue()}
+        />
+      </span>
+      {'}'}
+    </>
+  )
 }
 
 /**

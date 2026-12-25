@@ -22,7 +22,7 @@ import {
   TextNode
 } from 'lexical'
 import type * as Mdast from 'mdast'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor, MDXEditorMethods } from '../'
 import type { ExportMarkdownFromLexicalOptions, LexicalExportVisitor } from '../exportMarkdownFromLexical'
 import { LexicalLinebreakVisitor } from '../plugins/core/LexicalLinebreakVisitor'
@@ -33,9 +33,6 @@ import { LexicalLinkVisitor } from '../plugins/link/LexicalLinkVisitor'
 import { LexicalListItemVisitor } from '../plugins/lists/LexicalListItemVisitor'
 import { LexicalListVisitor } from '../plugins/lists/LexicalListVisitor'
 import { getSelectionAsMarkdown } from '../utils/lexicalHelpers'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 type SerializedSelectionTestNode = Spread<
   {
@@ -65,7 +62,7 @@ class SelectionTestNode extends DecoratorNode<null> {
   }
 
   exportJSON(): SerializedSelectionTestNode {
-    return { type: 'selection-test', value: this.__value, version: 1 }
+    return { ...super.exportJSON(), value: this.__value }
   }
 
   createDOM(_config: EditorConfig): HTMLElement {
@@ -103,7 +100,7 @@ const baseVisitors = [
   LexicalLinkVisitor,
   LexicalListVisitor,
   LexicalListItemVisitor
-] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+]
 
 function createSelectionEditor() {
   return createEditor({
@@ -295,12 +292,7 @@ describe('getSelectionAsMarkdown', () => {
     const sourceState = editor.getEditorState()
     const sourceSelection = readSelection(editor)
     const prioritizedTextVisitor = { ...LexicalTextVisitor, priority: 100 }
-    const visitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      prioritizedTextVisitor,
-      SelectionTestVisitor
-    ] as unknown as ExportMarkdownFromLexicalOptions['visitors']
+    const visitors = [LexicalRootVisitor, LexicalParagraphVisitor, prioritizedTextVisitor, SelectionTestVisitor]
     const originalVisitorOrder = [...visitors]
     const params = exportParams({ visitors })
 

@@ -1,8 +1,8 @@
 import { Realm } from '@mdxeditor/gurx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { $getRoot, BLUR_COMMAND, FOCUS_COMMAND, SELECTION_CHANGE_COMMAND, type LexicalEditor } from 'lexical'
+import { $getRoot, BLUR_COMMAND, FOCUS_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode, type LexicalEditor } from 'lexical'
 import React from 'react'
-import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { activeEditor$, editorInFocus$, rootEditor$ } from '../plugins/core'
@@ -10,9 +10,6 @@ import { directivesPlugin } from '../plugins/directives'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
 import { KitchenSinkToolbar } from '../plugins/toolbar/components/KitchenSinkToolbar'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function renderAdmonitionEditor(markdown: string) {
   let realm!: Realm
@@ -41,7 +38,7 @@ async function focusAdmonition(container: HTMLElement, editorCount = 2) {
     expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(editorCount)
   })
   const [rootElement, nestedElement] = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')
-  const nestedEditor = (nestedElement as HTMLElement & { __lexicalEditor: LexicalEditor }).__lexicalEditor
+  const nestedEditor = getNearestEditorFromDOMNode(nestedElement)!
   act(() => {
     nestedEditor.update(
       () => {

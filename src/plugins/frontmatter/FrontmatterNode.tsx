@@ -93,6 +93,7 @@ export class FrontmatterNode extends DecoratorNode<JSX.Element> {
 
 function FrontmatterEditorContainer(props: FrontmatterEditorProps) {
   const Editor = useCellValue(frontmatterEditor$)
+  // oxlint-disable-next-line react/static-components -- The plugin supplies an existing component through the realm.
   return <Editor {...props} />
 }
 

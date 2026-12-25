@@ -334,6 +334,37 @@ test('CX-4d keeps raw link data while dangerous preview navigation fails closed'
   }
 })
 
+async function pasteText(target: Locator, text: string) {
+  await target.evaluate((element, value) => {
+    const editable = element.closest<HTMLElement>('[contenteditable="true"]')
+    if (!editable) throw new Error('Paste target is not inside a contenteditable')
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data })
+    // Firefox drops clipboardData from the ClipboardEvent initializer. Keep the
+    // real DOM event and DataTransfer, but restore the standards-shaped property.
+    if (event.clipboardData?.getData('text/plain') !== value) {
+      Object.defineProperty(event, 'clipboardData', { value: data })
+    }
+    if (event.clipboardData?.getData('text/plain') !== value) {
+      throw new Error('The browser did not preserve text/plain data on the ClipboardEvent')
+    }
+    editable.dispatchEvent(event)
+  }, text)
+}
+
+test('pasting across the length limit never leaves half of a Unicode character', async ({ page }) => {
+  const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+  await editable.selectText()
+  await page.keyboard.press('Backspace')
+  await expect(editable).toHaveText('')
+  await pasteText(editable, '123456789😀end')
+  await expect(editable).toHaveText('123456789')
+  await page.keyboard.type('Z')
+  await page.getByRole('button', { name: 'Get Maximum Length Markdown' }).click()
+  await expect(page.getByLabel('Maximum Length Markdown')).toHaveText('123456789Z')
+})
+
 test('CX-4c handles the DOM paste proxy, cut undo, and maximum length cap', async ({ page }) => {
   const root = page.getByTestId('compatibility-root-editor')
   const rootParagraph = root.locator('p').filter({ hasText: 'Root compatibility paragraph' }).first()
@@ -347,22 +378,7 @@ test('CX-4c handles the DOM paste proxy, cut undo, and maximum length cap', asyn
   await expectMarkdown(page, (markdown) => expect(markdown).toContain('Link candidate text.'))
 
   await placeCaret(page, rootParagraph)
-  await rootParagraph.evaluate((element) => {
-    const editable = element.closest<HTMLElement>('[contenteditable="true"]')
-    if (!editable) throw new Error('Paste target is not inside a contenteditable')
-    const data = new DataTransfer()
-    data.setData('text/plain', ' PASTEDONCE')
-    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data })
-    // Firefox drops clipboardData from the ClipboardEvent initializer. Keep the
-    // real DOM event and DataTransfer, but restore the standards-shaped property.
-    if (event.clipboardData?.getData('text/plain') !== ' PASTEDONCE') {
-      Object.defineProperty(event, 'clipboardData', { value: data })
-    }
-    if (event.clipboardData?.getData('text/plain') !== ' PASTEDONCE') {
-      throw new Error('The browser did not preserve text/plain data on the ClipboardEvent')
-    }
-    editable.dispatchEvent(event)
-  })
+  await pasteText(rootParagraph, ' PASTEDONCE')
   await expectMarkdown(page, (markdown) => expect(occurrences(markdown, 'PASTEDONCE')).toBe(1))
 
   const cappedEditor = page.getByTestId('compatibility-max-length-editor')

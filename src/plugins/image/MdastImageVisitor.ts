@@ -1,8 +1,10 @@
 import * as Mdast from 'mdast'
+import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
+import { MdastHTMLVisitor } from '../core/MdastHTMLVisitor'
 import { $createImageNode } from './ImageNode'
 import { MdxJsxTextElement, MdxJsxFlowElement } from 'mdast-util-mdx'
-import { $createParagraphNode, RootNode } from 'lexical'
+import { $createParagraphNode } from 'lexical'
 
 export const MdastImageVisitor: MdastImportVisitor<Mdast.Image> = {
   testNode: 'image',
@@ -15,6 +17,18 @@ export const MdastImageVisitor: MdastImportVisitor<Mdast.Image> = {
       })
     )
   }
+}
+
+function imageDimensions(width?: string, height?: string) {
+  const rest: MdxJsxTextElement['attributes'] = []
+  function parse(name: string, value?: string) {
+    if (value === undefined) return undefined
+    // The DOM dimension properties coerce units and wrap large integers.
+    if (/^\d+$/.test(value) && Number(value) <= 0xffffffff) return Number(value)
+    rest.push({ type: 'mdxJsxAttribute', name, value })
+    return undefined
+  }
+  return { width: parse('width', width), height: parse('height', height), rest }
 }
 
 export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
@@ -33,23 +47,20 @@ export const MdastHtmlImageVisitor: MdastImportVisitor<Mdast.Html> = {
     const src = img.src
     const altText = img.alt
     const title = img.title
-    const width = img.width
-    const height = img.height
 
     const image = $createImageNode({
       src: src || '',
       altText,
       title,
-      width: width || undefined,
-      height: height || undefined
+      ...imageDimensions(img.getAttribute('width') ?? undefined, img.getAttribute('height') ?? undefined)
     })
 
     if (lexicalParent.getType() === 'root') {
       const paragraph = $createParagraphNode()
       paragraph.append(image)
-      ;(lexicalParent as RootNode).append(paragraph)
+      getImportPoint(lexicalParent).append(paragraph)
     } else {
-      ;(lexicalParent as RootNode).append(image)
+      getImportPoint(lexicalParent).append(image)
     }
   }
 }
@@ -59,14 +70,20 @@ function getAttributeValue(node: MdxJsxTextElement | MdxJsxFlowElement, attribut
   if (!attribute) {
     return undefined
   }
-  return attribute.value as string | undefined
+  return typeof attribute.value === 'string' ? attribute.value : undefined
 }
 
 export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsxFlowElement> = {
   testNode: (node) => {
     return (node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement') && node.name === 'img'
   },
-  visitNode({ mdastNode, lexicalParent }) {
+  visitNode(context) {
+    const { mdastNode, lexicalParent } = context
+    // Keep dynamic attributes as MDX. The image editor only understands literal values.
+    if (mdastNode.attributes.some((attr) => attr.type !== 'mdxJsxAttribute' || typeof attr.value !== 'string')) {
+      MdastHTMLVisitor.visitNode({ ...context, mdastNode: { ...mdastNode, name: 'img' } })
+      return
+    }
     const src = getAttributeValue(mdastNode, 'src')
     if (!src) {
       return
@@ -77,6 +94,7 @@ export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsx
     const height = getAttributeValue(mdastNode, 'height')
     const width = getAttributeValue(mdastNode, 'width')
 
+    const dimensions = imageDimensions(width, height)
     const rest = mdastNode.attributes.filter((a) => {
       return a.type === 'mdxJsxAttribute' && !['src', 'alt', 'title', 'height', 'width'].includes(a.name)
     })
@@ -85,17 +103,16 @@ export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsx
       src,
       altText,
       title,
-      width: width ? parseInt(width, 10) : undefined,
-      height: height ? parseInt(height, 10) : undefined,
-      rest
+      ...dimensions,
+      rest: [...dimensions.rest, ...rest]
     })
 
     if (lexicalParent.getType() === 'root') {
       const paragraph = $createParagraphNode()
       paragraph.append(image)
-      ;(lexicalParent as RootNode).append(paragraph)
+      getImportPoint(lexicalParent).append(paragraph)
     } else {
-      ;(lexicalParent as RootNode).append(image)
+      getImportPoint(lexicalParent).append(image)
     }
   }
 }

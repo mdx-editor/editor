@@ -1,9 +1,9 @@
-import { $getNodeByKey, AdmonitionKind } from 'lexical'
+import { $getNodeByKey, isLexicalEditor } from 'lexical'
 import React from 'react'
-import { Translation, editorInFocus$, rootEditor$, useTranslation } from '../../core'
+import { NESTED_EDITOR_UPDATED_COMMAND, Translation, editorInFocus$, rootEditor$, useTranslation } from '../../core'
 import { Select } from '.././primitives/select'
-import { $isDirectiveNode, DirectiveNode } from '../../directives/DirectiveNode'
-import { ADMONITION_TYPES } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
+import { $isDirectiveNode } from '../../directives/DirectiveNode'
+import { ADMONITION_TYPES, type AdmonitionKind } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import { useCellValues } from '@mdxeditor/gurx'
 
 export function admonitionLabelsMap(t: Translation): Record<(typeof ADMONITION_TYPES)[number], string> {
@@ -22,26 +22,37 @@ export function admonitionLabelsMap(t: Translation): Record<(typeof ADMONITION_T
  */
 export const ChangeAdmonitionType = () => {
   const [editorInFocus, rootEditor] = useCellValues(editorInFocus$, rootEditor$)
-  const admonitionNode = editorInFocus!.rootNode as DirectiveNode
+  const admonitionNode = editorInFocus?.rootNode
+  const owner = isLexicalEditor(editorInFocus?.editorRef) ? editorInFocus.editorRef._parentEditor : rootEditor
   const t = useTranslation()
 
+  if (!$isDirectiveNode(admonitionNode)) return null
+  const kind = ADMONITION_TYPES.find((type) => type === admonitionNode.getMdastNode().name)
+  if (!kind) return null
   const labels = admonitionLabelsMap(t)
 
   return (
     <Select<AdmonitionKind>
-      value={admonitionNode.getMdastNode().name as AdmonitionKind}
+      value={kind}
       onChange={(name) => {
-        rootEditor?.update(() => {
-          const current = $getNodeByKey(admonitionNode.getKey())
-          if (!$isDirectiveNode(current)) return
-          current.setMdastNode({ ...current.getMdastNode(), name })
-          setTimeout(() => {
-            rootEditor.update(() => {
-              const updated = $getNodeByKey(admonitionNode.getKey())
-              if ($isDirectiveNode(updated)) updated.select()
-            })
-          }, 80)
-        })
+        owner?.update(
+          () => {
+            const current = $getNodeByKey(admonitionNode.getKey())
+            if (!owner.isEditable() || !$isDirectiveNode(current) || current.getMdastNode().name !== kind) return
+            current.setMdastNode({ ...current.getMdastNode(), name })
+            setTimeout(() => {
+              owner.update(() => {
+                const updated = $getNodeByKey(admonitionNode.getKey())
+                if ($isDirectiveNode(updated)) updated.select()
+              })
+            }, 80)
+          },
+          {
+            onUpdate: () => {
+              if (owner._parentEditor) owner.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+            }
+          }
+        )
       }}
       triggerTitle={t('admonitions.changeType', 'Select admonition type')}
       placeholder={t('admonitions.placeholder', 'Admonition type')}

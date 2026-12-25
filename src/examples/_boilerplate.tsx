@@ -1,5 +1,4 @@
 import React from 'react'
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { LeafDirective } from 'mdast-util-directive'
 import {
   diffSourcePlugin,
@@ -26,7 +25,9 @@ export async function expressImageUploadHandler(image: File) {
   const formData = new FormData()
   formData.append('image', image)
   const response = await fetch('/uploads/new', { method: 'POST', body: formData })
-  const json = (await response.json()) as { url: string }
+  const json: unknown = await response.json()
+  if (!response.ok || !json || typeof json !== 'object' || !('url' in json) || typeof json.url !== 'string')
+    throw new Error('Invalid image upload response')
   return json.url
 }
 
@@ -56,6 +57,7 @@ export const YoutubeDirectiveDescriptor: DirectiveDescriptor<YoutubeDirectiveNod
         >
           delete
         </button>
+        {/* oxlint-disable-next-line react/iframe-missing-sandbox -- The cross-origin YouTube player requires scripts and its own origin. */}
         <iframe
           width="560"
           height="315"

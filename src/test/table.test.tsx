@@ -1,10 +1,18 @@
 import { getPeerDependencyFromEditor } from '@lexical/extension'
 import { HistoryExtension } from '@lexical/history'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { $createParagraphNode, $createTextNode, $getRoot, $isParagraphNode, createEditor, type LexicalEditor } from 'lexical'
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $isParagraphNode,
+  createEditor,
+  getNearestEditorFromDOMNode,
+  type LexicalEditor
+} from 'lexical'
 import * as Mdast from 'mdast'
 import React from 'react'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { RealmWithPlugins } from '../RealmWithPlugins'
 import { corePlugin, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
@@ -97,7 +105,7 @@ describe('table editor', () => {
     })
     const history = getPeerDependencyFromEditor<typeof HistoryExtension>(rootEditor, HistoryExtension.name)!.output.historyState.value
     const cellElement = container.querySelector<HTMLElement>('tbody td [contenteditable="true"]')!
-    const cellEditor = (cellElement as HTMLElement & { __lexicalEditor: LexicalEditor }).__lexicalEditor
+    const cellEditor = getNearestEditorFromDOMNode(cellElement)!
     const saveCell = () => {
       act(() => {
         if (trigger === 'blur') {

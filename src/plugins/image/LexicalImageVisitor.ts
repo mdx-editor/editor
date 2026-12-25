@@ -10,12 +10,10 @@ export const LexicalImageVisitor: LexicalExportVisitor<ImageNode, Mdast.Image> =
       // The rest attributes come from the markdown and can include onerror and srcset. An element
       // of an inert document only serializes them; a live-document image would load and run them.
       const img = document.implementation.createHTMLDocument('').createElement('img')
-      if (lexicalNode.getHeight() !== 'inherit') {
-        img.height = lexicalNode.getHeight() as number
-      }
-      if (lexicalNode.getWidth() !== 'inherit') {
-        img.width = lexicalNode.getWidth() as number
-      }
+      const height = lexicalNode.getHeight()
+      const width = lexicalNode.getWidth()
+      if (height !== 'inherit') img.height = height
+      if (width !== 'inherit') img.width = width
 
       if (lexicalNode.getAltText()) {
         img.alt = lexicalNode.getAltText()

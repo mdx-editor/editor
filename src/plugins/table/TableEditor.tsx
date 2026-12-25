@@ -1,9 +1,11 @@
+import { renderPluginChildren } from '../core/renderPluginChildren'
 import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { LexicalExtensionEditorComposer } from '@lexical/react/LexicalExtensionEditorComposer'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import * as RadixPopover from '@radix-ui/react-popover'
 import {
+  isHTMLElement,
   $createParagraphNode,
   $getNodeByKey,
   $getRoot,
@@ -30,7 +32,7 @@ import {
   NodeKey
 } from 'lexical'
 import * as Mdast from 'mdast'
-import React, { ElementType } from 'react'
+import React from 'react'
 import { exportLexicalTreeToMdast } from '../../exportMarkdownFromLexical'
 import { importMdastTreeToLexical } from '../../importMarkdownToLexical'
 import { $isTableNode, TableNode } from './TableNode'
@@ -40,8 +42,8 @@ import * as RadixToolbar from '@radix-ui/react-toolbar'
 import classNames from 'classnames'
 import styles from '../../styles/ui.module.css'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
+import { inlineContent } from '../../utils/inlineContent'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
-import { uuidv4 } from '../../utils/uuid4'
 import {
   NESTED_EDITOR_UPDATED_COMMAND,
   activeEditor$,
@@ -49,12 +51,13 @@ import {
   defaultCodeBlockLanguage$,
   directiveDescriptors$,
   editorDirection$,
-  editorRootElementRef$,
+  popupContainer$,
   exportVisitors$,
   iconComponentFor$,
   importVisitors$,
   jsxComponentDescriptors$,
   jsxIsAvailable$,
+  toMarkdownExtensions$,
   tableCellEditorChildren$,
   readOnly$,
   rootEditor$,
@@ -64,19 +67,6 @@ import {
 import { registerEditorFocus } from '../core/editorFocus'
 import { useCellValues, useRealm } from '@mdxeditor/gurx'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
-
-/**
- * Returns the element type for the cell based on the rowIndex
- *
- * If the rowIndex is 0, it returns 'th' for the header cell
- * Otherwise, it returns 'td' for the data cell
- */
-const getCellType = (rowIndex: number): ElementType => {
-  if (rowIndex === 0) {
-    return 'th'
-  }
-  return 'td'
-}
 
 const AlignToTailwindClassMap = {
   center: styles.centeredCell,
@@ -123,22 +113,16 @@ export interface TableEditorProps {
 
 export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEditor, lexicalTable }) => {
   const tableKey = lexicalTable.getKey()
-  const [activeCell, setActiveCell] = React.useState<[number, number] | null>(null)
+  const [activeCell, setActiveCell] = React.useState<[string, string] | null>(null)
   const [editorDirection, iconComponentFor, readOnly] = useCellValues(editorDirection$, iconComponentFor$, readOnly$)
-  const getCellKey = React.useMemo(() => {
-    return (cell: Mdast.TableCell & { __cacheKey?: string }) => {
-      cell.__cacheKey ??= uuidv4()
-      return cell.__cacheKey
-    }
-  }, [])
 
   const setActiveCellWithBoundaries = React.useCallback(
     (cell: [number, number] | null) => {
       // The lexicalTable prop lags behind structural changes until the next render.
-      const [colCount, rowCount] = parentEditor.getEditorState().read(() => {
-        const currentTable = $getTableNodeByKey(tableKey)
-        return currentTable ? [currentTable.getColCount(), currentTable.getRowCount()] : [0, 0]
-      })
+      const table = parentEditor.getEditorState().read(() => $getTableNodeByKey(tableKey))
+      if (!table) return
+      const rows = table.getMdastNode().children
+      const rowCount = table.getRowCount()
 
       if (cell === null) {
         setActiveCell(null)
@@ -146,16 +130,10 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
       }
       let [colIndex, rowIndex] = cell
 
-      // overflow columns
-      if (colIndex > colCount - 1) {
-        colIndex = 0
-        rowIndex++
-      }
-
-      // underflow columns
+      // A row may contain fewer cells than the widest row in the table.
       if (colIndex < 0) {
-        colIndex = colCount - 1
-        rowIndex -= 1
+        rowIndex--
+        colIndex = (rows[rowIndex]?.children.length ?? 0) - 1
       }
 
       if (rowIndex > rowCount - 1) {
@@ -185,7 +163,8 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
         return
       }
 
-      setActiveCell([colIndex, rowIndex])
+      colIndex = Math.min(colIndex, rows[rowIndex].children.length - 1)
+      setActiveCell([table.__columnKeys[colIndex], table.__rowKeys[rowIndex]])
     },
     [parentEditor, tableKey]
   )
@@ -209,13 +188,13 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
         {
           onUpdate: () => {
             if (nextCell) {
-              setActiveCell(nextCell)
+              setActiveCellWithBoundaries(nextCell)
             }
           }
         }
       )
     },
-    [parentEditor, tableKey]
+    [parentEditor, tableKey, setActiveCellWithBoundaries]
   )
 
   // adds column to the right and focuses the top cell of it
@@ -235,19 +214,19 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
         {
           onUpdate: () => {
             if (nextCell) {
-              setActiveCell(nextCell)
+              setActiveCellWithBoundaries(nextCell)
             }
           }
         }
       )
     },
-    [parentEditor, tableKey]
+    [parentEditor, tableKey, setActiveCellWithBoundaries]
   )
 
   const [highlightedCoordinates, setHighlightedCoordinates] = React.useState<[number, number]>([-1, -1])
 
   const onTableMouseOver = React.useCallback((e: React.MouseEvent<HTMLTableElement>) => {
-    let tableCell = e.target as HTMLElement | null
+    let tableCell: HTMLElement | null = isHTMLElement(e.target) ? e.target : null
 
     while (tableCell && !['TH', 'TD'].includes(tableCell.tagName)) {
       if (tableCell === e.currentTarget) {
@@ -337,9 +316,9 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
 
       <tbody>
         {mdastNode.children.map((row, rowIndex) => {
-          const CellElement = getCellType(rowIndex)
+          const CellElement = rowIndex === 0 ? 'th' : 'td'
           return (
-            <tr key={rowIndex}>
+            <tr key={lexicalTable.__rowKeys[rowIndex]}>
               {readOnly || (
                 <CellElement className={styles.toolCell} data-tool-cell={true}>
                   <RowEditor {...{ setActiveCellWithBoundaries, parentEditor, rowIndex, highlightedCoordinates, lexicalTable }} />
@@ -349,7 +328,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
                 return (
                   <Cell
                     align={mdastNode.align?.[colIndex]}
-                    key={getCellKey(mdastCell)}
+                    key={lexicalTable.__columnKeys[colIndex]}
                     contents={mdastCell.children}
                     setActiveCell={setActiveCellWithBoundaries}
                     {...{
@@ -357,7 +336,11 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
                       colIndex,
                       lexicalTable,
                       parentEditor,
-                      activeCell: readOnly ? [-1, -1] : activeCell
+                      focus:
+                        !readOnly &&
+                        activeCell !== null &&
+                        activeCell[0] === lexicalTable.__columnKeys[colIndex] &&
+                        activeCell[1] === lexicalTable.__rowKeys[rowIndex]
                     }}
                   />
                 )
@@ -410,35 +393,16 @@ export interface CellProps {
   colIndex: number
   rowIndex: number
   align?: Mdast.AlignType
-  activeCell: [number, number] | null
   setActiveCell: (cell: [number, number] | null) => void
   focus: boolean
 }
 
-const Cell: React.FC<Omit<CellProps, 'focus'>> = ({ align, ...props }) => {
-  const { activeCell, setActiveCell } = props
-  const isActive = activeCell?.[0] === props.colIndex && activeCell[1] === props.rowIndex
-
-  const className = getAlignClassName(align)
-
-  const CellElement = getCellType(props.rowIndex)
-
-  return (
-    <CellElement
-      className={className}
-      data-active={isActive}
-      onClick={() => {
-        setActiveCell([props.colIndex, props.rowIndex])
-      }}
-    >
-      <CellEditor {...props} focus={isActive} />
-    </CellElement>
-  )
-}
-
-const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, lexicalTable, contents, colIndex, rowIndex }) => {
+const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, lexicalTable, contents, colIndex, rowIndex }) => {
+  const rowLength = lexicalTable.getMdastNode().children[rowIndex].children.length
   const t = useTranslation()
   const tableKey = lexicalTable.getKey()
+  const rowKey = lexicalTable.__rowKeys[rowIndex]
+  const columnKey = lexicalTable.__columnKeys[colIndex]
   const realm = useRealm()
   const [
     importVisitors,
@@ -450,7 +414,8 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
     defaultCodeBlockLanguage,
     jsxIsAvailable,
     rootEditor,
-    tableCellEditorChildren
+    tableCellEditorChildren,
+    extensions
   ] = useCellValues(
     importVisitors$,
     exportVisitors$,
@@ -461,13 +426,14 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
     defaultCodeBlockLanguage$,
     jsxIsAvailable$,
     rootEditor$,
-    tableCellEditorChildren$
+    tableCellEditorChildren$,
+    toMarkdownExtensions$
   )
 
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
 
   React.useEffect(() => {
-    const editor = createExtensionEditor({
+    const cellEditor = createExtensionEditor({
       name: '@mdxeditor/table-cell',
       nodes: usedLexicalNodes,
       namespace: 'TableCellEditor',
@@ -485,13 +451,13 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
         })
       }
     })
-    setEditor(editor)
+    // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
+    setEditor(cellEditor)
     return () => {
-      if (realm.getValue(activeEditor$) === editor) realm.pub(activeEditor$, rootEditor)
-      editor.dispose()
+      if (realm.getValue(activeEditor$) === cellEditor) realm.pub(activeEditor$, rootEditor)
+      cellEditor.dispose()
     }
-    // The editor owns the complete mount-time plugin/configuration snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
   }, [])
 
   // Only a changed persisted source (e.g. parent Undo) replaces local content.
@@ -500,17 +466,17 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
   React.useEffect(() => {
     if (!editor || isMdastEqualIgnoringPositions(persistedContents.current, contents)) return
     persistedContents.current = contents
-    const currentContents = editor.getEditorState().read(
-      () =>
-        (
-          exportLexicalTreeToMdast({
-            root: $getRoot(),
-            jsxComponentDescriptors,
-            visitors: exportVisitors,
-            jsxIsAvailable,
-            addImportStatements: false
-          }).children.find((node) => node.type === 'paragraph') as Mdast.Paragraph | undefined
-        )?.children ?? []
+    const currentContents = editor.getEditorState().read(() =>
+      inlineContent(
+        exportLexicalTreeToMdast({
+          root: $getRoot(),
+          jsxComponentDescriptors,
+          visitors: exportVisitors,
+          jsxIsAvailable,
+          addImportStatements: false
+        }),
+        extensions
+      )
     )
     if (isMdastEqualIgnoringPositions(currentContents, contents)) return
     editor.update(
@@ -544,6 +510,7 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
   }, [
     editor,
     contents,
+    extensions,
     exportVisitors,
     importVisitors,
     jsxComponentDescriptors,
@@ -565,31 +532,37 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
         jsxIsAvailable,
         addImportStatements: false
       })
-      const nextContents = mdast.children.find((node) => node.type === 'paragraph')?.children ?? []
-      const sourceContents = parentEditor
-        .getEditorState()
-        .read(() => $getTableNodeByKey(tableKey)?.getMdastNode().children[rowIndex]?.children[colIndex]?.children)
-      // A parent restore can commit before React reconciles the mounted editor.
-      // A queued blur must not write that editor's stale content back over it.
-      if (
-        !isMdastEqualIgnoringPositions(sourceContents, persistedContents.current) ||
-        isMdastEqualIgnoringPositions(sourceContents, nextContents)
-      )
-        return
+      const nextContents = inlineContent(mdast, extensions)
+      // A blur may run after a row shift or parent undo but before React reconciles this cell.
+      let changed = false
       parentEditor.update(
         () => {
-          const currentTable = $getTableNodeByKey(tableKey)
-          if (!currentTable) {
+          const table = $getTableNodeByKey(tableKey)
+          if (!table) return
+          const row = table.__rowKeys.indexOf(rowKey)
+          const column = table.__columnKeys.indexOf(columnKey)
+          if (row < 0 || column < 0) return
+          const source = table.getMdastNode().children[row].children.at(column)?.children
+          if (
+            !source ||
+            !isMdastEqualIgnoringPositions(source, persistedContents.current) ||
+            isMdastEqualIgnoringPositions(source, nextContents)
+          )
             return
-          }
-          currentTable.updateCellContents(colIndex, rowIndex, nextContents)
+          table.updateCellContents(column, row, nextContents)
           persistedContents.current = nextContents
+          changed = true
         },
-        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+        {
+          discrete: true,
+          tag: SKIP_DOM_SELECTION_TAG,
+          onUpdate: () => {
+            if (changed) parentEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+          }
+        }
       )
-      parentEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
     })
-  }, [colIndex, editor, exportVisitors, jsxComponentDescriptors, jsxIsAvailable, parentEditor, rowIndex, tableKey])
+  }, [columnKey, editor, extensions, exportVisitors, jsxComponentDescriptors, jsxIsAvailable, parentEditor, rowKey, tableKey])
 
   const saveAndFocus = React.useCallback(
     (nextCell: [number, number] | null) => {
@@ -601,14 +574,18 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
 
   React.useEffect(() => {
     if (!editor) {
-      return
+      return undefined
     }
     return mergeRegister(
       editor.registerCommand(
         KEY_TAB_COMMAND,
         (payload) => {
           payload.preventDefault()
-          const nextCell: [number, number] = payload.shiftKey ? [colIndex - 1, rowIndex] : [colIndex + 1, rowIndex]
+          const nextCell: [number, number] = payload.shiftKey
+            ? [colIndex - 1, rowIndex]
+            : colIndex + 1 === rowLength
+              ? [0, rowIndex + 1]
+              : [colIndex + 1, rowIndex]
           saveAndFocus(nextCell)
           return true
         },
@@ -643,7 +620,7 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
       editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
-          const relatedTarget = payload.relatedTarget as HTMLElement | null
+          const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
 
           if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
             return false
@@ -669,30 +646,35 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
         COMMAND_PRIORITY_EDITOR
       )
     )
-  }, [colIndex, editor, focus, rootEditor, rowIndex, save, saveAndFocus, setActiveCell, realm])
+  }, [colIndex, editor, focus, rootEditor, rowIndex, rowLength, save, saveAndFocus, setActiveCell, realm])
 
+  const CellElement = rowIndex === 0 ? 'th' : 'td'
   React.useEffect(() => {
     if (focus && editor) {
       editor.focus()
     }
-  }, [focus, editor])
-
-  if (!editor) {
-    return null
-  }
-
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching between th and td replaces the focused DOM subtree.
+  }, [focus, editor, CellElement])
   return (
-    <LexicalExtensionEditorComposer initialEditor={editor}>
-      <RichTextPlugin
-        contentEditable={<ContentEditable ariaLabel={t('table.cellEditor', 'Table cell')} />}
-        placeholder={<div></div>}
-        ErrorBoundary={LexicalErrorBoundary}
-      />
+    <CellElement
+      className={getAlignClassName(align)}
+      data-active={focus}
+      onClick={() => {
+        setActiveCell([colIndex, rowIndex])
+      }}
+    >
+      {editor && (
+        <LexicalExtensionEditorComposer initialEditor={editor}>
+          <RichTextPlugin
+            contentEditable={<ContentEditable ariaLabel={t('table.cellEditor', 'Table cell')} />}
+            placeholder={<div></div>}
+            ErrorBoundary={LexicalErrorBoundary}
+          />
 
-      {tableCellEditorChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
-    </LexicalExtensionEditorComposer>
+          {renderPluginChildren(tableCellEditorChildren)}
+        </LexicalExtensionEditorComposer>
+      )}
+    </CellElement>
   )
 }
 
@@ -714,11 +696,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
-    editorRootElementRef$,
-    editorDirection$,
-    iconComponentFor$
-  )
+  const [popupContainer, editorDirection, iconComponentFor] = useCellValues(popupContainer$, editorDirection$, iconComponentFor$)
 
   const insertColumnOnSide = React.useCallback(
     (side: 'left' | 'right') => {
@@ -747,18 +725,18 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   )
 
   const deleteColumnAt = React.useCallback(
-    (colIndex: number) => {
+    (column: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteColumnAt(colIndex)
+        $getTableNodeByKey(tableKey)?.deleteColumnAt(column)
       })
     },
     [parentEditor, tableKey]
   )
 
   const setColumnAlign = React.useCallback(
-    (colIndex: number, align: Mdast.AlignType) => {
+    (column: number, alignment: Mdast.AlignType) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.setColumnAlign(colIndex, align)
+        $getTableNodeByKey(tableKey)?.setColumnAlign(column, alignment)
       })
     },
     [parentEditor, tableKey]
@@ -774,7 +752,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
       >
         {iconComponentFor('more_horiz')}
       </RadixPopover.PopoverTrigger>
-      <RadixPopover.Portal container={editorRootElementRef?.current}>
+      <RadixPopover.Portal container={popupContainer}>
         <RadixPopover.PopoverContent
           className={classNames(styles.tableColumnEditorPopoverContent)}
           onOpenAutoFocus={(e) => {
@@ -787,7 +765,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
             <RadixToolbar.ToggleGroup
               className={styles.toggleGroupRoot}
               onValueChange={(value) => {
-                setColumnAlign(colIndex, (value || null) as Mdast.AlignType)
+                setColumnAlign(colIndex, value === 'left' || value === 'center' || value === 'right' ? value : null)
               }}
               value={align ?? ''}
               type="single"
@@ -842,14 +820,10 @@ const RowEditor: React.FC<RowEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
-    editorRootElementRef$,
-    editorDirection$,
-    iconComponentFor$
-  )
+  const [popupContainer, editorDirection, iconComponentFor] = useCellValues(popupContainer$, editorDirection$, iconComponentFor$)
 
   const insertRowAt = React.useCallback(
-    (rowIndex: number) => {
+    (row: number) => {
       let inserted = false
       parentEditor.update(
         () => {
@@ -857,13 +831,13 @@ const RowEditor: React.FC<RowEditorProps> = ({
           if (!currentTable) {
             return
           }
-          currentTable.insertRowAt(rowIndex)
+          currentTable.insertRowAt(row)
           inserted = true
         },
         {
           onUpdate: () => {
             if (inserted) {
-              setActiveCellWithBoundaries([0, rowIndex])
+              setActiveCellWithBoundaries([0, row])
             }
           }
         }
@@ -873,9 +847,9 @@ const RowEditor: React.FC<RowEditorProps> = ({
   )
 
   const deleteRowAt = React.useCallback(
-    (rowIndex: number) => {
+    (row: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteRowAt(rowIndex)
+        $getTableNodeByKey(tableKey)?.deleteRowAt(row)
       })
     },
     [parentEditor, tableKey]
@@ -891,7 +865,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
       >
         {iconComponentFor('more_horiz')}
       </RadixPopover.PopoverTrigger>
-      <RadixPopover.Portal container={editorRootElementRef?.current}>
+      <RadixPopover.Portal container={popupContainer}>
         <RadixPopover.PopoverContent
           className={classNames(styles.tableColumnEditorPopoverContent)}
           onOpenAutoFocus={(e) => {

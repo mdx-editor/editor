@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-deprecated */
+import { headingDepth } from '../plugins/headings/LexicalHeadingVisitor'
 import { HeadingNode } from '@lexical/rich-text'
 import { $nodesOfType } from 'lexical'
 import React from 'react'
@@ -29,7 +29,7 @@ const tocPlugin = realmPlugin<TOCPluginOptions>({
           // Extract TOC items
           const items: TOCItem[] = headingNodes.map((node) => ({
             text: node.getTextContent(),
-            level: parseInt(node.getTag()[1]) as 1 | 2 | 3 | 4 | 5 | 6,
+            level: headingDepth[node.getTag()],
             key: node.getKey()
           }))
 

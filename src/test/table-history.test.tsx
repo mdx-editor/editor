@@ -1,3 +1,4 @@
+import { $isTableNode } from '../plugins/table'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND } from '@/plugins/core/lexicalExtensions'
 import { act, render, waitFor } from '@testing-library/react'
 import {
@@ -9,10 +10,11 @@ import {
   $getRoot,
   REDO_COMMAND,
   UNDO_COMMAND,
+  getNearestEditorFromDOMNode,
   type LexicalEditor
 } from 'lexical'
 import React from 'react'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -43,7 +45,7 @@ async function setup(markdown = '| a | b |\n| - | - |\n| c | d |', seedParent = 
   await waitFor(() => {
     expect(cells().length).toBeGreaterThanOrEqual(4)
   })
-  const editor = (index: number) => (cells()[index] as HTMLElement & { __lexicalEditor: LexicalEditor }).__lexicalEditor
+  const editor = (index: number) => getNearestEditorFromDOMNode(cells()[index])!
   const parent = editor(0)._parentEditor!
   let root = parent
   while (root._parentEditor) root = root._parentEditor
@@ -215,4 +217,132 @@ describe('table persisted-content reconciliation', () => {
       expect({ text: cells()[2].textContent, markdown: ref.current!.getMarkdown() }).toEqual({ text: 'c', markdown: before })
     })
   })
+})
+
+it.each([0, 1])('preserves pending edits and local history across insertion and deletion at row %i', async (row) => {
+  const { editor, parent, cells, ref } = await setup('| same | b |\n| - | - |\n| same | d |')
+  const original = editor(row * 2)
+  type(original, ' edited')
+  const shift = (insert: boolean) => {
+    parent.update(
+      () => {
+        const node = $getRoot().getFirstChild()
+        if (!$isTableNode(node)) throw Error('Missing table')
+        if (insert) node.insertRowAt(row)
+        else node.deleteRowAt(row)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  }
+  act(() => {
+    shift(true)
+    original.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+  })
+  expect(editor(row * 2 + 2)).toBe(original)
+  expect(cells()[row * 2 + 2]).toHaveTextContent('same edited')
+  expect(ref.current!.getMarkdown()).toContain('same edited')
+  act(() => {
+    shift(false)
+  })
+  expect(editor(row * 2)).toBe(original)
+  command(original)
+  await waitFor(() => {
+    expect(cells()[row * 2].textContent).toBe('same')
+  })
+  command(original, true)
+  await waitFor(() => {
+    expect(cells()[row * 2].textContent).toBe('same edited')
+  })
+})
+
+it('retains a body cell beyond the header width', async () => {
+  const { editor, ref } = await setup('| a |\n| - |\n| b | c | d |')
+  type(editor(3), ' edited')
+  blur(editor(3))
+  expect(ref.current!.getMarkdown()).toContain('d edited')
+})
+
+it('restores focus when a header cell moves into the body', async () => {
+  const { cells, parent } = await setup()
+  act(() => {
+    cells()[0].focus()
+  })
+  await waitFor(() => {
+    expect(cells()[0]).toHaveFocus()
+  })
+  act(() => {
+    parent.update(
+      () => {
+        const tableNode = $getRoot().getFirstChild()
+        if ($isTableNode(tableNode)) tableNode.insertRowAt(0)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  await waitFor(() => {
+    expect(cells()[2]).toHaveFocus()
+  })
+})
+
+it('keeps every pasted line when a cell is saved and reloaded', async () => {
+  const { editor, cells, ref, unmount } = await setup()
+  const cell = editor(2)
+  act(() => {
+    cell.update(
+      () => {
+        $getRoot().selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(paste, 'clipboardData', {
+    value: {
+      types: ['text/plain'],
+      files: [],
+      items: [],
+      getData: (format: string) => (format === 'text/plain' ? ' one\ntwo\nthree' : '')
+    }
+  })
+  await act(async () => {
+    cells()[2].dispatchEvent(paste)
+    // Lexical commits the paste in a microtask before blur reads the cell.
+    await Promise.resolve()
+  })
+  blur(cell)
+  const saved = ref.current!.getMarkdown()
+  expect(saved).toContain('c one two three')
+  unmount()
+  const reloaded = await setup(saved)
+  expect(reloaded.cells()[2]).toHaveTextContent('c one two three')
+  expect(reloaded.cells()[3]).toHaveTextContent('d')
+})
+
+it('aligns new columns across uneven rows, deletion and undo', async () => {
+  const { editor, parent, cells } = await setup('| a |\n| - |\n| b | c | d |')
+  const original = editor(3)
+  const change = (add: boolean) => {
+    act(() => {
+      parent.update(
+        () => {
+          const tableNode = $getRoot().getFirstChild()
+          if (!$isTableNode(tableNode)) throw Error('Missing table')
+          if (add) tableNode.addColumnToRight()
+          else tableNode.deleteColumnAt(3)
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+    })
+  }
+  change(true)
+  expect(cells()).toHaveLength(8)
+  expect(editor(6)).toBe(original)
+  change(false)
+  expect(cells()).toHaveLength(6)
+  expect(editor(5)).toBe(original)
+  command(parent)
+  await waitFor(() => {
+    expect(cells()).toHaveLength(8)
+  })
+  expect(editor(6)).toBe(original)
 })

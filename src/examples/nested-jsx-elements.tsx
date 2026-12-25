@@ -39,11 +39,10 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
           <NestedLexicalEditor<MdxJsxTextElement>
             block
             getContent={(node) => node.children}
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             getUpdatedMdastNode={(mdastNode, children: any) => {
               return {
                 ...mdastNode,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+                // oxlint-disable-next-line typescript/no-unsafe-assignment
                 children
               }
             }}

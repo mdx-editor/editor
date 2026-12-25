@@ -1,8 +1,8 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { $selectAll, COPY_COMMAND, PASTE_COMMAND, getNearestEditorFromDOMNode, SKIP_DOM_SELECTION_TAG } from 'lexical'
-import YamlParser from 'js-yaml'
+import * as YamlParser from 'js-yaml'
 import { usePublisher } from '@mdxeditor/gurx'
 import { MDXEditor, MDXEditorMethods } from '../MDXEditor'
 import { FrontmatterEditorProps, frontmatterDialogOpen$, frontmatterPlugin } from '../plugins/frontmatter'
@@ -10,11 +10,11 @@ import { imagePlugin } from '../plugins/image'
 import { toolbarPlugin } from '../plugins/toolbar'
 
 function OpenFrontmatter() {
-  const open = usePublisher(frontmatterDialogOpen$)
+  const openDialog = usePublisher(frontmatterDialogOpen$)
   return (
     <button
       onClick={() => {
-        open(true)
+        openDialog(true)
       }}
     >
       Open frontmatter
@@ -51,7 +51,7 @@ function open() {
 function valueField(key: string) {
   const row = screen
     .getAllByRole('textbox', { name: 'Key' })
-    .find((input) => (input as HTMLInputElement).value === key)!
+    .find((input) => input instanceof HTMLInputElement && input.value === key)!
     .closest('tr')!
   return within(row).getByRole('textbox', { name: 'Value' })
 }
@@ -67,6 +67,10 @@ function parse(markdown: string) {
   return YamlParser.load(markdown.split('---')[1], { schema: YamlParser.CORE_SCHEMA })
 }
 
+function copyEvent() {
+  return new ClipboardEvent('copy', { bubbles: true, cancelable: true })
+}
+
 describe('frontmatter clipboard', () => {
   it('keeps YAML when an image upload replaces a full selection', async () => {
     const file = new File(['image'], 'example.png', { type: 'image/png' })
@@ -74,7 +78,11 @@ describe('frontmatter clipboard', () => {
       plugins: [imagePlugin({ imageUploadHandler: () => Promise.resolve('uploaded.png') }), frontmatterPlugin()]
     })
     const editor = getNearestEditorFromDOMNode(screen.getByRole('textbox', { name: 'editable markdown' }))!
-    const paste = new Event('paste') as ClipboardEvent
+    vi.stubGlobal('ClipboardEvent', class ClipboardEvent extends Event {})
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const paste = new ClipboardEvent('paste')
     Object.defineProperty(paste, 'clipboardData', { value: { items: [{ type: file.type, getAsFile: () => file }] } })
     await act(async () => {
       editor.update(
@@ -101,8 +109,7 @@ describe('frontmatter clipboard', () => {
         clipboardData = { setData: (type: string, value: string) => data.set(type, value) }
       }
     )
-    const copy = () => new ClipboardEvent('copy', { bubbles: true, cancelable: true })
-    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => !root.dispatchEvent(copy()) })
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => !root.dispatchEvent(copyEvent()) })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'execCommand')
       vi.unstubAllGlobals()
@@ -120,7 +127,7 @@ describe('frontmatter clipboard', () => {
     const before = ref.current!.getSelectionMarkdown()
     expect(before).toContain('title: private')
     act(() => {
-      if (mode === 'empty DOM selection') root.dispatchEvent(copy())
+      if (mode === 'empty DOM selection') root.dispatchEvent(copyEvent())
       else editor.dispatchCommand(COPY_COMMAND, mode === 'keyboard' ? new KeyboardEvent('keydown') : null)
     })
     expect(data.get('application/x-lexical-editor')).toContain('Body')
@@ -241,6 +248,23 @@ describe('default frontmatter key-value form', () => {
     }
     await save()
     expect(parse(editor.markdown())).toEqual({ renamed: false, count: 0, nothing: null, flag: 'false' })
+  })
+
+  it('retains the draft and original YAML type when the open form moves to another overlay', async () => {
+    const overlayContainer = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => {
+      overlayContainer.remove()
+    })
+    const editor = setup('before: remove me\nflag: false')
+    open()
+    fireEvent.change(valueField('flag'), { target: { value: 'temporary' } })
+    fireEvent.click(valueField('before').closest('tr')!.querySelector('button')!)
+    editor.rerenderEditor({ overlayContainer })
+    expect(overlayContainer).toContainElement(valueField('flag'))
+    expect(valueField('flag')).toHaveValue('temporary')
+    fireEvent.change(valueField('flag'), { target: { value: 'false' } })
+    await save()
+    expect(parse(editor.markdown())).toEqual({ flag: false })
   })
 
   it('discards canceled edits and loads external changes when reopened', async () => {

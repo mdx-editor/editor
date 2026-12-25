@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { runInNewContext } from 'node:vm'
+import { withComponentImport } from '../plugins/jsx/imports'
+import { describe, expect, it } from 'vite-plus/test'
 import { $getRoot, createEditor, type LexicalNode } from 'lexical'
 import type * as Mdast from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx-jsx'
-import { exportLexicalTreeToMdast, type ExportLexicalTreeOptions } from '../exportMarkdownFromLexical'
+import { exportLexicalTreeToMdast } from '../exportMarkdownFromLexical'
 import { $createDirectiveNode, DirectiveNode } from '../plugins/directives/DirectiveNode'
 import { DirectiveVisitor } from '../plugins/directives/DirectiveVisitor'
 import { LexicalRootVisitor } from '../plugins/core/LexicalRootVisitor'
@@ -30,6 +32,7 @@ function admonition(children: Mdast.RootContent[]) {
     type: 'containerDirective',
     name: 'tip',
     attributes: {},
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- These fixtures include directive-local ESM outside the standard directive content model.
     children: children as ContainerDirective['children']
   })
 }
@@ -48,12 +51,7 @@ function exportNodes(createNodes: () => LexicalNode[], descriptors: JsxComponent
       root.append(...createNodes())
       result = exportLexicalTreeToMdast({
         root,
-        visitors: [
-          LexicalRootVisitor,
-          DirectiveVisitor,
-          LexicalJsxVisitor,
-          LexicalTableVisitor
-        ] as unknown as ExportLexicalTreeOptions['visitors'],
+        visitors: [LexicalRootVisitor, DirectiveVisitor, LexicalJsxVisitor, LexicalTableVisitor],
         jsxComponentDescriptors: descriptors,
         jsxIsAvailable: true,
         addImportStatements
@@ -180,7 +178,10 @@ describe('imports from nested MDAST subtrees', () => {
             {
               type: 'tableRow',
               children: [
-                { type: 'tableCell', children: names.map((name) => ({ ...jsx(name), type: 'mdxJsxTextElement' as const, children: [] })) }
+                {
+                  type: 'tableCell',
+                  children: names.map((name) => ({ type: 'mdxJsxTextElement' as const, name, attributes: [], children: [] }))
+                }
               ]
             }
           ]
@@ -193,4 +194,13 @@ describe('imports from nested MDAST subtrees', () => {
       ])
     }
   })
+})
+
+it('collects a nested JSX binding from another realm without the root import pass', () => {
+  const parent = jsx('Parent')
+  const child = withComponentImport(jsx('Child'), { source: './child', defaultExport: true })
+  runInNewContext('parent.children=[child]', { parent, child })
+  expect(parent.children).not.toBeInstanceOf(Array)
+  const root = exportNodes(() => [$createLexicalJsxNode(parent)], [descriptor('Parent')], false)
+  expect(importValues(root).join('')).toContain('Child')
 })

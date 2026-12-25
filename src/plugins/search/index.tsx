@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unnecessary-condition */
+/* oxlint-disable typescript/no-unnecessary-condition */
 import { Cell, debounceTime, useCell, useCellValue, useRealm } from '@mdxeditor/gurx'
 import { createDOMRange } from '@lexical/selection'
 import { $createRangeSelection, $getNodeByKey, $getRoot, $isTextNode, HISTORY_PUSH_TAG, type LexicalEditor, type NodeKey } from 'lexical'
@@ -382,7 +382,7 @@ export function useEditorSearch() {
   const ranges = useCellValue(editorSearchRanges$)
   const cursor = useCellValue(editorSearchCursor$)
   const search = useCellValue(editorSearchTerm$)
-  const currentRange: Range | null = cursor > 0 ? ranges.at(cursor - 1) ?? null : null
+  const currentRange: Range | null = cursor > 0 ? (ranges.at(cursor - 1) ?? null) : null
   const contentEditable = useCellValue(editorSearchScrollableContent$)
   const [isSearchOpen, setIsSearchOpen] = useCell(searchOpen$)
 

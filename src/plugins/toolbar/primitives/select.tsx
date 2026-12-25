@@ -3,7 +3,7 @@ import * as RadixSelect from '@radix-ui/react-select'
 import classNames from 'classnames'
 import styles from '../../../styles/ui.module.css'
 import { TooltipWrap } from './TooltipWrap'
-import { editorDirection$, editorRootElementRef$, iconComponentFor$, readOnly$ } from '../../core'
+import { editorDirection$, popupContainer$, iconComponentFor$, readOnly$ } from '../../core'
 import { useCellValue, useCellValues } from '@mdxeditor/gurx'
 
 /**
@@ -55,10 +55,10 @@ export const SelectContent: React.FC<{ children: React.ReactNode; className?: st
   children,
   className = styles.selectContainer
 }) => {
-  const editorRootElementRef = useCellValue(editorRootElementRef$)
+  const popupContainer = useCellValue(popupContainer$)
 
   return (
-    <RadixSelect.Portal container={editorRootElementRef?.current}>
+    <RadixSelect.Portal container={popupContainer}>
       <RadixSelect.Content
         className={classNames(className, 'mdxeditor-select-content')}
         onCloseAutoFocus={(e) => {
@@ -111,10 +111,11 @@ export const Select = <T extends string>(props: {
       <SelectContent>
         {props.items.map((item, index) => {
           if (item === 'separator') {
+            // oxlint-disable-next-line react/no-array-index-key -- Separators have no state or unique value.
             return <RadixSelect.Separator key={index} />
           }
           return (
-            <SelectItem key={index} value={item.value}>
+            <SelectItem key={`item-${item.value}`} value={item.value}>
               {item.label}
             </SelectItem>
           )

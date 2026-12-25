@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-import { PhrasingContent } from 'mdast'
 import {
   MdxJsxAttribute,
   MdxJsxAttributeValueExpression,
@@ -55,10 +53,18 @@ export interface GenericJsxEditorProps extends JsxEditorProps {
 export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, descriptor, PropertyEditor }) => {
   const updateMdastNode = useMdastNodeUpdater()
 
+  const namedAttributes = React.useMemo(() => {
+    const byName = new Map<string, MdxJsxAttribute>()
+    for (const attr of mdastNode.attributes) {
+      if (isMdxJsxAttribute(attr)) byName.set(attr.name, attr)
+    }
+    return byName
+  }, [mdastNode.attributes])
+
   const properties = React.useMemo(
     () =>
       descriptor.props.reduce<Record<string, string>>((acc, { name }) => {
-        const attribute = mdastNode.attributes.find((attr) => (isMdxJsxAttribute(attr) ? attr.name === name : false))
+        const attribute = namedAttributes.get(name)
 
         if (attribute) {
           if (isExpressionValue(attribute.value)) {
@@ -75,39 +81,45 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
         acc[name] = ''
         return acc
       }, {}),
-    [mdastNode, descriptor]
+    [namedAttributes, descriptor]
   )
 
   const onChange = React.useCallback(
     (values: Record<string, string>) => {
-      const updatedAttributes = Object.entries(values).reduce<typeof mdastNode.attributes>((acc, [name, value]) => {
+      // Keep spreads in place because their order determines which property wins.
+      const changes = new Map<string, MdxJsxAttribute | null>()
+      for (const [name, value] of Object.entries(values)) {
+        if (value === properties[name]) continue
         if (value === '') {
-          return acc
+          changes.set(name, null)
+          continue
         }
-
         const property = descriptor.props.find((prop) => prop.name === name)
-
-        if (property?.type === 'expression') {
-          acc.push({
-            type: 'mdxJsxAttribute',
-            name,
-            value: { type: 'mdxJsxAttributeValueExpression', value }
-          })
-          return acc
-        }
-
-        acc.push({
+        changes.set(name, {
           type: 'mdxJsxAttribute',
           name,
-          value
+          value: property?.type === 'expression' ? { type: 'mdxJsxAttributeValueExpression', value } : value
         })
+      }
+      if (!changes.size) return
 
-        return acc
-      }, [])
-
-      updateMdastNode({ attributes: updatedAttributes })
+      const attributes: typeof mdastNode.attributes = []
+      for (const attr of mdastNode.attributes) {
+        if (!isMdxJsxAttribute(attr) || !changes.has(attr.name)) {
+          attributes.push(attr)
+        } else if (namedAttributes.get(attr.name) === attr) {
+          // Replacing only the last occurrence would expose an older value after deletion.
+          const replacement = changes.get(attr.name)
+          if (replacement) attributes.push(replacement)
+          changes.delete(attr.name)
+        }
+      }
+      for (const added of changes.values()) {
+        if (added) attributes.push(added)
+      }
+      updateMdastNode({ attributes })
     },
-    [mdastNode, updateMdastNode, descriptor]
+    [mdastNode.attributes, namedAttributes, properties, updateMdastNode, descriptor]
   )
 
   const PropertyEditorComponent = PropertyEditor ?? PropertyPopover
@@ -125,9 +137,10 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
       {descriptor.hasChildren ? (
         <NestedLexicalEditor<MdxJsxTextElement | MdxJsxFlowElement>
           block={mdastNode.type === 'mdxJsxFlowElement'}
-          getContent={(node) => node.children as PhrasingContent[]}
-          getUpdatedMdastNode={(mdastNode, children) => {
-            return { ...mdastNode, children } as any
+          getContent={(node) => node.children}
+          getUpdatedMdastNode={(node, children) => {
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The node kind above selects flow or inline export for these children.
+            return { ...node, children } as typeof node
           }}
         />
       ) : (

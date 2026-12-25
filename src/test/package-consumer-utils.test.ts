@@ -1,14 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-// @ts-expect-error The verification utility is JavaScript and is intentionally not part of the package declarations.
-import { runInterruptCleanup as runInterruptCleanupUntyped } from '../../scripts/package-consumer-utils.mjs'
-
-type RunInterruptCleanup = <Process>(
-  processes: Iterable<Process>,
-  cleanup: () => void | Promise<void>,
-  stop?: (process: Process) => void | Promise<void>
-) => Promise<void>
-
-const runInterruptCleanup = runInterruptCleanupUntyped as RunInterruptCleanup
+import { describe, expect, it, vi } from 'vite-plus/test'
+import { runInterruptCleanup } from '../../scripts/package-consumer-utils.mjs'
 
 describe('package consumer interrupt cleanup', () => {
   it('runs resource cleanup after process-stop failures and reports every failure', async () => {

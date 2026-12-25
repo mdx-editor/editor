@@ -1,15 +1,13 @@
-import { act, render } from '@testing-library/react'
+import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
+import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
+import { act, fireEvent, render } from '@testing-library/react'
 import React from 'react'
-import type * as Mdast from 'mdast'
-import { describe, expect, it } from 'vitest'
-import { $createListItemNode, $createListNode } from '@lexical/list'
-import { $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
+import { describe, expect, it } from 'vite-plus/test'
+import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
+import { $createTextNode, $getRoot, $isTextNode, $isElementNode, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
+import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
 import { listsPlugin } from '../plugins/lists'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function roundTrip(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -18,17 +16,19 @@ function roundTrip(markdown: string) {
 }
 
 function tree(markdown: string) {
-  return JSON.parse(JSON.stringify(fromMarkdown(markdown), (key, value: unknown) => (key === 'position' ? undefined : value))) as Mdast.Root
+  const root = fromMarkdown(markdown, { extensions: [gfmTaskListItem()], mdastExtensions: [gfmTaskListItemFromMarkdown()] })
+  return JSON.stringify(root, (key, value: unknown) => (key === 'position' ? undefined : value))
 }
 
 function expectStableNestedList(markdown: string, start: number) {
   const once = roundTrip(markdown)
   const twice = roundTrip(once)
   expect(tree(twice)).toEqual(tree(once))
-  const outer = tree(once).children[0] as Mdast.List
+  const outer = fromMarkdown(once).children[0]
+  if (outer.type !== 'list') throw new Error('Expected an outer list')
   expect(outer.children).toHaveLength(1)
-  const nested = outer.children[0].children[1] as Mdast.List
-  expect(nested.type).toBe('list')
+  const nested = outer.children[0].children[1]
+  if (nested.type !== 'list') throw new Error('Expected a nested list')
   expect(nested.start).toBe(start)
   expect(nested.children).toHaveLength(2)
 }
@@ -93,4 +93,127 @@ describe('ordered list start (#471)', () => {
     })
     expect(ref.current!.getMarkdown().trim()).toBe('7. x')
   })
+})
+
+it.each([
+  '* plain\n* [x] task',
+  '* [ ] task\n* plain',
+  '4. [x] task\n5. plain',
+  '2. [ ] task\n3. [x] done',
+  '1. parent\n\n   5. [x] task\n   6. plain'
+])('keeps task membership and numbering in %s', (markdown) => {
+  expect(tree(roundTrip(roundTrip(markdown)))).toEqual(tree(markdown))
+})
+it('can toggle the task in a mixed list without changing its sibling', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { getByRole } = render(<MDXEditor ref={ref} markdown={'3. plain\n4. [ ] task'} plugins={[listsPlugin()]} />)
+  await act(async () => {
+    fireEvent.click(getByRole('checkbox'))
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe('3. plain\n4. [x] task')
+})
+
+it('keeps task state when editing ordered item text', () => {
+  let editor!: LexicalEditor
+  const ref = React.createRef<MDXEditorMethods>()
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={'5. [x] first\n6. second'}
+      plugins={[
+        listsPlugin(),
+        {
+          postInit: (r) => {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  act(() => {
+    editor.update(
+      () => {
+        const list = $getRoot().getFirstChild()
+        if (!$isListNode(list)) throw Error('Missing list')
+        const text = list.getFirstChild()?.getLatest()
+        if (!$isListItemNode(text)) throw Error('Missing item')
+        text.getFirstChildOrThrow().insertBefore($createTextNode('prefix '))
+        text.append($createTextNode(' edited'))
+      },
+      { discrete: true }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('5. [x] prefix first edited\n6. second')
+})
+
+it('transfers mixed task state when the whole list becomes a checklist', async () => {
+  let editor!: LexicalEditor
+  const ref = React.createRef<MDXEditorMethods>()
+  const { getAllByRole } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={'* [x] first\n* second'}
+      plugins={[
+        listsPlugin(),
+        {
+          postInit: (r) => {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  await act(async () => {
+    editor.update(
+      () => {
+        $getRoot().getFirstDescendant()?.insertBefore($createTextNode('prefix ')).selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(getAllByRole('checkbox')).toHaveLength(2)
+  expect(ref.current!.getMarkdown()).toBe('* [x] prefix first\n* [ ] second')
+})
+
+it.each([
+  ['1. [x] first', 8, '!'],
+  ['* [x] first', 8, '!'],
+  ['1. [x] first', 6, ''],
+  ['* [x] first\n* plain', 15, '!']
+] as const)('protects task text for %s at limit %i', (markdown, limit, suffix) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  let editor!: LexicalEditor
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        listsPlugin(),
+        maxLengthPlugin(limit),
+        {
+          postInit(r) {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  act(() => {
+    editor.update(
+      () => {
+        const list = $getRoot().getFirstChildOrThrow()
+        if (!$isElementNode(list)) throw Error('Missing list')
+        const item = list.getFirstChild()
+        if (!$isListItemNode(item)) throw Error('Missing item')
+        const text = item.getLastChild()
+        if (!$isTextNode(text)) throw Error('Missing task text')
+        text.selectEnd().insertText('!')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(markdown.replace('first', 'first' + suffix))
 })

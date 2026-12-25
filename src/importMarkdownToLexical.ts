@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { ElementNode, LexicalNode } from 'lexical'
+import { getImportPoint } from './utils/getImportPoint'
+import type { LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { fromMarkdown, type Extension as FromMarkdownExtension } from 'mdast-util-from-markdown'
 import { toMarkdown } from 'mdast-util-to-markdown'
@@ -67,9 +67,9 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
      */
     mdastParent: Mdast.Parent | null
     /**
-     * The parent lexical node to which the results of the processing should be added.
+     * Top-level insertMarkdown visitors receive an insertion point. Check for 'getKey' before using Lexical node methods.
      */
-    lexicalParent: LexicalNode
+    lexicalParent: LexicalNode | ImportPoint
     /**
      * The descriptors for composite nodes (jsx, directives, code blocks).
      */
@@ -85,7 +85,7 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
       /**
        * Iterate the children of the node with the lexical node as the parent.
        */
-      visitChildren(node: Mdast.Parent, lexicalParent: LexicalNode): void
+      visitChildren(node: Mdast.Parent, lexicalParent: LexicalNode | ImportPoint): void
 
       /**
        * Add the given node to the lexical tree, and iterate the current mdast node's children with the newly created lexical node as a parent.
@@ -131,10 +131,10 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
-  return (node as { children?: any[] }).children instanceof Array
+  return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
-const TEXT_BLOCK_TYPES = ['paragraph', 'heading', 'tableCell']
+const TEXT_BLOCK_TYPES = new Set(['paragraph', 'heading', 'tableCell'])
 
 export interface ImportPoint {
   append(node: LexicalNode): void
@@ -146,7 +146,7 @@ export interface ImportPoint {
  */
 export interface MdastTreeImportOptions extends Descriptors {
   root: ImportPoint
-  visitors: MdastImportVisitor<Mdast.RootContent>[]
+  visitors: MdastImportVisitor<Mdast.Nodes>[]
   mdastRoot: Mdast.Root
 }
 
@@ -263,7 +263,7 @@ export function importMarkdownToLexical({
 }
 
 export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descriptors }: MdastTreeImportOptions): void {
-  visitors = visitors.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+  visitors = [...visitors].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
 
   function findVisitor(mdastNode: Mdast.Nodes, skipVisitors: Set<number> | null = null) {
     return visitors.find((visitor, index) => {
@@ -288,14 +288,14 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
   const styleMap = new WeakMap<Mdast.Parent, string>()
   const metaData: MetaData = gatherMetadata(mdastRoot)
 
-  function visitChildren(mdastNode: Mdast.Parent, lexicalParent: LexicalNode) {
+  function visitChildren(mdastNode: Mdast.Parent, lexicalParent: LexicalNode | ImportPoint) {
     if (!isParent(mdastNode)) {
       throw new Error('Attempting to visit children of a non-parent')
     }
     mdastNode.children.forEach((child) => {
       // Links, HTML elements and other inline parents do not set formatting themselves, so without this their text would
       // lose the formatting around them. Text blocks start fresh, which keeps a block-level <u> out of the text below it.
-      if (isParent(child) && !TEXT_BLOCK_TYPES.includes(child.type)) {
+      if (isParent(child) && !TEXT_BLOCK_TYPES.has(child.type)) {
         const formatting = formattingMap.get(mdastNode)
         if (formatting !== undefined && !formattingMap.has(child)) {
           formattingMap.set(child, formatting)
@@ -311,7 +311,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
 
   function visit(
     mdastNode: Mdast.RootContent | Mdast.Root,
-    lexicalParent: LexicalNode,
+    lexicalParent: LexicalNode | ImportPoint,
     mdastParent: Mdast.Parent | null,
     skipVisitors: Set<number> | null = null
   ) {
@@ -330,7 +330,6 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
     }
 
     visitor.visitNode({
-      //@ts-expect-error root type is glitching
       mdastNode,
       lexicalParent,
       mdastParent,
@@ -342,7 +341,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
           visit(mdastNode, lexicalParent, mdastParent, (skipVisitors ?? new Set()).add(visitors.indexOf(visitor)))
         },
         addAndStepInto(lexicalNode) {
-          ;(lexicalParent as ElementNode).append(lexicalNode)
+          getImportPoint(lexicalParent).append(lexicalNode)
           if (isParent(mdastNode)) {
             visitChildren(mdastNode, lexicalNode)
           }
@@ -387,5 +386,5 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
     })
   }
 
-  visit(mdastRoot, root as unknown as LexicalNode, null)
+  visit(mdastRoot, root, null)
 }

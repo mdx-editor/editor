@@ -6,13 +6,10 @@ import { EditorSelection, EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { Realm } from '@mdxeditor/gurx'
 import { $getRoot } from 'lexical'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods, diffSourcePlugin } from '../'
 import { realmPlugin } from '../RealmWithPlugins'
-import { rootEditor$, viewMode$ } from '../plugins/core'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+import { rootEditor$, type ViewMode, viewMode$ } from '../plugins/core'
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
 beforeAll(() => {
@@ -135,18 +132,17 @@ describe.each(['source', 'diff'] as const)('insertMarkdown in %s mode', (mode) =
     act(() => {
       ref.current!.insertMarkdown('New ')
     })
-    await act(async () => {
-      await Promise.resolve()
-      realm.pub(viewMode$, 'rich-text')
-    })
-    expect(ref.current!.getMarkdown()).toBe('New Edited content')
-    expect(container.querySelector('.mdxeditor-rich-text-editor')).toHaveTextContent('New Edited content')
-    for (const nextMode of ['source', 'diff', mode] as const) {
-      await act(async () => {
+    const switchMode = (nextMode: ViewMode) =>
+      act(async () => {
         await Promise.resolve()
         realm.pub(viewMode$, nextMode)
       })
-    }
+    await switchMode('rich-text')
+    expect(ref.current!.getMarkdown()).toBe('New Edited content')
+    expect(container.querySelector('.mdxeditor-rich-text-editor')).toHaveTextContent('New Edited content')
+    await switchMode('source')
+    await switchMode('diff')
+    await switchMode(mode)
     act(() => {
       ref.current!.insertMarkdown('Once ')
     })
@@ -656,4 +652,40 @@ describe('diff metadata during batched mode changes', () => {
       expect(container.querySelector('.cm-merge-revert button')).toBeNull()
     })
   })
+})
+
+it.each(['readOnly', 'readOnlyDiff'])('updates %s in an open diff without losing edits or history', (flag) => {
+  const component = (locked: boolean) => (
+    <MDXEditor
+      markdown="new"
+      readOnly={locked && flag === 'readOnly'}
+      plugins={[
+        diffSourcePlugin({
+          viewMode: 'diff',
+          diffMarkdown: 'old',
+          codeMirrorExtensions: [EditorState.readOnly.of(false)],
+          readOnlyDiff: locked && flag === 'readOnlyDiff'
+        })
+      ]}
+    />
+  )
+  const { container, rerender } = render(component(false))
+  const view = () => EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-merge-b .cm-content')!)!
+  act(() => {
+    view().dispatch({ changes: { from: 3, insert: ' text' }, selection: { anchor: 2 } })
+  })
+  const originalView = view()
+  rerender(component(true))
+  expect(view()).toBe(originalView)
+  expect(view().state.readOnly).toBe(true)
+  expect(container.querySelector('.cm-merge-revert')).toBeNull()
+  rerender(component(false))
+  expect(view().state.readOnly).toBe(false)
+  expect(container.querySelector('.cm-merge-revert')).not.toBeNull()
+  expect(view().state.doc.toString()).toBe('new text')
+  expect(view().state.selection.main.head).toBe(2)
+  act(() => {
+    undo(view())
+  })
+  expect(view().state.doc.toString()).toBe('new')
 })

@@ -14,13 +14,14 @@ import {
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 import { $createTextNode } from 'lexical'
 
-function buildFormattingVisitors(tag: string, format: FORMAT): MdastImportVisitor<Mdast.RootContent>[] {
+function buildFormattingVisitors(tag: string, format: FORMAT): MdastImportVisitor<MdxJsxTextElement | Mdast.Html>[] {
   return [
     {
-      testNode: (node) => node.type === 'mdxJsxTextElement' && node.name === tag,
+      testNode: (node) => node.type === 'mdxJsxTextElement' && node.name === tag && node.attributes.length === 0,
       visitNode({ actions, mdastNode, lexicalParent }) {
+        if (mdastNode.type !== 'mdxJsxTextElement') return
         actions.addFormatting(format)
-        actions.visitChildren(mdastNode as MdxJsxTextElement, lexicalParent)
+        actions.visitChildren(mdastNode, lexicalParent)
       }
     },
     {

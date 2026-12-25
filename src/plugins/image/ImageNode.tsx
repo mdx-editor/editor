@@ -164,6 +164,11 @@ export class ImageNode extends DecoratorNode<JSX.Element> {
    */
   setWidthAndHeight(width: 'inherit' | number, height: 'inherit' | number): void {
     const writable = this.getWritable()
+    writable.__rest = writable.__rest.filter(
+      (attr) =>
+        attr.type !== 'mdxJsxAttribute' ||
+        !((attr.name === 'width' && width !== 'inherit') || (attr.name === 'height' && height !== 'inherit'))
+    )
     writable.__width = width
     writable.__height = height
   }

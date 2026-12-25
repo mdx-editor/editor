@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { $createParagraphNode, $createTextNode, $getRoot, getNearestEditorFromDOMNode } from 'lexical'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -155,7 +155,7 @@ describe('image dialog upload lifecycle', () => {
     await submit()
     await submit()
     act(() => {
-      realm.pub(saveImage$, { file: files as unknown as FileList })
+      realm.pub(saveImage$, { file: files })
     })
     expect(upload).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status')).toHaveTextContent('Uploading image')
@@ -273,7 +273,7 @@ describe('image dialog upload lifecycle', () => {
       await focus(target)
       act(() => {
         realm.pub(openNewImageDialog$)
-        realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'new document image' })
+        realm.pub(saveImage$, { file: files, altText: 'new document image' })
       })
       await act(async () => {
         if (settlement === 'resolve') first.resolve('https://example.com/stale.png')
@@ -299,7 +299,7 @@ describe('image dialog upload lifecycle', () => {
     await submit()
     act(() => {
       realm.pub(openNewImageDialog$)
-      realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'second' })
+      realm.pub(saveImage$, { file: files, altText: 'second' })
     })
     await act(async () => {
       first.reject(new Error('old request'))
@@ -405,7 +405,7 @@ describe('image dialog upload lifecycle', () => {
     const { realm, ref } = await setup(upload, 'root', false, { openDialog: false, CustomDialog: () => null })
     await act(async () => {
       realm.pub(openNewImageDialog$)
-      realm.pub(saveImage$, { file: files as unknown as FileList })
+      realm.pub(saveImage$, { file: files })
       await Promise.resolve()
     })
     expect(console.error).toHaveBeenCalledWith(error)
@@ -645,7 +645,7 @@ describe('reviewed public insertion and target removal contracts', () => {
       const pending = deferred()
       const { realm, ref } = await setup(() => pending.promise, 'root', false, { openDialog: false })
       await act(async () => {
-        realm.pub(saveImage$, { file: files as unknown as FileList, altText: 'dialogless' })
+        realm.pub(saveImage$, { file: files, altText: 'dialogless' })
         await Promise.resolve()
       })
       act(() => {
@@ -699,4 +699,55 @@ describe('reviewed public insertion and target removal contracts', () => {
     })
     expect(JSON.stringify(realm.getValue(rootEditor$)!.getEditorState().toJSON())).not.toContain(url)
   })
+})
+
+it('requests a preview once and ignores a superseded response', async () => {
+  const first = deferred()
+  const second = deferred()
+  const handler = vi.fn(() => first.promise)
+  const component = (imagePreviewHandler: (src: string) => Promise<string> = handler) => (
+    <MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler })]} />
+  )
+  const { rerender } = render(component())
+  expect(handler).toHaveBeenCalledOnce()
+  rerender(component(() => second.promise))
+  await act(async () => {
+    second.resolve('latest.png')
+    await second.promise
+  })
+  expect(await screen.findByAltText('example')).toHaveAttribute('src', 'latest.png')
+  await act(async () => {
+    first.resolve('stale.png')
+    await first.promise
+  })
+  expect(screen.getByAltText('example')).toHaveAttribute('src', 'latest.png')
+})
+
+it('hides the previous preview while a replacement loads and after it fails', async () => {
+  const replacement = deferred()
+  const { rerender } = render(
+    <MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler: () => Promise.resolve('first.png') })]} />
+  )
+  expect(await screen.findByAltText('example')).toHaveAttribute('src', 'first.png')
+  rerender(<MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler: () => replacement.promise })]} />)
+  expect(screen.queryByAltText('example')).toBeNull()
+  await act(async () => {
+    replacement.reject(new Error('Preview unavailable'))
+    await replacement.promise.catch(() => undefined)
+  })
+  expect(screen.queryByAltText('example')).toBeNull()
+})
+
+it.each([false, true])('renders literal dimensions without passing arbitrary attributes to the image (raw HTML %s)', async (suppress) => {
+  render(
+    <MDXEditor
+      markdown={'<img src="local.png" width="50%" height="auto" alt="preview" onerror="ignored" />'}
+      suppressHtmlProcessing={suppress}
+      plugins={[imagePlugin()]}
+    />
+  )
+  const image = await screen.findByAltText('preview')
+  expect(image).toHaveAttribute('width', '50%')
+  expect(image).toHaveAttribute('height', 'auto')
+  expect(image).not.toHaveAttribute('onerror')
 })

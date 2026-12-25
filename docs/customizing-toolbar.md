@@ -140,3 +140,5 @@ A vanilla toolbar button primitive.
 ### `ButtonOrDropdownButton`
 
 Use this primitive to create a toolbar button that can be either a button or a dropdown, depending on the number of items passed.
+
+With one item, clicking the button calls `onChoose('')`. With multiple items, selecting an option calls `onChoose` with that item's value. If your handler accepts a union of item values, include `''` in its parameter type.

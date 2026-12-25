@@ -1,11 +1,8 @@
 import { render, waitFor } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
 import { tablePlugin, toolbarPlugin, UndoRedo } from '../'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const tableMarkdown = `| Start | Left | Right |
 | --- | :--- | ---: |

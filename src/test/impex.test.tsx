@@ -1,11 +1,8 @@
 import React from 'react'
-import { expect } from 'vitest'
+import { expect } from 'vite-plus/test'
 import { MDXEditor, MDXEditorMethods } from '../'
 import { render } from '@testing-library/react'
-import { describe, it } from 'vitest'
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+import { describe, it } from 'vite-plus/test'
 
 function _testIdenticalMarkdown(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()

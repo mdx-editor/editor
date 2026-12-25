@@ -1,6 +1,6 @@
 #!/bin/sh
 
-npm i @lexical/clipboard@latest \
+pnpm add @lexical/clipboard@latest \
   @lexical/extension@latest \
   @lexical/history@latest \
   @lexical/link@latest \

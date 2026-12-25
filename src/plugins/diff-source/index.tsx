@@ -67,7 +67,7 @@ export const diffSourcePlugin = realmPlugin<{
   readOnlyDiff?: boolean
 }>({
   update: (r, params) => {
-    r.pub(diffMarkdown$, params?.diffMarkdown ?? '')
+    r.pubIn({ [diffMarkdown$]: params?.diffMarkdown ?? '', [readOnlyDiff$]: params?.readOnlyDiff ?? false })
   },
 
   init(r, params) {

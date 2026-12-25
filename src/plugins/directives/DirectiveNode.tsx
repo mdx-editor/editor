@@ -126,7 +126,7 @@ const DirectiveEditorContainer: React.FC<{
 }> = (props) => {
   const { mdastNode } = props
   const [directiveDescriptors] = useCellValues(directiveDescriptors$)
-  const descriptor = directiveDescriptors.find((descriptor) => descriptor.testNode(mdastNode))
+  const descriptor = directiveDescriptors.find((candidate) => candidate.testNode(mdastNode))
   if (!descriptor) {
     throw new Error(`No descriptor found for directive ${mdastNode.name}`)
   }

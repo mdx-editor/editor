@@ -1,3 +1,4 @@
+import { renderPluginChildren } from './plugins/core/renderPluginChildren'
 import { type Realm, useCellValue, useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import React, { JSX } from 'react'
 import {
@@ -38,17 +39,26 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import classNames from 'classnames'
-import { EditorState, EditorThemeClasses, LexicalEditorWithDispose } from 'lexical'
+import { EditorState, EditorThemeClasses, LexicalEditor, LexicalEditorWithDispose } from 'lexical'
 import { defaultSvgIcons, IconKey } from './defaultSvgIcons'
 import { ToMarkdownOptions } from './exportMarkdownFromLexical'
 import styles from './styles/ui.module.css'
 import { noop } from './utils/fp'
 import { getSelectionAsMarkdown } from './utils/lexicalHelpers'
 
+function hasElement(ref: React.RefObject<HTMLDivElement | null>): ref is React.RefObject<HTMLDivElement> {
+  return ref.current !== null
+}
+
+function hasDispose(editor: LexicalEditor): editor is LexicalEditorWithDispose {
+  return 'dispose' in editor && typeof editor.dispose === 'function'
+}
+
 const LexicalProvider: React.FC<{
   children: JSX.Element | string | (JSX.Element | string)[]
 }> = ({ children }) => {
-  const rootEditor = useCellValue(rootEditor$) as LexicalEditorWithDispose
+  const rootEditor = useCellValue(rootEditor$)
+  if (!rootEditor || !hasDispose(rootEditor)) throw new Error('Expected an initialized Lexical extension editor')
   return <LexicalExtensionEditorComposer initialEditor={rootEditor}>{children}</LexicalExtensionEditorComposer>
 }
 
@@ -73,9 +83,7 @@ const RichTextEditor: React.FC = () => {
     )
   return (
     <>
-      {topAreaChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
+      {renderPluginChildren(topAreaChildren)}
       <RenderRecursiveWrappers wrappers={editorWrappers}>
         <div className={classNames(styles.rootContentEditableWrapper, 'mdxeditor-root-contenteditable')}>
           <RichTextPlugin
@@ -97,12 +105,8 @@ const RichTextEditor: React.FC = () => {
           />
         </div>
       </RenderRecursiveWrappers>
-      {composerChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
-      {bottomAreaChildren.map((Child, index) => (
-        <Child key={index} />
-      ))}
+      {renderPluginChildren(composerChildren)}
+      {renderPluginChildren(bottomAreaChildren)}
     </>
   )
 }
@@ -115,7 +119,6 @@ const defaultIconComponentFor = (name: IconKey) => {
   return defaultSvgIcons[name]
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function defaultTranslation(key: string, defaultValue: string, interpolations = {}) {
   let value = defaultValue
   for (const [k, v] of Object.entries(interpolations)) {
@@ -214,7 +217,7 @@ const EditorRootElement: React.FC<{
   React.useLayoutEffect(() => {
     const wrapper = wrapperElementRef.current
     if (!wrapper) {
-      return
+      return undefined
     }
     const syncDirection = () => {
       const direction = getElementDirection(wrapper)
@@ -235,24 +238,25 @@ const EditorRootElement: React.FC<{
 
   React.useEffect(() => {
     const popupContainer = document.createElement('div')
-    popupContainer.classList.add(
-      'mdxeditor-popup-container',
-      styles.editorRoot,
-      styles.popupContainer,
-      ...(className ?? '').trim().split(' ').filter(Boolean)
-    )
     if (wrapperElementRef.current) {
       popupContainer.dir = getElementDirection(wrapperElementRef.current)
     }
     const container = overlayContainer ?? document.body
     container.appendChild(popupContainer)
     editorRootElementRef.current = popupContainer
-    setEditorRootElementRef(editorRootElementRef as React.RefObject<HTMLDivElement>)
-    setEditorWrapperElementRef(wrapperElementRef as React.RefObject<HTMLDivElement>)
+    setEditorRootElementRef({ current: popupContainer })
+    if (hasElement(wrapperElementRef)) setEditorWrapperElementRef(wrapperElementRef)
     return () => {
       popupContainer.remove()
     }
-  }, [className, editorRootElementRef, overlayContainer, setEditorRootElementRef, setEditorWrapperElementRef])
+  }, [overlayContainer, setEditorRootElementRef, setEditorWrapperElementRef])
+
+  // Replacing a portal on theme changes would discard open dialogs and their input.
+  React.useEffect(() => {
+    const popup = editorRootElementRef.current
+    if (popup?.parentElement === (overlayContainer ?? document.body))
+      popup.className = classNames('mdxeditor-popup-container', styles.editorRoot, styles.popupContainer, className)
+  }, [className, overlayContainer])
   return (
     <div className={classNames('mdxeditor', styles.editorRoot, styles.editorWrapper, className)} ref={wrapperElementRef}>
       {children}

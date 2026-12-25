@@ -1,3 +1,4 @@
+import { withBlockChildren } from './withBlockChildren'
 import { $isTextNode, SerializedTextNode, TextNode } from 'lexical'
 import type * as Mdast from 'mdast'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx'
@@ -81,11 +82,7 @@ const secondaryMarkdownFixture = `Secondary plain text.
 
 const NestedGridEditor = () => (
   <div data-testid="selection-nested-editor" style={{ border: '1px solid #999', padding: 8 }}>
-    <NestedLexicalEditor<MdxJsxFlowElement>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as MdxJsxFlowElement['children'] })}
-    />
+    <NestedLexicalEditor<MdxJsxFlowElement> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 

@@ -7,35 +7,6 @@ import { SelectButtonTrigger, SelectContent, SelectItem, SelectRoot } from './se
 import { EditorInFocus, editorDirection$, editorInFocus$, readOnly$, useTranslation } from '../../core'
 import { useCellValue } from '@mdxeditor/gurx'
 
-//
-// function decorate<P extends { className?: string | undefined }>(Component: React.ComponentType<P>, decoratedProps: P) {
-//   return (props: P) => {
-//     const className = classNames(decoratedProps.className, props.className)
-//     return <Component {...decoratedProps} {...props} className={className} />
-//   }
-// }
-//
-
-function decorateWithRef<P extends { className?: string | undefined }>(
-  Component: React.ForwardRefExoticComponent<P>,
-  decoratedProps: Partial<React.PropsWithoutRef<P>> & { 'data-toolbar-item'?: boolean }
-) {
-  return React.forwardRef<object, P>((props, ref) => {
-    const className = classNames(decoratedProps.className, props.className)
-    return <Component {...(decoratedProps as any)} {...(props as any)} className={className} ref={ref} />
-  }) as React.ForwardRefExoticComponent<P>
-}
-
-function addTooltipToChildren<C extends React.ComponentType<{ children: React.ReactNode }>>(Component: C) {
-  return ({ title, children, ...props }: React.ComponentProps<C> & { title: string }) => {
-    return (
-      <Component aria-label={title} {...(props as any)}>
-        <TooltipWrap title={title}>{children}</TooltipWrap>
-      </Component>
-    )
-  }
-}
-
 /**
  * @internal
  */
@@ -56,29 +27,40 @@ export const Root: React.FC<{ readOnly: boolean; children: React.ReactNode; clas
  * A toolbar button primitive.
  * @group Toolbar Primitives
  */
-export const Button = decorateWithRef(RadixToolbar.Button, { className: styles.toolbarButton, 'data-toolbar-item': true })
+export const Button = React.forwardRef<HTMLButtonElement, RadixToolbar.ToolbarButtonProps>(({ className, ...props }, ref) => (
+  <RadixToolbar.Button data-toolbar-item {...props} className={classNames(styles.toolbarButton, className)} ref={ref} />
+))
 
 /**
  * A toolbar button with tooltip primitive.
  * @group Toolbar Primitives
  */
-export const ButtonWithTooltip = addTooltipToChildren(Button)
+export function ButtonWithTooltip({ title, children, ...props }: React.ComponentProps<typeof Button> & { title: string }) {
+  return (
+    <Button aria-label={title} {...props}>
+      <TooltipWrap title={title}>{children}</TooltipWrap>
+    </Button>
+  )
+}
 
 /**
  * @internal
  */
-export const ToolbarToggleItem = decorateWithRef(RadixToolbar.ToggleItem, {
-  className: styles.toolbarToggleItem,
-  'data-toolbar-item': true
-})
+export const ToolbarToggleItem = React.forwardRef<HTMLButtonElement, RadixToolbar.ToolbarToggleItemProps>(
+  ({ className, ...props }, ref) => (
+    <RadixToolbar.ToggleItem data-toolbar-item {...props} className={classNames(styles.toolbarToggleItem, className)} ref={ref} />
+  )
+)
 
 /**
  * @internal
  */
-export const SingleToggleGroup = decorateWithRef(RadixToolbar.ToggleGroup, {
-  type: 'single',
-  className: styles.toolbarToggleSingleGroup
-})
+export const SingleToggleGroup = React.forwardRef<
+  HTMLDivElement,
+  (Omit<RadixToolbar.ToolbarToggleGroupSingleProps, 'type'> & { type?: 'single' }) | RadixToolbar.ToolbarToggleGroupMultipleProps
+>(({ className, ...props }, ref) => (
+  <RadixToolbar.ToggleGroup type="single" {...props} className={classNames(styles.toolbarToggleSingleGroup, className)} ref={ref} />
+))
 
 /**
  * @internal
@@ -119,6 +101,7 @@ export const MultipleChoiceToggleGroup: React.FC<{
     <div className={styles.toolbarGroupOfGroups}>
       {items.map((item, index) => (
         <ToggleSingleGroupWithItem
+          // oxlint-disable-next-line react/no-array-index-key -- Toggle slots have no ID and translated titles can repeat or change while focused.
           key={index}
           title={item.title}
           on={item.active}
@@ -172,8 +155,8 @@ export const SingleChoiceToggleGroup = <T extends string>({
           e.preventDefault()
         }}
       >
-        {items.map((item, index) => (
-          <ToolbarToggleItem key={index} aria-label={item.title} value={item.value}>
+        {items.map((item) => (
+          <ToolbarToggleItem key={item.value} aria-label={item.title} value={item.value}>
             <TooltipWrap title={item.title}>{item.contents}</TooltipWrap>
           </ToolbarToggleItem>
         ))}
@@ -199,7 +182,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
    * The function to execute when the button is clicked or an item is chosen from the dropdown.
    * If there is only one item in the dropdown, the value will be an empty string.
    */
-  onChoose: (value: T) => void
+  onChoose: (value: T | '') => void
   /**
    * The items to show in the dropdown.
    */
@@ -221,7 +204,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
         <ButtonWithTooltip
           title={props.title}
           onClick={() => {
-            props.onChoose('' as T)
+            props.onChoose('')
           }}
           disabled={readOnly}
         >
@@ -232,8 +215,8 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
           <SelectButtonTrigger title={props.title}>{props.children}</SelectButtonTrigger>
 
           <SelectContent className={styles.toolbarButtonDropdownContainer}>
-            {props.items.map((item, index) => (
-              <SelectItem key={index} value={item.value}>
+            {props.items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
                 {item.label}
               </SelectItem>
             ))}
@@ -306,15 +289,7 @@ export const ConditionalContents: React.FC<{
 }> = ({ options }) => {
   const editorInFocus = useCellValue(editorInFocus$)
   const contents = React.useMemo(() => {
-    const option = options.find((option) => {
-      if (isConditionalContentsOption(option)) {
-        if (option.when(editorInFocus)) {
-          return true
-        }
-      } else {
-        return true
-      }
-    })
+    const option = options.find((candidate) => !isConditionalContentsOption(candidate) || candidate.when(editorInFocus))
     return option ? (isConditionalContentsOption(option) ? option.contents() : option.fallback()) : null
   }, [options, editorInFocus])
 

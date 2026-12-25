@@ -7,6 +7,7 @@ import { $findMatchingParent, $insertNodeToNearestRoot, $wrapNodeInElement } fro
 import { Cell, NodeRef, Realm, Signal, filter, map, scan, useCellValue, withLatestFrom } from '@mdxeditor/gurx'
 import {
   $caretFromPoint,
+  isDOMNode,
   $createParagraphNode,
   $getRoot,
   $getSelection,
@@ -218,7 +219,8 @@ export const currentSelection$ = Cell<RangeSelection | null>(null, (r) => {
 
     element ??= anchorNode.getTopLevelElementOrThrow()
 
-    const blockType = $isHeadingNode(element) ? element.getTag() : (element.getType() as BlockType)
+    const type = element.getType()
+    const blockType = $isHeadingNode(element) ? element.getTag() : type === 'paragraph' || type === 'quote' ? type : ''
     r.pub(currentBlockType$, blockType)
   })
 })
@@ -256,8 +258,6 @@ const mutableMarkdownSignal$ = Signal<string>((r) => {
   )
 }, true)
 
-// import configuration
-/** @internal */
 /**
  * Contains the currently registered import visitors.
  * @group Core
@@ -324,7 +324,18 @@ export const defaultCodeBlockLanguage$ = Cell<string>('')
  * A reference to a DOM element. used for the various popups, dialogs, and tooltips
  * @group Core
  */
-export const editorRootElementRef$ = Cell<React.RefObject<HTMLDivElement> | null>(null)
+export const editorRootElementRef$ = Cell<React.RefObject<HTMLDivElement> | null>(null, (realm) => {
+  realm.link(
+    realm.pipe(
+      editorRootElementRef$,
+      map((ref) => ref?.current ?? null)
+    ),
+    popupContainer$
+  )
+})
+
+/** @internal */
+export const popupContainer$ = Cell<HTMLDivElement | null>(null)
 
 /**
  * @group Core
@@ -514,7 +525,10 @@ export function Appender<T>(cell$: NodeRef<T[]>, init?: (r: Realm, sig$: NodeRef
 
       for (const v of newValue) {
         if (!values.includes(v)) {
-          result = [...result, v]
+          if (result === values) {
+            result = values.slice()
+          }
+          result.push(v)
         }
       }
       return result
@@ -590,7 +604,7 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
               shouldOverride = $isDecoratorNode($getRoot().getFirstChild()) || $isDecoratorNode($getRoot().getLastChild())
             })
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+            // oxlint-disable-next-line typescript/no-unnecessary-condition
             if (shouldOverride) {
               event.preventDefault()
               event.stopImmediatePropagation()
@@ -635,7 +649,7 @@ export const createActiveEditorSubscription$ = Appender(activeEditorSubscription
         (payload) => {
           const theRootEditor = r.getValue(rootEditor$)
           if (theRootEditor) {
-            const movingOutside = !theRootEditor.getRootElement()?.contains(payload.relatedTarget as Node)
+            const movingOutside = !isDOMNode(payload.relatedTarget) || !theRootEditor.getRootElement()?.contains(payload.relatedTarget)
             if (movingOutside) {
               r.pubIn({
                 [inFocus$]: false,
@@ -763,10 +777,10 @@ export const editorInTable$ = Cell<boolean>(false, (r) => {
 export const historyState$ = Cell(createEmptyHistoryState())
 
 /**
- * Holds the current block type of the selection (i.e. Heading, Paragraph, etc).
+ * Holds the selected heading, paragraph or quote type, or an empty string for other blocks.
  * @group Core
  */
-export const currentBlockType$ = Cell<BlockType | ''>('')
+export const currentBlockType$ = Cell<BlockType>('')
 
 /**
  * Allows you to change the block type of the current selection.
@@ -845,7 +859,7 @@ export const insertDecoratorNode$ = Signal<() => DecoratorNode<unknown>>((r) => 
               $insertDecoratorNodeAtSelection(node)
               setTimeout(() => {
                 if ('select' in node && typeof node.select === 'function') {
-                  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+                  // oxlint-disable-next-line typescript/no-unsafe-call
                   node.select()
                 }
               })
@@ -868,22 +882,23 @@ export const insertDecoratorNode$ = Signal<() => DecoratorNode<unknown>>((r) => 
  */
 export type ViewMode = 'rich-text' | 'source' | 'diff'
 
+function currentNextViewMode() {
+  return scan(
+    (prev, next: ViewMode) => {
+      return {
+        current: prev.next,
+        next
+      }
+    },
+    { current: 'rich-text' as ViewMode, next: 'rich-text' as ViewMode }
+  )
+}
+
 /**
  * The current view mode of the editor when using the {@link diffSourcePlugin}.
  * @group Diff/Source
  */
 export const viewMode$ = Cell<ViewMode>('rich-text', (r) => {
-  function currentNextViewMode() {
-    return scan(
-      (prev, next: ViewMode) => {
-        return {
-          current: prev.next,
-          next
-        }
-      },
-      { current: 'rich-text' as ViewMode, next: 'rich-text' as ViewMode }
-    )
-  }
   r.sub(
     r.pipe(viewMode$, currentNextViewMode(), withLatestFrom(markdownSourceEditorValue$)),
     ([{ current, next }, markdownSourceFromEditor]) => {
@@ -1039,7 +1054,7 @@ export const corePlugin = realmPlugin<{
     if (params?.editorState !== null && autoFocusValue) {
       const autoFocusTimer = setTimeout(() => {
         newEditor.focus(noop, {
-          defaultSelection: autoFocusValue === true ? 'rootStart' : autoFocusValue.defaultSelection ?? 'rootStart'
+          defaultSelection: autoFocusValue === true ? 'rootStart' : (autoFocusValue.defaultSelection ?? 'rootStart')
         })
       })
       registerRealmCleanup(r, () => {

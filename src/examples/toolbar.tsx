@@ -31,13 +31,12 @@ import { ALL_PLUGINS, YoutubeDirectiveDescriptor } from './_boilerplate'
 import kitchenSinkMarkdown from './assets/kitchen-sink.md?raw'
 import './dark-editor.css'
 import { basicDark } from 'cm6-theme-basic-dark'
-import type { Story } from '@ladle/react'
 
 export const Basics = () => {
   return <MDXEditor markdown={kitchenSinkMarkdown} plugins={ALL_PLUGINS} />
 }
 
-export const ReadOnly: Story<{ readOnly: boolean }> = ({ readOnly }) => {
+export const ReadOnly = ({ readOnly }: { readOnly: boolean }) => {
   return <MDXEditor markdown={kitchenSinkMarkdown} readOnly={readOnly} plugins={ALL_PLUGINS} />
 }
 

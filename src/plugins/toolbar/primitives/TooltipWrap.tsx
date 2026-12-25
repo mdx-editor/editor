@@ -3,14 +3,14 @@ import classNames from 'classnames'
 import React, { ReactNode } from 'react'
 import styles from '../../../styles/ui.module.css'
 import { useCellValue } from '@mdxeditor/gurx'
-import { editorRootElementRef$ } from '../../core'
+import { popupContainer$ } from '../../core'
 
 /**
  * A styled wrapper around the radix-ui tooltip, that lets you display an instant tooltip on hover.
  * @group Toolbar Primitives
  */
 export const TooltipWrap = React.forwardRef<HTMLButtonElement, { title: string; children: ReactNode }>(({ title, children }, ref) => {
-  const editorRootElementRef = useCellValue(editorRootElementRef$)
+  const popupContainer = useCellValue(popupContainer$)
 
   return (
     <Tooltip.Provider delayDuration={100}>
@@ -18,7 +18,7 @@ export const TooltipWrap = React.forwardRef<HTMLButtonElement, { title: string; 
         <Tooltip.Trigger ref={ref} asChild>
           <span className={styles.tooltipTrigger}>{children}</span>
         </Tooltip.Trigger>
-        <Tooltip.Portal container={editorRootElementRef?.current}>
+        <Tooltip.Portal container={popupContainer}>
           <Tooltip.Content className={classNames(styles.tooltipContent)} sideOffset={10}>
             {title}
           </Tooltip.Content>

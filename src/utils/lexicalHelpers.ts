@@ -4,6 +4,7 @@ import {
   $getSelection,
   $isRangeSelection,
   createEditor,
+  isHTMLElement,
   ElementNode,
   LexicalEditor,
   RangeSelection,
@@ -19,11 +20,7 @@ import { ExportMarkdownFromLexicalOptions, exportMarkdownFromLexical } from '../
  * @group Utils
  */
 export function fromWithinEditorRead<T>(editor: LexicalEditor, fn: () => T): T {
-  let result: T | null = null
-  editor.getEditorState().read(() => {
-    result = fn()
-  })
-  return result as T
+  return editor.getEditorState().read(fn)
 }
 
 /**
@@ -42,8 +39,10 @@ export function getSelectedNode(selection: RangeSelection): TextNode | ElementNo
     }
     const isBackward = selection.isBackward()
     if (isBackward) {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical exposes Point instances as the structural PointType.
       return $isAtNodeEnd(focus) ? anchorNode : focusNode
     } else {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical exposes Point instances as the structural PointType.
       return $isAtNodeEnd(anchor) ? anchorNode : focusNode
     }
   } catch {
@@ -51,8 +50,8 @@ export function getSelectedNode(selection: RangeSelection): TextNode | ElementNo
   }
 }
 
-const WILL_CHANGE_CONTAINING_BLOCK_PROPS = ['transform', 'perspective', 'filter', 'backdrop-filter', 'contain', 'container-type']
-const CONTAIN_VALUES_CREATING_CONTAINING_BLOCK = ['layout', 'paint', 'strict', 'content']
+const WILL_CHANGE_CONTAINING_BLOCK_PROPS = new Set(['transform', 'perspective', 'filter', 'backdrop-filter', 'contain', 'container-type'])
+const CONTAIN_VALUES_CREATING_CONTAINING_BLOCK = new Set(['layout', 'paint', 'strict', 'content'])
 
 /**
  * Finds the nearest ancestor element that creates a containing block for fixed/absolute positioned elements.
@@ -64,14 +63,14 @@ function getFixedContainingBlock(element: HTMLElement | null): HTMLElement | nul
     const style = window.getComputedStyle(current)
 
     const willChangeProps = style.willChange.split(',').map((v) => v.trim())
-    const hasRelevantWillChange = willChangeProps.some((prop) => WILL_CHANGE_CONTAINING_BLOCK_PROPS.includes(prop))
+    const hasRelevantWillChange = willChangeProps.some((prop) => WILL_CHANGE_CONTAINING_BLOCK_PROPS.has(prop))
 
     const createsContainingBlock =
       style.transform !== 'none' ||
       style.perspective !== 'none' ||
       style.filter !== 'none' ||
       style.backdropFilter !== 'none' ||
-      CONTAIN_VALUES_CREATING_CONTAINING_BLOCK.includes(style.contain) ||
+      CONTAIN_VALUES_CREATING_CONTAINING_BLOCK.has(style.contain) ||
       style.containerType !== 'normal' ||
       style.contentVisibility === 'auto' ||
       hasRelevantWillChange
@@ -135,6 +134,7 @@ export function getSelectionRectangle(editor: LexicalEditor) {
   if (
     selection !== null &&
     nativeSelection !== null &&
+    nativeSelection.rangeCount > 0 &&
     rootElement !== null &&
     rootElement.contains(nativeSelection.anchorNode) &&
     editor.isEditable()
@@ -147,13 +147,14 @@ export function getSelectionRectangle(editor: LexicalEditor) {
       if (node?.nodeType == 3) {
         node = node.parentNode
       }
-      rect = (node as HTMLElement).getBoundingClientRect()
+      if (!isHTMLElement(node)) return null
+      rect = node.getBoundingClientRect()
       rect.width = 0
     } else {
       if (nativeSelection.anchorNode === rootElement) {
-        let inner = rootElement
+        let inner: Element = rootElement
         while (inner.firstElementChild != null) {
-          inner = inner.firstElementChild as HTMLElement
+          inner = inner.firstElementChild
         }
         rect = inner.getBoundingClientRect()
       } else {
