@@ -1,9 +1,9 @@
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from '@testing-library/react'
 import { MDXEditor, MDXEditorMethods, imagePlugin, linkPlugin } from '../'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function roundTrip(markdown: string) {

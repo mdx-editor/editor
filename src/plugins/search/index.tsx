@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unnecessary-condition */
+/* oxlint-disable typescript/no-unnecessary-condition */
 import { Cell, debounceTime, useCell, useCellValue, useRealm } from '@mdxeditor/gurx'
 import { createDOMRange } from '@lexical/selection'
 import { $createRangeSelection, $getNodeByKey, $getRoot, $isTextNode, HISTORY_PUSH_TAG, type LexicalEditor, type NodeKey } from 'lexical'

@@ -110,7 +110,7 @@ export const directivesPlugin = realmPlugin<{
   escapeUnknownTextDirectives?: boolean
 }>({
   update: (realm, params) => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+    // oxlint-disable-next-line typescript/no-unsafe-argument
     realm.pub(directiveDescriptors$, params?.directiveDescriptors ?? [])
   },
 

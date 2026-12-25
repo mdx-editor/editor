@@ -1,10 +1,10 @@
 import React from 'react'
-import { expect } from 'vitest'
+import { expect } from 'vite-plus/test'
 import { MDXEditor, MDXEditorMethods } from '../'
 import { render } from '@testing-library/react'
-import { describe, it } from 'vitest'
+import { describe, it } from 'vite-plus/test'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function _testIdenticalMarkdown(markdown: string) {

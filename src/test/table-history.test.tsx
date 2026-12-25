@@ -13,7 +13,7 @@ import {
   type LexicalEditor
 } from 'lexical'
 import React from 'react'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'

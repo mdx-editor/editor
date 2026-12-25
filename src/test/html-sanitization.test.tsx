@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from '@testing-library/react'
 import { createEditor } from 'lexical'
 import { MDXEditor, MDXEditorMethods, UnsafeHTMLTag, imagePlugin } from '../'
@@ -11,7 +11,7 @@ import {
   sanitizeStyle
 } from '../plugins/core/htmlSanitization'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function renderEditor(markdown: string, allowedUnsafeHtmlTags?: UnsafeHTMLTag[]) {

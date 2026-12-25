@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import * as RadixPopover from '@radix-ui/react-popover'
 import React from 'react'
 import { useForm } from 'react-hook-form'

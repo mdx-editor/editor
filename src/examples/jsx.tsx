@@ -34,7 +34,7 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
           <NestedLexicalEditor<MdxJsxTextElement>
             getContent={(node) => node.children}
             getUpdatedMdastNode={(mdastNode, children: any) => {
-              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+              // oxlint-disable-next-line typescript/no-unsafe-assignment
               return { ...mdastNode, children }
             }}
           />
@@ -301,26 +301,7 @@ Hello from <Buzz />
             ]
           }),
           toolbarPlugin({
-            toolbarContents: () => {
-              // eslint-disable-next-line react-hooks/rules-of-hooks
-              const insertJsx = usePublisher(insertJsx$)
-              return (
-                <>
-                  <Button
-                    onClick={() => {
-                      insertJsx({
-                        name: 'Zazz',
-                        kind: 'flow',
-                        props: {},
-                        children: [{ type: 'paragraph', children: [{ type: 'text', value: 'Hello from Zazz' }] }]
-                      })
-                    }}
-                  >
-                    Zazz
-                  </Button>
-                </>
-              )
-            }
+            toolbarContents: () => <InsertZazz />
           })
         ]}
       />
@@ -356,4 +337,24 @@ Unknown jsx component with name of HTML tag:
 <Button>Click me</Button>
 `
   return <MDXEditor markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: htmlTagNameDescriptors })]} />
+}
+
+function InsertZazz() {
+  const insertJsx = usePublisher(insertJsx$)
+  return (
+    <>
+      <Button
+        onClick={() => {
+          insertJsx({
+            name: 'Zazz',
+            kind: 'flow',
+            props: {},
+            children: [{ type: 'paragraph', children: [{ type: 'text', value: 'Hello from Zazz' }] }]
+          })
+        }}
+      >
+        Zazz
+      </Button>
+    </>
+  )
 }

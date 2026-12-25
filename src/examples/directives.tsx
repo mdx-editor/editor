@@ -203,7 +203,7 @@ export const AdmonitionsWithCodeBlocks: React.FC = () => {
 //           block
 //           getContent={(node) => node.children}
 //           getUpdatedMdastNode={(mdastNode, children: any) => {
-//             // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+//             // oxlint-disable-next-line typescript/no-unsafe-assignment
 //             return { ...mdastNode, children }
 //           }}
 //         />

@@ -97,7 +97,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       }
       // Loading language support can outlive this effect (unmount, language, or
       // read-only changes). Do not replace a newer view or create an orphaned one.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cleanup may run while awaiting the language loader
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- cleanup may run while awaiting the language loader
       if (disposed) {
         return
       }
@@ -116,7 +116,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       editorViewRef.current = null
       el.removeEventListener('keydown', stopPropagationHandler)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly, language, ...codeMirrorExtensions])
 
   return (

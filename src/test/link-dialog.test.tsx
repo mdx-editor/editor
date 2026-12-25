@@ -1,10 +1,10 @@
 import { useRealm } from '@mdxeditor/gurx'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, linkDialogPlugin, linkDialogState$, linkPlugin, toolbarPlugin } from '../'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const OpenLinkPreview = () => {

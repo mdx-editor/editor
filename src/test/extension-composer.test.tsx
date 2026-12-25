@@ -14,7 +14,7 @@ import {
   type LexicalEditorWithDispose
 } from 'lexical'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { RealmWithPlugins, type RealmPlugin } from '../RealmWithPlugins'
 import { disposeRealmSession, registerRealmCleanup } from '../realmSession'
 import { createExtensionEditor, editorUsesHistoryState } from '../plugins/core/lexicalExtensions'
@@ -204,7 +204,7 @@ describe('realm session lifecycle', () => {
   it('reports falsy cleanup failures instead of silently dropping them', () => {
     const realm = new Realm()
     registerRealmCleanup(realm, () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- verifies cleanup values from untyped consumer JavaScript.
+      // oxlint-disable-next-line typescript/only-throw-error -- verifies cleanup values from untyped consumer JavaScript.
       throw false
     })
 

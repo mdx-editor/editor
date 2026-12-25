@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-deprecated -- The legacy React horizontal-rule path remains the compatibility implementation; extension migration is tracked separately. */
+/* oxlint-disable typescript/no-deprecated -- The legacy React horizontal-rule path remains the compatibility implementation; extension migration is tracked separately. */
 import React from 'react'
 import {
   BOLD_ITALIC_STAR,
@@ -51,7 +51,7 @@ const MarkdownShortcuts: React.FC<{ excludeLists?: boolean }> = ({ excludeLists 
   const transformers = React.useMemo(() => {
     const transformers = pickTransformersForActivePlugins(pluginIds, pluginIds.includes('headings') ? allowedHeadingLevels : [])
     return excludeLists ? transformers.filter((t) => !LIST_TRANSFORMERS.has(t)) : transformers
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- headingLevelsKey stands in for allowedHeadingLevels
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- headingLevelsKey stands in for allowedHeadingLevels
   }, [pluginIds, headingLevelsKey, excludeLists])
   return <MarkdownShortcutPlugin transformers={transformers} />
 }

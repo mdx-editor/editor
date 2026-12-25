@@ -15,7 +15,7 @@ import {
 } from './plugins/jsx/imports'
 
 // Keep this as an interface so API Extractor emits the package-root import.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type
 export interface ToMarkdownOptions extends MdastToMarkdownOptions {}
 
 /**
@@ -215,7 +215,7 @@ export function exportLexicalTreeToMdast({
     })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  // oxlint-disable-next-line typescript/no-unnecessary-condition
   if (unistRoot === null) {
     throw new Error('traversal ended with no root element')
   }
@@ -358,7 +358,7 @@ function convertUnderlineJsxToHtml(node: Mdast.Parent | Mdast.RootContent) {
     const newChildren = [] as Mdast.RootContent[]
     nodeAsParent.children.forEach((child) => {
       if (child.type === 'mdxJsxTextElement' && child.name === 'u') {
-        newChildren.push(...[{ type: 'html', value: '<u>' } as const, ...child.children, { type: 'html', value: '</u>' } as const])
+        newChildren.push({ type: 'html', value: '<u>' } as const, ...child.children, { type: 'html', value: '</u>' } as const)
       } else {
         newChildren.push(child)
         convertUnderlineJsxToHtml(child)
@@ -453,7 +453,7 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
 }
 
 // Keep this as an interface so API Extractor does not rewrite it to mdast-util-to-markdown/lib/types.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+// oxlint-disable-next-line typescript/no-empty-object-type
 export interface ToMarkdownExtension extends ToMarkdownOptions {}
 
 export interface ExportMarkdownFromLexicalOptions extends ExportLexicalTreeOptions {

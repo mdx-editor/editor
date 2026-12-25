@@ -1,6 +1,6 @@
 import 'dotenv/config'
 import { writeFileSync } from 'node:fs'
-import { format } from 'prettier'
+import { format } from 'vite-plus/fmt'
 import { optimize } from 'svgo'
 
 const FigmaFetchOptions = {
@@ -74,12 +74,12 @@ iconsFileContent = iconsFileContent
   .replace(/fill-rule/g, 'fillRule')
   .replace(/clip-rule/g, 'clipRule')
 
-const formatted = await format(iconsFileContent, {
-  parser: 'typescript',
+const { code, errors } = await format('defaultSvgIcons.tsx', iconsFileContent, {
   printWidth: 140,
   semi: false,
   singleQuote: true,
   trailingComma: 'none'
 })
 
-writeFileSync('./src/defaultSvgIcons.tsx', formatted)
+if (errors.length) throw new Error(JSON.stringify(errors))
+writeFileSync('./src/defaultSvgIcons.tsx', code)

@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, expect, it, test, vi } from 'vitest'
+import { describe, expect, it, test, vi } from 'vite-plus/test'
 import { codeBlockPlugin, codeMirrorPlugin, linkPlugin, MDXEditor, MDXEditorMethods, thematicBreakPlugin } from '../'
 import { render } from '@testing-library/react'
 import { $getRoot, createEditor, ParagraphNode, TextNode } from 'lexical'
@@ -29,7 +29,7 @@ import type * as Mdast from 'mdast'
 import { MdastLinkVisitor } from '../plugins/link/MdastLinkVisitor'
 import { IS_ITALIC, IS_UNDERLINE } from '../FormatConstants'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function testIdenticalMarkdown(markdown: string) {

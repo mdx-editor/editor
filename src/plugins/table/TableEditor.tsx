@@ -491,7 +491,7 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
       editor.dispose()
     }
     // The editor owns the complete mount-time plugin/configuration snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Only a changed persisted source (e.g. parent Undo) replaces local content.

@@ -22,7 +22,7 @@ import {
   TextNode
 } from 'lexical'
 import type * as Mdast from 'mdast'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor, MDXEditorMethods } from '../'
 import type { ExportMarkdownFromLexicalOptions, LexicalExportVisitor } from '../exportMarkdownFromLexical'
 import { LexicalLinebreakVisitor } from '../plugins/core/LexicalLinebreakVisitor'
@@ -34,7 +34,7 @@ import { LexicalListItemVisitor } from '../plugins/lists/LexicalListItemVisitor'
 import { LexicalListVisitor } from '../plugins/lists/LexicalListVisitor'
 import { getSelectionAsMarkdown } from '../utils/lexicalHelpers'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 type SerializedSelectionTestNode = Spread<

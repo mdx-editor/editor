@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 // @ts-expect-error The verification utility is JavaScript and is intentionally not part of the package declarations.
 import { runInterruptCleanup as runInterruptCleanupUntyped } from '../../scripts/package-consumer-utils.mjs'
 

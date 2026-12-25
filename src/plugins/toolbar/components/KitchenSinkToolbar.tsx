@@ -1,4 +1,4 @@
-import { AdmonitionKind } from 'lexical'
+import type { AdmonitionKind } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import React from 'react'
 import { EditorInFocus } from '../../core'
 import type { DirectiveNode } from '../../directives/DirectiveNode'

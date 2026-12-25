@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* oxlint-disable typescript/no-unsafe-assignment */
 import React from 'react'
 import { NestedLexicalEditor, useNestedEditorContext } from '../plugins/core/NestedLexicalEditor'
 import { DirectiveDescriptor } from '../plugins/directives'

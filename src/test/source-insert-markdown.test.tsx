@@ -6,12 +6,12 @@ import { EditorSelection, EditorState, type Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { Realm } from '@mdxeditor/gurx'
 import { $getRoot } from 'lexical'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods, diffSourcePlugin } from '../'
 import { realmPlugin } from '../RealmWithPlugins'
 import { rootEditor$, viewMode$ } from '../plugins/core'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')

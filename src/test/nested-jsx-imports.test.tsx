@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { $getRoot, createEditor, type LexicalNode } from 'lexical'
 import type * as Mdast from 'mdast'
 import type { ContainerDirective } from 'mdast-util-directive'

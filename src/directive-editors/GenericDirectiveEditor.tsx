@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
 import { PhrasingContent } from 'mdast'
 import React from 'react'
 import { NestedLexicalEditor, useMdastNodeUpdater } from '../plugins/core/NestedLexicalEditor'
@@ -44,7 +43,7 @@ export const GenericDirectiveEditor: React.FC<DirectiveEditorProps> = ({ mdastNo
           block={mdastNode.type === 'containerDirective'}
           getContent={(node) => node.children as PhrasingContent[]}
           getUpdatedMdastNode={(mdastNode, children: any) => {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            // oxlint-disable-next-line typescript/no-unsafe-assignment
             return { ...mdastNode, children }
           }}
         />

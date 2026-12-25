@@ -33,7 +33,7 @@ export default defineConfig({
     }
   ],
   webServer: {
-    command: 'npm run test:browser:serve',
+    command: 'pnpm run test:browser:serve',
     url: `${baseURL}/?story=lexical-compatibility--compatibility&mode=preview`,
     reuseExistingServer: !isCI,
     timeout: 120_000,

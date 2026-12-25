@@ -66,7 +66,7 @@ export function RealmWithPlugins({ children, plugins }: { children: React.ReactN
     return () => {
       disposeRealmSession(realm)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   React.useEffect(() => {

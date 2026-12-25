@@ -75,7 +75,6 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
 
     if (
       prevNode.type === 'mdxJsxTextElement' &&
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       currentNode.type === 'mdxJsxTextElement' &&
       JOINABLE_TAGS.includes((currentNode as unknown as MdxJsxTextElement).name!)
     ) {

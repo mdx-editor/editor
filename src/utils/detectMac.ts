@@ -1,5 +1,5 @@
 /** @internal */
-// eslint-disable-next-line @typescript-eslint/no-deprecated
+// oxlint-disable-next-line typescript/no-deprecated
 export const CAN_USE_DOM: boolean = typeof window !== 'undefined' && typeof window.document.createElement !== 'undefined'
 
 /**

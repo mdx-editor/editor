@@ -1,9 +1,9 @@
-import { $getNodeByKey, AdmonitionKind } from 'lexical'
+import { $getNodeByKey } from 'lexical'
 import React from 'react'
 import { Translation, editorInFocus$, rootEditor$, useTranslation } from '../../core'
 import { Select } from '.././primitives/select'
 import { $isDirectiveNode, DirectiveNode } from '../../directives/DirectiveNode'
-import { ADMONITION_TYPES } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
+import { ADMONITION_TYPES, type AdmonitionKind } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import { useCellValues } from '@mdxeditor/gurx'
 
 export function admonitionLabelsMap(t: Translation): Record<(typeof ADMONITION_TYPES)[number], string> {

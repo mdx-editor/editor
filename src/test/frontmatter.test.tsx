@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { $selectAll, COPY_COMMAND, getNearestEditorFromDOMNode, SKIP_DOM_SELECTION_TAG } from 'lexical'
 import YamlParser from 'js-yaml'
 import { usePublisher } from '@mdxeditor/gurx'

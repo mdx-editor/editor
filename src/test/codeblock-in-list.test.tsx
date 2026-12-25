@@ -3,14 +3,14 @@ import { $createParagraphNode, $createTextNode, $getRoot, createEditor, Paragrap
 import { $createLinkNode, LinkNode } from '@lexical/link'
 import { $createListItemNode, $createListNode, ListItemNode, ListNode, registerList } from '@lexical/list'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MDXEditor, type CodeBlockEditorDescriptor, type MDXEditorMethods } from '../'
 import { codeBlockPlugin } from '../plugins/codeblock'
 import { $createCodeBlockNode, CodeBlockNode } from '../plugins/codeblock/CodeBlockNode'
 import { $insertDecoratorNodeAtSelection } from '../plugins/core'
 import { listsPlugin } from '../plugins/lists'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const anyCodeBlockDescriptor: CodeBlockEditorDescriptor = {

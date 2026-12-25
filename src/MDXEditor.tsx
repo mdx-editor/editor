@@ -115,7 +115,6 @@ const defaultIconComponentFor = (name: IconKey) => {
   return defaultSvgIcons[name]
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function defaultTranslation(key: string, defaultValue: string, interpolations = {}) {
   let value = defaultValue
   for (const [k, v] of Object.entries(interpolations)) {

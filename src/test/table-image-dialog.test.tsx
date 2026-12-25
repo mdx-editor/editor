@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, afterEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi, type Mock } from 'vite-plus/test'
 import { $getRoot, getNearestEditorFromDOMNode } from 'lexical'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -68,7 +68,7 @@ async function focusCell(cell: HTMLElement) {
 
 async function setup(initialMarkdown = markdown, imageUploadHandler: ImageUploadHandler = null) {
   const ref = React.createRef<MDXEditorMethods>()
-  const onChange = vi.fn<[string, boolean], undefined>()
+  const onChange = vi.fn<(markdown: string, initial: boolean) => undefined>()
   const rendered = render(
     <MDXEditor
       ref={ref}
@@ -126,7 +126,11 @@ async function insertFromDialog() {
   })
 }
 
-function expectSaved(ref: React.RefObject<MDXEditorMethods | null>, onChange: Mock<[string, boolean], undefined>, src = imageUrl) {
+function expectSaved(
+  ref: React.RefObject<MDXEditorMethods | null>,
+  onChange: Mock<(markdown: string, initial: boolean) => undefined>,
+  src = imageUrl
+) {
   expect(ref.current?.getMarkdown()).toContain(src)
   expect(onChange.mock.calls.some(([value]) => value.includes(src))).toBe(true)
 }
@@ -353,7 +357,7 @@ describe('table image dialog persistence', () => {
   })
   it('synchronizes images inside a nested directive editor', async () => {
     const ref = React.createRef<MDXEditorMethods>()
-    const onChange = vi.fn<[string, boolean], undefined>()
+    const onChange = vi.fn<(markdown: string, initial: boolean) => undefined>()
     const { container } = render(
       <MDXEditor
         ref={ref}

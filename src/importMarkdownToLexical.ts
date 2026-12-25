@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { ElementNode, LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { fromMarkdown, type Extension as FromMarkdownExtension } from 'mdast-util-from-markdown'

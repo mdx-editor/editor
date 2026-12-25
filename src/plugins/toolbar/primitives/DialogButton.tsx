@@ -129,15 +129,15 @@ const DialogForm: React.FC<{
     [isOpen, items, onSubmitCallback]
   )
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const downshiftInputProps = getInputProps()
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const inputProps = {
     ...downshiftInputProps,
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
       onKeyDownEH(e)
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call
       downshiftInputProps.onKeyDown(e)
     }
   }

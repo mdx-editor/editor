@@ -84,7 +84,7 @@ export const DiffViewer: React.FC = () => {
       cmMergeViewRef.current?.destroy()
       cmMergeViewRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [onUpdate, cmExtensions])
 
   return <div ref={elRef} className="mdxeditor-diff-editor" />

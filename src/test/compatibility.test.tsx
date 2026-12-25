@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { LexicalCompatibilityHarness } from './fixtures/LexicalCompatibilityHarness'
 import { alternateCompatibilityMarkdown, compatibilityMarkdown035, maxLengthInitialMarkdown } from './fixtures/lexicalCompatibility'
 

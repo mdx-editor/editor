@@ -3,7 +3,7 @@ import { useCellValue, usePublisher } from '@mdxeditor/gurx'
 import { $createParagraphNode } from 'lexical'
 import React, { JSX } from 'react'
 import { BlockType, activePlugins$, convertSelectionToNode$, currentBlockType$, useTranslation } from '../../core'
-import { allowedHeadingLevels$ } from '../../headings'
+import { allowedHeadingLevels$, type HEADING_LEVEL } from '../../headings'
 import { Select } from '.././primitives/select'
 
 /**
@@ -12,16 +12,22 @@ import { Select } from '.././primitives/select'
  * @group Toolbar Components
  */
 export const BlockTypeSelect = () => {
-  const convertSelectionToNode = usePublisher(convertSelectionToNode$)
-  const currentBlockType = useCellValue(currentBlockType$)
   const activePlugins = useCellValue(activePlugins$)
   const hasQuote = activePlugins.includes('quote')
   const hasHeadings = activePlugins.includes('headings')
-  const t = useTranslation()
+  if (hasHeadings) return <HeadingBlockSelect hasQuote={hasQuote} />
+  return hasQuote ? <BlockSelect hasQuote /> : null
+}
 
-  if (!hasQuote && !hasHeadings) {
-    return null
-  }
+function HeadingBlockSelect({ hasQuote }: { hasQuote: boolean }) {
+  const levels = useCellValue(allowedHeadingLevels$)
+  return <BlockSelect hasQuote={hasQuote} levels={levels} />
+}
+
+function BlockSelect({ hasQuote, levels }: { hasQuote: boolean; levels?: readonly HEADING_LEVEL[] }) {
+  const convertSelectionToNode = usePublisher(convertSelectionToNode$)
+  const currentBlockType = useCellValue(currentBlockType$)
+  const t = useTranslation()
   const items: { label: string | JSX.Element; value: BlockType }[] = [
     { label: t('toolbar.blockTypes.paragraph', 'Paragraph'), value: 'paragraph' }
   ]
@@ -30,13 +36,9 @@ export const BlockTypeSelect = () => {
     items.push({ label: t('toolbar.blockTypes.quote', 'Quote'), value: 'quote' })
   }
 
-  if (hasHeadings) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const allowedHeadingLevels = useCellValue(allowedHeadingLevels$)
+  if (levels) {
     items.push(
-      ...allowedHeadingLevels.map(
-        (n) => ({ label: t('toolbar.blockTypes.heading', 'Heading {{level}}', { level: n }), value: `h${n}` }) as const
-      )
+      ...levels.map((n) => ({ label: t('toolbar.blockTypes.heading', 'Heading {{level}}', { level: n }), value: `h${n}` }) as const)
     )
   }
 

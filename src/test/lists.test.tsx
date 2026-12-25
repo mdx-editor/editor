@@ -1,14 +1,14 @@
 import { act, render } from '@testing-library/react'
 import React from 'react'
 import type * as Mdast from 'mdast'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { $createListItemNode, $createListNode } from '@lexical/list'
 import { $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
 import { listsPlugin } from '../plugins/lists'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 function roundTrip(markdown: string) {

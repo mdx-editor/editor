@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
+/* oxlint-disable typescript/no-unsafe-argument */
 import {
   $addUpdateTag,
   $getNodeByKey,
@@ -274,7 +274,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       editor.dispose()
     }
     // The editor owns the complete mount-time plugin/configuration snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   React.useEffect(() => {

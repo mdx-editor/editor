@@ -2,13 +2,13 @@ import { Prec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { GenericJsxEditor, JsxComponentDescriptor, MDXEditor, jsxPlugin } from '../'
 import { codeBlockPlugin } from '../plugins/codeblock'
 import { codeMirrorPlugin } from '../plugins/codemirror'
 import { tablePlugin } from '../plugins/table'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 const jsxComponentDescriptors: JsxComponentDescriptor[] = [

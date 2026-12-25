@@ -13,7 +13,6 @@ import React, { JSX } from 'react'
 import { noop } from '../../utils/fp'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import { TableEditor } from './TableEditor'
-import { TableCell, TableRow } from 'mdast-util-gfm-table/lib'
 
 /**
  * A serialized representation of a {@link TableNode}.
@@ -275,9 +274,9 @@ export function $convertTableElement(element: HTMLElement): DOMConversionOutput 
               value: cell.textContent
             }
           ]
-        } satisfies TableCell
+        } satisfies Mdast.TableCell
       })
-    } satisfies TableRow
+    } satisfies Mdast.TableRow
   })
 
   return {

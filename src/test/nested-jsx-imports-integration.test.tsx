@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it } from 'vite-plus/test'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { $getRoot, $createParagraphNode, $createTextNode, $isElementNode, type LexicalEditor } from 'lexical'
 import { addNestedEditorChild$, addTableCellEditorChild$ } from '../plugins/core'
@@ -14,7 +14,7 @@ import { realmPlugin } from '../RealmWithPlugins'
 import { $createLexicalJsxNode } from '../plugins/jsx/LexicalJsxNode'
 import type { ComponentImport } from '../plugins/jsx/imports'
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+// oxlint-disable-next-line typescript/no-unsafe-member-access
 ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 
 it('imports a JSX component inserted into an admonition at the document root', async () => {

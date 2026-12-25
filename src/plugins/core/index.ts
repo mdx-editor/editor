@@ -256,8 +256,6 @@ const mutableMarkdownSignal$ = Signal<string>((r) => {
   )
 }, true)
 
-// import configuration
-/** @internal */
 /**
  * Contains the currently registered import visitors.
  * @group Core
@@ -635,7 +633,7 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
               shouldOverride = $isDecoratorNode($getRoot().getFirstChild()) || $isDecoratorNode($getRoot().getLastChild())
             })
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+            // oxlint-disable-next-line typescript/no-unnecessary-condition
             if (shouldOverride) {
               event.preventDefault()
               event.stopImmediatePropagation()
@@ -896,7 +894,7 @@ export const insertDecoratorNode$ = Signal<() => DecoratorNode<unknown>>((r) => 
               $insertDecoratorNodeAtSelection(node)
               setTimeout(() => {
                 if ('select' in node && typeof node.select === 'function') {
-                  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+                  // oxlint-disable-next-line typescript/no-unsafe-call
                   node.select()
                 }
               })

@@ -11,38 +11,42 @@ MDXEditor is an open-source React component for rich-text markdown editing built
 - React 18/19 with TypeScript
 - Lexical (Facebook's text editor framework)
 - Gurx (reactive state management library)
-- Vite (build tool)
-- Vitest (testing)
+- pnpm (package management)
+- Vite+ (Vite library builds, Vitest, Oxlint and Oxfmt)
 - Ladle (component development)
 - MDAST (markdown abstract syntax tree)
 
 ## Development Commands
 
+Use the Node version from `.nvmrc` and the pnpm version pinned in `package.json`. Run `pnpm install --frozen-lockfile`. The packed consumer fixtures still use npm.
+
 **Build and development:**
 
 ```bash
-npm run build          # Build the library with Vite
-npm run dev            # Start Ladle dev server (component explorer)
-npm start              # Alias for npm run dev
+pnpm run build          # Build the library with Vite+
+pnpm run dev            # Start Ladle dev server (component explorer)
+pnpm start              # Alias for pnpm run dev
 ```
 
 **Code quality:**
 
 ```bash
-npm run typecheck      # Run TypeScript type checking (no emit)
-npm run lint           # Lint source files with ESLint
+pnpm run typecheck      # Run TypeScript type checking (no emit)
+pnpm run lint           # Lint source files with Oxlint and import checks
+pnpm run format:check  # Check formatting with Oxfmt
+pnpm run format        # Format source with Oxfmt
 ```
 
 **Testing:**
 
 ```bash
-npm test               # Run Vitest in watch mode
-npm run test:once      # Run Vitest once (CI mode)
-npm run test:compat    # Run focused jsdom and three-browser compatibility tests
-npm run test:browser   # Run the complete Playwright browser suite
-npm run test:package   # Verify packed React 18 and React 19 consumers
-npm run test:cross-version # Verify Markdown replay through the legacy package
-npm run test:lexical-versions # Assert the installed Lexical graph is lockstep
+pnpm test               # Run Vite+ Vitest in watch mode
+pnpm run test:once      # Run Vite+ Vitest once (CI mode)
+pnpm run test:compat    # Run focused jsdom and three-browser compatibility tests
+pnpm run test:browser   # Run the complete Playwright browser suite
+pnpm run test:package   # Verify packed React 18 and React 19 consumers
+pnpm run test:cross-version # Verify Markdown replay through the legacy package
+pnpm run test:lexical-versions # Assert the installed Lexical graph is lockstep
 ```
 
 **Tests are located in:** `src/test/**/*.test.{ts,tsx}`
@@ -53,9 +57,9 @@ When running under Codex's managed sandbox on macOS, request elevated execution 
 
 This includes:
 
-- `npm run test:browser`
-- `npm run test:package`
-- `npm run test:cross-version`
+- `pnpm run test:browser`
+- `pnpm run test:package`
+- `pnpm run test:cross-version`
 - direct Playwright commands
 - any other command launching Chromium, Firefox, or WebKit
 
@@ -73,9 +77,9 @@ Keep lint, typecheck, Vitest, builds, and other non-browser commands sandboxed. 
 **Other utilities:**
 
 ```bash
-npm run build:docs:api           # Generate API docs with typedoc
-npm run image-upload-backend     # Start example file upload server on port 65432
-npm run export-icons             # Export icons from Figma
+pnpm run build:docs:api           # Generate API docs with typedoc
+pnpm run image-upload-backend     # Start example file upload server on port 65432
+pnpm run export-icons             # Export icons from Figma
 ```
 
 ## Architecture
@@ -157,7 +161,7 @@ Each plugin typically registers both import and export visitors for its node typ
 
 ### Build Configuration
 
-- **Vite**: Library mode with preserveModules for tree-shaking
+- **Vite+**: Vite library mode with preserveModules for tree-shaking
 - **CSS Modules**: Scoped with camelCaseOnly convention
 - **TypeScript**: Strict mode, path alias `@/*` → `src/*`
 - **SVG**: Loaded as React components via vite-plugin-svgr (replaces black with currentColor)

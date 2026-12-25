@@ -73,7 +73,7 @@ export const DownshiftAutoCompleteWithSuggestions: React.FC<DownshiftAutoComplet
           name={inputName}
           control={control}
           render={({ field }) => {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            // oxlint-disable-next-line typescript/no-unsafe-assignment
             const downshiftSrcProps = getInputProps()
             return (
               <input

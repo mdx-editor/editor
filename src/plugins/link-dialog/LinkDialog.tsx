@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import * as Popover from '@radix-ui/react-popover'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import React from 'react'
@@ -146,7 +143,7 @@ export function LinkEditForm({
 function canCopyToClipboard() {
   if (typeof (window.navigator.clipboard as Clipboard | undefined)?.writeText === 'function') return true
   const doc = document as Partial<Pick<Document, 'execCommand' | 'queryCommandSupported'>>
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  // oxlint-disable-next-line typescript/no-deprecated
   return typeof doc.execCommand === 'function' && doc.queryCommandSupported?.('copy') !== false
 }
 
@@ -180,7 +177,7 @@ function copyWithExecCommand(text: string, container: HTMLElement): boolean {
     textarea.select()
     // iOS ignores select() on readonly fields.
     textarea.setSelectionRange(0, text.length)
-    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    // oxlint-disable-next-line typescript/no-deprecated
     return document.execCommand('copy')
   } catch {
     return false
