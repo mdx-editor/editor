@@ -6,7 +6,7 @@ import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
 import { iconComponentFor$, readOnly$, useTranslation } from '../core'
 
 import { languages } from '@codemirror/language-data'
-import { Annotation, Compartment, EditorState, Extension, Prec, Transaction } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, Extension, Prec, StateEffect, Transaction } from '@codemirror/state'
 import { EditorView, lineNumbers, keymap } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
 import { basicLight } from 'cm6-theme-basic-light'
@@ -77,70 +77,59 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     }
   }, [code, editorViewRef])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const el = elRef.current!
     let disposed = false
-    let unbind: (() => void) | undefined
-    void (async () => {
-      const extensions = [
-        basicSetup,
-        boundaryKeys,
-        basicLight,
-        lineNumbers(),
-        keymap.of([indentWithTab]),
-        EditorView.lineWrapping,
-        EditorView.updateListener.of(({ state, docChanged, transactions }) => {
-          if (docChanged && !transactions.some((transaction) => transaction.annotation(fromLexical))) {
-            setCodeRef.current(state.doc.toString())
-          }
-        }),
-        EditorView.domEventHandlers({
-          focus: () => {
-            parentEditor.update(() => {
-              $setSelection(null)
-            })
-          }
-        })
-      ]
-
-      if (language !== '') {
-        if (providedSupport) {
-          extensions.push(providedSupport)
-        } else if (autoLoadLanguageSupport) {
-          const languageData = languages.find((l) => {
-            return l.name === language || l.alias.includes(language) || l.extensions.includes(language)
-          })
-          if (languageData) {
-            try {
-              const languageSupport = await languageData.load()
-              extensions.push(languageSupport.extension)
-            } catch (_e) {
-              console.warn('failed to load language support for', language)
-            }
-          }
+    const extensions = [
+      basicSetup,
+      boundaryKeys,
+      basicLight,
+      lineNumbers(),
+      keymap.of([indentWithTab]),
+      EditorView.lineWrapping,
+      EditorView.updateListener.of(({ state, docChanged, transactions }) => {
+        if (docChanged && !transactions.some((transaction) => transaction.annotation(fromLexical))) {
+          setCodeRef.current(state.doc.toString())
         }
-      }
-      // Loading language support can outlive this effect (unmount, language, or
-      // read-only changes). Do not replace a newer view or create an orphaned one.
-      // oxlint-disable-next-line typescript/no-unnecessary-condition -- cleanup may run while awaiting the language loader
-      if (disposed) {
-        return
-      }
-      extensions.push(Prec.lowest(EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })))
-      el.innerHTML = ''
-      extensions.unshift(customExtensions.of(latestExtensions.current))
-      if (readOnly) extensions.unshift(Prec.highest(EditorState.readOnly.of(true)))
-      const view = new EditorView({
-        parent: el,
-        state: EditorState.create({ doc: latestCode.current, extensions })
+      }),
+      EditorView.domEventHandlers({
+        focus: () => {
+          parentEditor.update(() => {
+            $setSelection(null)
+          })
+        }
       })
+    ]
 
-      unbind = bindView(view)
-      el.addEventListener('keydown', stopPropagationHandler)
-    })()
+    if (language && providedSupport) extensions.push(providedSupport)
+    extensions.push(Prec.lowest(EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })))
+    el.innerHTML = ''
+    extensions.unshift(customExtensions.of(latestExtensions.current))
+    if (readOnly) extensions.unshift(Prec.highest(EditorState.readOnly.of(true)))
+    const view = new EditorView({
+      parent: el,
+      state: EditorState.create({ doc: latestCode.current, extensions })
+    })
+
+    const unbind = bindView(view)
+    el.addEventListener('keydown', stopPropagationHandler)
+    // Typing must reach the code block even if syntax highlighting is still downloading.
+    if (language && !providedSupport && autoLoadLanguageSupport) {
+      const languageData = languages.find((l) => l.name === language || l.alias.includes(language) || l.extensions.includes(language))
+      if (languageData) {
+        void languageData.load().then(
+          (support) => {
+            if (!disposed) view.dispatch({ effects: StateEffect.appendConfig.of(support.extension) })
+          },
+          () => {
+            console.warn('failed to load language support for', language)
+          }
+        )
+      }
+    }
     return () => {
       disposed = true
-      unbind?.()
+      unbind()
       el.removeEventListener('keydown', stopPropagationHandler)
     }
   }, [readOnly, language, providedSupport, autoLoadLanguageSupport, t, parentEditor, bindView, boundaryKeys])

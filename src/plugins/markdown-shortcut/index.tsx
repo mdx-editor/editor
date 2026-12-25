@@ -20,7 +20,7 @@ import {
 } from '@lexical/markdown'
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin'
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text'
-import { $getEditor, $getNodeByKey, ElementNode, LexicalNode } from 'lexical'
+import { $getEditor, $getNodeByKey, $onUpdate, ElementNode, LexicalNode } from 'lexical'
 import { useCellValue } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { $createCodeBlockNode, $isCodeBlockNode, CodeBlockNode } from '../codeblock/CodeBlockNode'
@@ -143,16 +143,20 @@ function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: s
       dependencies: [CodeBlockNode],
       replace: (parentNode, _children, match) => {
         const codeBlockNode = $createCodeBlockNode({ code: '', language: match[2] ?? '', meta: '' })
-        // this is necessary for lexical to not complain about lost selection. The selection is really lost, but it will get restored in the setTimeout below
+        // Keep a valid selection until the decorator mounts.
         parentNode.selectPrevious()
         parentNode.replace(codeBlockNode)
         const editor = $getEditor()
         const key = codeBlockNode.getKey()
-        setTimeout(() => {
-          // Adding a paragraph after the last block replaces the node, and only the latest one is mounted.
-          const latest = editor.read(() => $getNodeByKey(key))
-          if ($isCodeBlockNode(latest)) latest.select()
-        }, 80)
+        $onUpdate(() => {
+          const root = editor.getRootElement()
+          // React commits the decorator subscription after Lexical adds the trailing paragraph.
+          queueMicrotask(() => {
+            if (!root || root.ownerDocument.activeElement !== root || !editor.isEditable()) return
+            const latest = editor.read(() => $getNodeByKey(key))
+            if ($isCodeBlockNode(latest)) latest.select()
+          })
+        })
       }
     }
     transformers.push(codeTransformerCopy)

@@ -87,10 +87,10 @@ afterEach(() => {
 })
 
 describe('CodeMirror asynchronous language loading', () => {
-  it('does not create an editor after its code block is unmounted', async () => {
+  it('disposes the immediate editor even when its language is still loading', async () => {
     const first = deferredSupport()
     loaders.first.mockReturnValue(first.promise)
-    const { unmount, created } = renderCodeBlock()
+    const { unmount, created, destroyed } = renderCodeBlock()
     expect(loaders.first).toHaveBeenCalledOnce()
     unmount()
 
@@ -99,7 +99,8 @@ describe('CodeMirror asynchronous language loading', () => {
       await first.promise
     })
 
-    expect(created).toHaveLength(0)
+    expect(created).toHaveLength(1)
+    expect(destroyed).toEqual(created)
   })
 
   it('does not replace the current editor when an older language finishes loading last', async () => {
@@ -112,25 +113,26 @@ describe('CodeMirror asynchronous language loading', () => {
     expect(loaders.second).toHaveBeenCalledOnce()
 
     await act(async () => {
-      second.resolve({ extension: [] })
+      second.resolve({ extension: EditorView.contentAttributes.of({ 'data-loaded': 'second' }) })
       await second.promise
     })
-    expect(created).toHaveLength(1)
-    const currentView = created[0]
+    expect(created).toHaveLength(2)
+    const currentView = created[1]
     act(() => {
       currentView.dispatch({ changes: { from: 0, to: currentView.state.doc.length, insert: 'newer edits' } })
     })
 
     await act(async () => {
-      first.resolve({ extension: [] })
+      first.resolve({ extension: EditorView.contentAttributes.of({ 'data-loaded': 'first' }) })
       await first.promise
     })
 
-    expect(created).toHaveLength(1)
+    expect(created).toHaveLength(2)
+    expect(currentView.contentDOM.dataset.loaded).toBe('second')
     expect(container.querySelector('.cm-editor')).toBe(currentView.dom)
     expect(currentView.state.doc.toString()).toBe('newer edits')
     unmount()
-    expect(destroyed).toEqual([currentView])
+    expect(destroyed).toEqual(created)
   })
 
   it('does not create a fallback editor when a language load rejects after unmount', async () => {
@@ -146,7 +148,7 @@ describe('CodeMirror asynchronous language loading', () => {
     })
 
     expect(warning).toHaveBeenCalledWith('failed to load language support for', 'first')
-    expect(created).toHaveLength(0)
+    expect(created).toHaveLength(1)
   })
 })
 
@@ -245,7 +247,7 @@ it('adds, replaces and removes extensions without replacing the document or sele
   }
 })
 
-it.each([false, true])('honors a pending focus request unless focus moved elsewhere (moved=%s)', async (moved) => {
+it.each([false, true])('accepts input before the language loads and respects later focus changes (moved=%s)', async (moved) => {
   const first = deferredSupport()
   loaders.first.mockReturnValue(first.promise)
   const { editor, created, focused, container } = renderCodeBlock()
@@ -256,13 +258,17 @@ it.each([false, true])('honors a pending focus request unless focus moved elsewh
       node.select()
     })
   })
-  expect(focused()).not.toBe('codeblock')
+  expect(focused()).toBe('codeblock')
+  act(() => {
+    created[0].dispatch({ changes: { from: 0, insert: 'typed ' } })
+  })
   const other = container.querySelector('button')!
   if (moved) other.focus()
   await act(async () => {
     first.resolve({ extension: [] })
     await first.promise
   })
+  expect(created[0].state.doc.toString()).toBe('typed original code')
   expect(created[0].hasFocus).toBe(!moved)
   if (moved) expect(other).toHaveFocus()
   else expect(focused()).toBe('codeblock')
