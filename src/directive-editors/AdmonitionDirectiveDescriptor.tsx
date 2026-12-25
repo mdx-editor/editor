@@ -36,7 +36,7 @@ export const AdmonitionDirectiveDescriptor: DirectiveDescriptor = {
         <NestedLexicalEditor<ContainerDirective>
           block
           getContent={(node) => node.children}
-          getUpdatedMdastNode={(mdastNode, children: any) => ({ ...mdastNode, children })}
+          getUpdatedMdastNode={(node, children: any) => ({ ...node, children })}
         />
       </div>
     )

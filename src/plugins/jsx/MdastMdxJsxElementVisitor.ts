@@ -9,8 +9,8 @@ export const MdastMdxJsxElementVisitor: MdastImportVisitor<MdxJsxTextElement | M
   testNode: (node, { jsxComponentDescriptors }) => {
     if (node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement') {
       const descriptor =
-        jsxComponentDescriptors.find((descriptor) => descriptor.name === node.name) ??
-        jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+        jsxComponentDescriptors.find((candidate) => candidate.name === node.name) ??
+        jsxComponentDescriptors.find((candidate) => candidate.name === '*')
       return descriptor !== undefined
     }
     return false

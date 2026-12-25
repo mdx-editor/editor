@@ -31,7 +31,18 @@ export default defineConfig({
     plugins: ['typescript', 'react', 'import', 'oxc', 'unicorn'],
     options: { typeAware: true },
     categories: { correctness: 'error', suspicious: 'warn', perf: 'warn' },
+    overrides: [
+      {
+        files: ['src/examples/**'],
+        rules: {
+          'no-console': 'off',
+          'react/no-unstable-nested-components': ['warn', { allowAsProps: true }]
+        }
+      }
+    ],
     rules: {
+      // Lexical uses double underscores for node fields and a leading underscore for internal editor references.
+      'no-underscore-dangle': 'off',
       'react/jsx-no-comment-textnodes': 'error',
       'react/jsx-no-target-blank': 'error',
       'react/no-unescaped-entities': 'error',

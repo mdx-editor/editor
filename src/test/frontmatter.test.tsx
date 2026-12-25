@@ -9,11 +9,11 @@ import { FrontmatterEditorProps, frontmatterDialogOpen$, frontmatterPlugin } fro
 import { toolbarPlugin } from '../plugins/toolbar'
 
 function OpenFrontmatter() {
-  const open = usePublisher(frontmatterDialogOpen$)
+  const openDialog = usePublisher(frontmatterDialogOpen$)
   return (
     <button
       onClick={() => {
-        open(true)
+        openDialog(true)
       }}
     >
       Open frontmatter

@@ -106,7 +106,7 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
 
       updateMdastNode({ attributes: updatedAttributes })
     },
-    [mdastNode, updateMdastNode, descriptor]
+    [updateMdastNode, descriptor]
   )
 
   const PropertyEditorComponent = PropertyEditor ?? PropertyPopover
@@ -125,8 +125,8 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
         <NestedLexicalEditor<MdxJsxTextElement | MdxJsxFlowElement>
           block={mdastNode.type === 'mdxJsxFlowElement'}
           getContent={(node) => node.children as PhrasingContent[]}
-          getUpdatedMdastNode={(mdastNode, children) => {
-            return { ...mdastNode, children } as any
+          getUpdatedMdastNode={(node, children) => {
+            return { ...node, children } as any
           }}
         />
       ) : (

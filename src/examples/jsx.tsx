@@ -328,7 +328,7 @@ const htmlTagNameDescriptors: JsxComponentDescriptor[] = [
 ]
 
 export const HtmlTagNames = () => {
-  const markdown = `Known jsx component with name of HTML tag:
+  const initialMarkdown = `Known jsx component with name of HTML tag:
 
 <Section>Section content</Section>
 
@@ -336,7 +336,7 @@ Unknown jsx component with name of HTML tag:
 
 <Button>Click me</Button>
 `
-  return <MDXEditor markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: htmlTagNameDescriptors })]} />
+  return <MDXEditor markdown={initialMarkdown} plugins={[jsxPlugin({ jsxComponentDescriptors: htmlTagNameDescriptors })]} />
 }
 
 function InsertZazz() {

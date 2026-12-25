@@ -19,7 +19,7 @@
     "start": "pnpm run dev",
     "dev": "ladle dev",
     "typecheck": "tsc --noEmit",
-    "lint": "vp lint src --type-aware && node scripts/check-imports.mjs",
+    "lint": "node scripts/check-imports.mjs && vp lint src --type-aware",
     "test": "vp test watch",
     "test:once": "vp test run",
     "test:compat:unit": "vp test run src/test/compatibility.test.tsx",

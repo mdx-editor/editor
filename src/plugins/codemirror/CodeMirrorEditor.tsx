@@ -125,9 +125,9 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
         <Select
           disabled={readOnly}
           value={selectValue}
-          onChange={(language) => {
+          onChange={(nextLanguage) => {
             parentEditor.update(() => {
-              lexicalNode.setLanguage(language === EMPTY_VALUE ? '' : language)
+              lexicalNode.setLanguage(nextLanguage === EMPTY_VALUE ? '' : nextLanguage)
               setTimeout(() => {
                 parentEditor.update(() => {
                   lexicalNode.getLatest().select()

@@ -468,7 +468,7 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
 
   React.useEffect(() => {
-    const editor = createExtensionEditor({
+    const cellEditor = createExtensionEditor({
       name: '@mdxeditor/table-cell',
       nodes: usedLexicalNodes,
       namespace: 'TableCellEditor',
@@ -486,9 +486,9 @@ const CellEditor: React.FC<CellProps> = ({ focus, setActiveCell, parentEditor, l
         })
       }
     })
-    setEditor(editor)
+    setEditor(cellEditor)
     return () => {
-      editor.dispose()
+      cellEditor.dispose()
     }
     // The editor owns the complete mount-time plugin/configuration snapshot.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -747,18 +747,18 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   )
 
   const deleteColumnAt = React.useCallback(
-    (colIndex: number) => {
+    (column: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteColumnAt(colIndex)
+        $getTableNodeByKey(tableKey)?.deleteColumnAt(column)
       })
     },
     [parentEditor, tableKey]
   )
 
   const setColumnAlign = React.useCallback(
-    (colIndex: number, align: Mdast.AlignType) => {
+    (column: number, alignment: Mdast.AlignType) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.setColumnAlign(colIndex, align)
+        $getTableNodeByKey(tableKey)?.setColumnAlign(column, alignment)
       })
     },
     [parentEditor, tableKey]
@@ -849,7 +849,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
   )
 
   const insertRowAt = React.useCallback(
-    (rowIndex: number) => {
+    (row: number) => {
       let inserted = false
       parentEditor.update(
         () => {
@@ -857,13 +857,13 @@ const RowEditor: React.FC<RowEditorProps> = ({
           if (!currentTable) {
             return
           }
-          currentTable.insertRowAt(rowIndex)
+          currentTable.insertRowAt(row)
           inserted = true
         },
         {
           onUpdate: () => {
             if (inserted) {
-              setActiveCellWithBoundaries([0, rowIndex])
+              setActiveCellWithBoundaries([0, row])
             }
           }
         }
@@ -873,9 +873,9 @@ const RowEditor: React.FC<RowEditorProps> = ({
   )
 
   const deleteRowAt = React.useCallback(
-    (rowIndex: number) => {
+    (row: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteRowAt(rowIndex)
+        $getTableNodeByKey(tableKey)?.deleteRowAt(row)
       })
     },
     [parentEditor, tableKey]

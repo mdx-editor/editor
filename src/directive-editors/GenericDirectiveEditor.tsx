@@ -42,9 +42,9 @@ export const GenericDirectiveEditor: React.FC<DirectiveEditorProps> = ({ mdastNo
         <NestedLexicalEditor<Directives>
           block={mdastNode.type === 'containerDirective'}
           getContent={(node) => node.children as PhrasingContent[]}
-          getUpdatedMdastNode={(mdastNode, children: any) => {
+          getUpdatedMdastNode={(node, children: any) => {
             // oxlint-disable-next-line typescript/no-unsafe-assignment
-            return { ...mdastNode, children }
+            return { ...node, children }
           }}
         />
       ) : (

@@ -231,7 +231,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     if (!rootEditor) {
       return
     }
-    const editor = createExtensionEditor({
+    const nestedEditor = createExtensionEditor({
       name: '@mdxeditor/nested',
       nodes: usedLexicalNodes,
       theme: lexicalTheme,
@@ -263,15 +263,15 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         })
       }
     })
-    setEditor(editor)
+    setEditor(nestedEditor)
     return () => {
-      if (realm.getValue(editorInFocus$)?.editorRef === editor) {
+      if (realm.getValue(editorInFocus$)?.editorRef === nestedEditor) {
         setEditorInFocus(null)
       }
-      if (realm.getValue(activeEditor$) === editor) {
+      if (realm.getValue(activeEditor$) === nestedEditor) {
         realm.pub(activeEditor$, rootEditor)
       }
-      editor.dispose()
+      nestedEditor.dispose()
     }
     // The editor owns the complete mount-time plugin/configuration snapshot.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -302,8 +302,8 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
           jsxIsAvailable,
           addImportStatements: false
         })
-        const content: Mdast.RootContent[] = block ? mdast.children : (mdast.children[0] as Mdast.Paragraph)!.children
-        const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode) as any, content as any)
+        const updatedContent: Mdast.RootContent[] = block ? mdast.children : (mdast.children[0] as Mdast.Paragraph)!.children
+        const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode) as any, updatedContent as any)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
           return ($getNodeByKey(lexicalNode.getKey()) as DirectiveNode | LexicalJsxNode | null)?.getMdastNode()
         })
@@ -361,8 +361,8 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       ),
       editor.registerCommand(
         KEY_BACKSPACE_COMMAND,
-        (_, editor) => {
-          const editorElement = editor.getRootElement()
+        (_, commandEditor) => {
+          const editorElement = commandEditor.getRootElement()
           // the innerText here is actually the text before backspace takes effect.
           if (editorElement?.innerText === '\n') {
             removeNode()

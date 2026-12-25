@@ -49,8 +49,8 @@ const MarkdownShortcuts: React.FC<{ excludeLists?: boolean }> = ({ excludeLists 
   // headingsPlugin republishes its levels on every editor render, usually as a new array with the same contents.
   const headingLevelsKey = allowedHeadingLevels.join()
   const transformers = React.useMemo(() => {
-    const transformers = pickTransformersForActivePlugins(pluginIds, pluginIds.includes('headings') ? allowedHeadingLevels : [])
-    return excludeLists ? transformers.filter((t) => !LIST_TRANSFORMERS.has(t)) : transformers
+    const activeTransformers = pickTransformersForActivePlugins(pluginIds, pluginIds.includes('headings') ? allowedHeadingLevels : [])
+    return excludeLists ? activeTransformers.filter((t) => !LIST_TRANSFORMERS.has(t)) : activeTransformers
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- headingLevelsKey stands in for allowedHeadingLevels
   }, [pluginIds, headingLevelsKey, excludeLists])
   return <MarkdownShortcutPlugin transformers={transformers} />

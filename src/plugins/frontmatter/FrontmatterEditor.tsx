@@ -62,7 +62,10 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
       // The form library clones defaults recursively; recursive aliases cannot
       // safely become form values. Leave their original source untouched.
       JSON.stringify(value)
-      return { yamlConfig: Object.entries(value as Record<string, unknown>).map(([key, value]) => ({ key, value })), invalid: false }
+      return {
+        yamlConfig: Object.entries(value as Record<string, unknown>).map(([key, entryValue]) => ({ key, value: entryValue })),
+        invalid: false
+      }
     } catch {
       return { yamlConfig: [], invalid: true }
     }
@@ -99,9 +102,9 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
         setFrontmatterDialogOpen(false)
         return
       }
-      const yaml = Object.fromEntries(updatedConfig.filter(({ key }) => key).map(({ key, value }) => [key, value] as const))
+      const updatedYaml = Object.fromEntries(updatedConfig.filter(({ key }) => key).map(({ key, value }) => [key, value] as const))
       // Strip only the serializer's final newline; more would cut a `|+` block scalar's content.
-      onChange(YamlParser.dump(yaml, options).replace(/\n$/, ''))
+      onChange(YamlParser.dump(updatedYaml, options).replace(/\n$/, ''))
       setFrontmatterDialogOpen(false)
     },
     [onChange, setFrontmatterDialogOpen, removeFrontmatter, yamlConfig, readOnly, invalid]

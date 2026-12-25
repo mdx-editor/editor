@@ -512,7 +512,10 @@ export function Appender<T>(cell$: NodeRef<T[]>, init?: (r: Realm, sig$: NodeRef
 
       for (const v of newValue) {
         if (!values.includes(v)) {
-          result = [...result, v]
+          if (result === values) {
+            result = values.slice()
+          }
+          result.push(v)
         }
       }
       return result

@@ -306,9 +306,9 @@ export const ConditionalContents: React.FC<{
 }> = ({ options }) => {
   const editorInFocus = useCellValue(editorInFocus$)
   const contents = React.useMemo(() => {
-    const option = options.find((option) => {
-      if (isConditionalContentsOption(option)) {
-        if (option.when(editorInFocus)) {
+    const option = options.find((candidate) => {
+      if (isConditionalContentsOption(candidate)) {
+        if (candidate.when(editorInFocus)) {
           return true
         }
       } else {

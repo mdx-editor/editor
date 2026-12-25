@@ -38,10 +38,10 @@ export function Example() {
     if (el !== null) {
       cmMergeViewRef.current = new MergeView({
         renderRevertControl: () => {
-          const el = document.createElement('button')
-          el.classList.add('cm-merge-revert')
-          el.appendChild(document.createTextNode('\u2B95'))
-          return el
+          const button = document.createElement('button')
+          button.classList.add('cm-merge-revert')
+          button.appendChild(document.createTextNode('\u2B95'))
+          return button
         },
         parent: el,
         orientation: 'a-b',

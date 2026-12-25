@@ -177,11 +177,11 @@ export function exportLexicalTreeToMdast({
   }
 
   function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent | null, usedVisitors: Set<number> | null = null) {
-    const visitor = visitors.find((visitor, index) => {
+    const visitor = visitors.find((candidate, index) => {
       if (usedVisitors?.has(index)) {
         return false
       }
-      return visitor.testLexicalNode?.(lexicalNode)
+      return candidate.testLexicalNode?.(lexicalNode)
     })
     if (!visitor) {
       throw new Error(`no lexical visitor found for ${lexicalNode.getType()}`, {
@@ -238,8 +238,8 @@ export function exportLexicalTreeToMdast({
     const registerNestedComponents = (node: Mdast.Nodes) => {
       if ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name !== null) {
         const descriptor =
-          jsxComponentDescriptors.find((descriptor) => descriptor.name === node.name) ??
-          jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+          jsxComponentDescriptors.find((candidate) => candidate.name === node.name) ??
+          jsxComponentDescriptors.find((candidate) => candidate.name === '*')
         if (descriptor?.source || getComponentImport(node)) {
           registerReferredComponent(node.name, getComponentImport(node))
         }
@@ -269,9 +269,9 @@ export function exportLexicalTreeToMdast({
       continue
     }
     const descriptor =
-      jsxComponentDescriptors.find((descriptor) => descriptor.name === componentName) ??
+      jsxComponentDescriptors.find((candidate) => candidate.name === componentName) ??
       original ??
-      jsxComponentDescriptors.find((descriptor) => descriptor.name === '*')
+      jsxComponentDescriptors.find((candidate) => candidate.name === '*')
     if (!descriptor) {
       throw new Error(`Component ${componentName} is used but not imported`)
     }

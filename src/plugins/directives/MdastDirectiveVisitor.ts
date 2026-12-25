@@ -19,7 +19,7 @@ export const MdastDirectiveVisitor: (escapeUnknownTextDirectives?: boolean) => M
 ) => ({
   testNode: (node, { directiveDescriptors }) => {
     if (isMdastDirectivesNode(node)) {
-      const descriptor = directiveDescriptors.find((descriptor) => descriptor.testNode(node))
+      const descriptor = directiveDescriptors.find((candidate) => candidate.testNode(node))
       if (escapeUnknownTextDirectives && !descriptor && node.type === 'textDirective') {
         return true
       }

@@ -11,6 +11,7 @@ import { TooltipWrap } from './TooltipWrap'
 import { useCellValue, useCellValues } from '@mdxeditor/gurx'
 
 const MAX_SUGGESTIONS = 20
+const EMPTY_SUGGESTIONS: string[] = []
 
 /**
  * Use this primitive to create a toolbar button that opens a dialog with a text input, autocomplete suggestions, and a submit button.
@@ -48,41 +49,46 @@ export const DialogButton = React.forwardRef<
      */
     submitButtonTitle: string
   }
->(({ autocompleteSuggestions = [], submitButtonTitle, dialogInputPlaceholder, onSubmit, tooltipTitle, buttonContent }, forwardedRef) => {
-  const [editorRootElementRef, readOnly] = useCellValues(editorRootElementRef$, readOnly$)
-  const [open, setOpen] = React.useState(false)
+>(
+  (
+    { autocompleteSuggestions = EMPTY_SUGGESTIONS, submitButtonTitle, dialogInputPlaceholder, onSubmit, tooltipTitle, buttonContent },
+    forwardedRef
+  ) => {
+    const [editorRootElementRef, readOnly] = useCellValues(editorRootElementRef$, readOnly$)
+    const [open, setOpen] = React.useState(false)
 
-  const onSubmitCallback = React.useCallback(
-    (value: string) => {
-      onSubmit(value)
-      setOpen(false)
-    },
-    [onSubmit]
-  )
+    const onSubmitCallback = React.useCallback(
+      (value: string) => {
+        onSubmit(value)
+        setOpen(false)
+      },
+      [onSubmit]
+    )
 
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        <RadixToolbar.Button aria-label={tooltipTitle} className={styles.toolbarButton} ref={forwardedRef} disabled={readOnly}>
-          <TooltipWrap title={tooltipTitle}>{buttonContent}</TooltipWrap>
-        </RadixToolbar.Button>
-      </Dialog.Trigger>
-      <Dialog.Portal container={editorRootElementRef?.current}>
-        <Dialog.Overlay className={styles.dialogOverlay} />
-        <Dialog.Content className={styles.dialogContent}>
-          <Dialog.Title className={styles.visuallyHidden}>{tooltipTitle}</Dialog.Title>
-          <Dialog.Description className={styles.visuallyHidden}>{dialogInputPlaceholder}</Dialog.Description>
-          <DialogForm
-            submitButtonTitle={submitButtonTitle}
-            autocompleteSuggestions={autocompleteSuggestions}
-            onSubmitCallback={onSubmitCallback}
-            dialogInputPlaceholder={dialogInputPlaceholder}
-          />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  )
-})
+    return (
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Trigger asChild>
+          <RadixToolbar.Button aria-label={tooltipTitle} className={styles.toolbarButton} ref={forwardedRef} disabled={readOnly}>
+            <TooltipWrap title={tooltipTitle}>{buttonContent}</TooltipWrap>
+          </RadixToolbar.Button>
+        </Dialog.Trigger>
+        <Dialog.Portal container={editorRootElementRef?.current}>
+          <Dialog.Overlay className={styles.dialogOverlay} />
+          <Dialog.Content className={styles.dialogContent}>
+            <Dialog.Title className={styles.visuallyHidden}>{tooltipTitle}</Dialog.Title>
+            <Dialog.Description className={styles.visuallyHidden}>{dialogInputPlaceholder}</Dialog.Description>
+            <DialogForm
+              submitButtonTitle={submitButtonTitle}
+              autocompleteSuggestions={autocompleteSuggestions}
+              onSubmitCallback={onSubmitCallback}
+              dialogInputPlaceholder={dialogInputPlaceholder}
+            />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    )
+  }
+)
 
 const DialogForm: React.FC<{
   submitButtonTitle: string

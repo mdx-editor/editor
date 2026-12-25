@@ -4,6 +4,8 @@ import { SingleChoiceToggleGroup } from '.././primitives/toolbar'
 import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 import { editorInTable$, iconComponentFor$, useTranslation } from '../../core'
 
+const DEFAULT_OPTIONS: (keyof typeof ICON_NAME_MAP)[] = ['bullet', 'number', 'check']
+
 const ICON_NAME_MAP = {
   bullet: 'format_list_bulleted',
   number: 'format_list_numbered',
@@ -17,7 +19,7 @@ const ICON_NAME_MAP = {
  * @group Toolbar Components
  * @param options - The list types that the user can toggle between. Defaults to `['bullet', 'number', 'check']`.
  */
-export const ListsToggle: React.FC<{ options?: ('bullet' | 'number' | 'check')[] }> = ({ options = ['bullet', 'number', 'check'] }) => {
+export const ListsToggle: React.FC<{ options?: ('bullet' | 'number' | 'check')[] }> = ({ options = DEFAULT_OPTIONS }) => {
   const [currentListType, iconComponentFor, inTable] = useCellValues(currentListType$, iconComponentFor$, editorInTable$)
   const applyListType = usePublisher(applyListType$)
   const t = useTranslation()

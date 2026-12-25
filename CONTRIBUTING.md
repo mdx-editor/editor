@@ -31,7 +31,7 @@ This starts Ladle on <http://localhost:61000> where you can browse and test the 
 - `pnpm run format:check` - Check source formatting with Oxfmt
 - `pnpm run format` - Format source with Oxfmt
 
-Lint errors and formatting differences fail CI. Warnings are advisory. Oxlint handles JSX references and unused variables together. Its core rules cover empty functions, array constructors, unused expressions and useless constructors. TypeScript rejects legacy octal literals. React lifecycle checks and type-aware deprecation checks cover deprecated APIs, but cannot flag every historical React API accessed through untyped values. The manifest check catches undeclared imports even when they resolve locally.
+Lint errors and formatting differences fail CI. Run `pnpm run lint` locally to see advisory warnings. CI uses `--quiet` to annotate only errors. Oxlint handles JSX references and unused variables together. Its core rules cover empty functions, array constructors, unused expressions and useless constructors. TypeScript rejects legacy octal literals. React lifecycle checks and type-aware deprecation checks cover deprecated APIs, but cannot flag every historical React API accessed through untyped values. The manifest check catches undeclared imports even when they resolve locally.
 
 The build uses TypeScript 7 throughout. `vp build` emits JavaScript and CSS, then `vp pack` bundles declarations with `tsgo`. API docs use the pinned `typedoc-ts7` fork under the `typedoc` alias for Markdown plugin compatibility. Revisit the alias when [upstream TypeDoc supports TypeScript 7](https://github.com/TypeStrong/typedoc/issues/3098).
 
