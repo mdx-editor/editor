@@ -11,15 +11,24 @@ import {
   rootEditor$
 } from '../core'
 import { Action, Cell, withLatestFrom } from '@mdxeditor/gurx'
+import { $getClipboardDataFromSelection, copyToClipboard, setLexicalClipboardDataTransfer } from '@lexical/clipboard'
+import { mergeRegister, objectKlassEquals } from '@lexical/utils'
 import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  $setSelection,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_LOW,
+  COPY_COMMAND,
+  CUT_COMMAND,
   ElementNode,
+  getDOMSelectionPoints,
+  isSelectionWithinEditor,
   KEY_DOWN_COMMAND,
-  LexicalEditor
+  LexicalEditor,
+  PASTE_COMMAND
 } from 'lexical'
 import { frontmatterFromMarkdown, frontmatterToMarkdown } from 'mdast-util-frontmatter'
 import { frontmatter } from 'micromark-extension-frontmatter'
@@ -93,6 +102,59 @@ export const hasFrontmatter$ = Cell(false, (r) => {
   })
 })
 
+function registerFrontmatterClipboard(editor: LexicalEditor) {
+  function $bodySelection(activeEditor: LexicalEditor) {
+    if (activeEditor !== editor) return null
+    const selection = $getSelection()
+    const root = $getRoot()
+    if (!$isRangeSelection(selection) || selection.isCollapsed() || !$isFrontmatterNode(root.getFirstChild())) return null
+
+    const backward = selection.isBackward()
+    const start = backward ? selection.focus : selection.anchor
+    if (start.key !== root.getKey() || start.offset !== 0) return null
+
+    // Leave the actual selection intact on copy, including for getSelectionMarkdown().
+    const body = selection.clone()
+    const bodyStart = backward ? body.focus : body.anchor
+    bodyStart.set(root.getKey(), 1, 'element')
+    return body
+  }
+
+  function $restrictToBody(_event: unknown, activeEditor: LexicalEditor) {
+    // Let Lexical handle cut and paste, but keep the metadata out of the replaced range.
+    const body = $bodySelection(activeEditor)
+    if (body) $setSelection(body)
+    return false
+  }
+
+  return mergeRegister(
+    editor.registerCommand(
+      COPY_COMMAND,
+      (event, activeEditor) => {
+        const body = $bodySelection(activeEditor)
+        if (!body) return false
+        if (!objectKlassEquals(event, ClipboardEvent)) {
+          // Lexical's temporary copy listener runs before this handler and otherwise reads the full selection.
+          void copyToClipboard(editor, null, $getClipboardDataFromSelection(body))
+          return true
+        }
+        if (!event.clipboardData) return false
+        const root = editor.getRootElement()
+        const selection = root?.ownerDocument.getSelection()
+        if (!selection) return false
+        const { anchorNode, focusNode } = getDOMSelectionPoints(selection, root)
+        if (anchorNode && focusNode && !isSelectionWithinEditor(editor, anchorNode, focusNode)) return false
+        event.preventDefault()
+        setLexicalClipboardDataTransfer(event.clipboardData, $getClipboardDataFromSelection(body))
+        return true
+      },
+      COMMAND_PRIORITY_LOW
+    ),
+    editor.registerCommand(CUT_COMMAND, $restrictToBody, COMMAND_PRIORITY_LOW),
+    editor.registerCommand(PASTE_COMMAND, $restrictToBody, COMMAND_PRIORITY_LOW)
+  )
+}
+
 /**
  * A plugin that adds support for frontmatter.
  * @group Frontmatter
@@ -102,6 +164,7 @@ export const frontmatterPlugin = realmPlugin<{
   FrontmatterEditor?: ComponentType<FrontmatterEditorProps>
 }>({
   init: (realm, params) => {
+    realm.pub(createRootEditorSubscription$, registerFrontmatterClipboard)
     realm.pubIn({
       [frontmatterEditor$]: params?.FrontmatterEditor ?? FrontmatterEditor,
       [addMdastExtension$]: frontmatterFromMarkdown('yaml'),

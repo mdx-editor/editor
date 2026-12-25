@@ -194,6 +194,51 @@ test('CX-5 carries atomic and custom constructs through the configured exporter'
   expect(markdown).toContain("from './selection-components'")
 })
 
+async function dispatchClipboardEvent(page: Page, type: 'copy' | 'cut' | 'paste') {
+  const editable = page.getByTestId('selection-primary-editor').locator('[contenteditable="true"]').first()
+  return editable.evaluate((root, type) => {
+    const clipboardData = new DataTransfer()
+    if (type === 'paste') clipboardData.setData('text/plain', 'Replacement')
+    const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData })
+    // Firefox drops clipboardData from the event initializer.
+    if (event.clipboardData !== clipboardData) Object.defineProperty(event, 'clipboardData', { value: clipboardData })
+    root.dispatchEvent(event)
+    return {
+      lexical: clipboardData.getData('application/x-lexical-editor'),
+      html: clipboardData.getData('text/html'),
+      text: clipboardData.getData('text/plain')
+    }
+  }, type)
+}
+
+test('copying from the start skips frontmatter without changing the Markdown selection', async ({ page }) => {
+  await selectAll(page, 'selection-primary-editor')
+  const before = await readPrimarySelection(page)
+  expect(before).toContain('fixture: selection')
+
+  const copied = await dispatchClipboardEvent(page, 'copy')
+  expect(copied.lexical).not.toContain('fixture: selection')
+  expect(copied.lexical).toContain('Selection Markdown Fixture')
+  expect(copied.html).toMatch(/^<h1/)
+  expect(copied.text).toMatch(/^Selection Markdown Fixture/)
+  expect(await readPrimarySelection(page)).toBe(before)
+})
+
+test('cutting the body leaves frontmatter in the document and off the clipboard', async ({ page }) => {
+  await selectAll(page, 'selection-primary-editor')
+  const cut = await dispatchClipboardEvent(page, 'cut')
+  expect(cut.lexical).not.toContain('fixture: selection')
+  expect(cut.text).toContain('Selection Markdown Fixture')
+  await expect.poll(() => readPrimaryMarkdown(page)).not.toContain('Selection Markdown Fixture')
+  expect(await readPrimaryMarkdown(page)).toContain('fixture: selection')
+})
+
+test('pasting over a full selection preserves frontmatter without a keyboard event', async ({ page }) => {
+  await selectAll(page, 'selection-primary-editor')
+  await dispatchClipboardEvent(page, 'paste')
+  await expect.poll(() => readPrimaryMarkdown(page)).toBe('---\nfixture: selection\n---\n\nReplacement')
+})
+
 test('CX-5 keeps repeated reads, full Markdown, callbacks, and editor configuration isolated', async ({ page }) => {
   const primaryBefore = await readPrimaryMarkdown(page)
   const primaryChangeCount = await page.getByLabel('Primary change count').textContent()

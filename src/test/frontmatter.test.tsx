@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { $selectAll, COPY_COMMAND, getNearestEditorFromDOMNode, SKIP_DOM_SELECTION_TAG } from 'lexical'
 import YamlParser from 'js-yaml'
 import { usePublisher } from '@mdxeditor/gurx'
 import { MDXEditor, MDXEditorMethods } from '../MDXEditor'
@@ -64,6 +65,48 @@ async function save() {
 function parse(markdown: string) {
   return YamlParser.load(markdown.split('---')[1], { schema: YamlParser.CORE_SCHEMA })
 }
+
+describe('frontmatter clipboard', () => {
+  it.each(['programmatic', 'keyboard', 'empty DOM selection'])('excludes YAML on copy with %s input', (mode) => {
+    const { ref } = setup('title: private')
+    const root = screen.getByRole('textbox', { name: 'editable markdown' })
+    const editor = getNearestEditorFromDOMNode(root)!
+    const data = new Map<string, string>()
+    // jsdom lacks both clipboard events and the execCommand bridge used by Lexical.
+    vi.stubGlobal(
+      'ClipboardEvent',
+      class ClipboardEvent extends Event {
+        clipboardData = { setData: (type: string, value: string) => data.set(type, value) }
+      }
+    )
+    const copy = () => new ClipboardEvent('copy', { bubbles: true, cancelable: true })
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => !root.dispatchEvent(copy()) })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'execCommand')
+      vi.unstubAllGlobals()
+    })
+
+    act(() => {
+      editor.update(
+        () => {
+          $selectAll()
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+    })
+    document.getSelection()!.removeAllRanges()
+    const before = ref.current!.getSelectionMarkdown()
+    expect(before).toContain('title: private')
+    act(() => {
+      if (mode === 'empty DOM selection') root.dispatchEvent(copy())
+      else editor.dispatchCommand(COPY_COMMAND, mode === 'keyboard' ? new KeyboardEvent('keydown') : null)
+    })
+    expect(data.get('application/x-lexical-editor')).toContain('Body')
+    expect(data.get('application/x-lexical-editor')).not.toContain('title: private')
+    expect(data.get('text/plain')).toBe('Body')
+    expect(ref.current!.getSelectionMarkdown()).toBe(before)
+  })
+})
 
 describe('default frontmatter key-value form', () => {
   it('preserves falsy values, date strings and structured fields while editing another field', async () => {
