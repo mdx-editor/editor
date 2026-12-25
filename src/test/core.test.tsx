@@ -665,3 +665,31 @@ describe('setMarkdown called again before the first call is applied', () => {
     expect(ref.current!.getMarkdown()).toBe('Next')
   })
 })
+
+it('ignores a synchronous retry of rejected Markdown and accepts a subsequent recovery', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const onChange = vi.fn()
+  const onError = vi.fn(({ source }: { source: string }) => {
+    if (onError.mock.calls.length < 3) ref.current!.setMarkdown(source)
+  })
+  const { container } = render(<MDXEditor ref={ref} markdown="Original" onError={onError} onChange={onChange} />)
+  await act(async () => {
+    ref.current!.setMarkdown('<unfinished>')
+    await Promise.resolve()
+  })
+  expect(onError).toHaveBeenCalledOnce()
+  await act(async () => {
+    ref.current!.setMarkdown('Recovered')
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe('Recovered')
+  expect(onChange).not.toHaveBeenCalled()
+  await act(async () => {
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable="true"]'))!
+    editor.update(() => {
+      $getRoot().append($createParagraphNode().append($createTextNode('More')))
+    })
+    await Promise.resolve()
+  })
+  expect(onChange).toHaveBeenCalled()
+})

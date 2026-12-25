@@ -397,6 +397,7 @@ export const muteChange$ = Cell(false)
  * @group Core
  */
 export const setMarkdown$ = Signal<string>((r) => {
+  let pending: { markdown: string } | null = null
   r.sub(r.pipe(setMarkdown$, withLatestFrom(markdown$, rootEditor$, inFocus$)), ([theNewMarkdownValue, oldMarkdown, editor, inFocus]) => {
     if (r.getValue(viewMode$) !== 'rich-text') {
       if (theNewMarkdownValue !== r.getValue(markdownSourceEditorValue$)) {
@@ -410,10 +411,12 @@ export const setMarkdown$ = Signal<string>((r) => {
       }
       return
     }
-    // While an earlier call waits for Lexical to apply it, markdown$ still holds the value being replaced.
-    if (!r.getValue(muteChange$) && theNewMarkdownValue.trim() === oldMarkdown.trim()) return
+    // Lexical can batch multiple replacements. onError can also retry the same input before the commit.
+    if (!editor || theNewMarkdownValue.trim() === (pending?.markdown ?? oldMarkdown).trim()) return
+    const request = { markdown: theNewMarkdownValue }
+    pending = request
     r.pub(muteChange$, true)
-    editor?.update(
+    editor.update(
       () => {
         $getRoot().clear()
         tryImportingMarkdown(r, $getRoot(), theNewMarkdownValue)
@@ -426,6 +429,8 @@ export const setMarkdown$ = Signal<string>((r) => {
       },
       {
         onUpdate: () => {
+          if (pending !== request) return
+          pending = null
           r.pub(muteChange$, false)
         }
       }
