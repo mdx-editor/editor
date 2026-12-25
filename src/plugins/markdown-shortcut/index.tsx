@@ -20,10 +20,10 @@ import {
 } from '@lexical/markdown'
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin'
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text'
-import { ElementNode, LexicalNode } from 'lexical'
+import { $getEditor, $getNodeByKey, ElementNode, LexicalNode } from 'lexical'
 import { useCellValue } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
-import { $createCodeBlockNode, CodeBlockNode } from '../codeblock/CodeBlockNode'
+import { $createCodeBlockNode, $isCodeBlockNode, CodeBlockNode } from '../codeblock/CodeBlockNode'
 import { activePlugins$, addComposerChild$, addNestedEditorChild$, addTableCellEditorChild$ } from '../core'
 import { allowedHeadingLevels$ } from '../headings'
 import { $createHorizontalRuleNode, $isHorizontalRuleNode, HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode'
@@ -146,8 +146,12 @@ function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: s
         // this is necessary for lexical to not complain about lost selection. The selection is really lost, but it will get restored in the setTimeout below
         parentNode.selectPrevious()
         parentNode.replace(codeBlockNode)
+        const editor = $getEditor()
+        const key = codeBlockNode.getKey()
         setTimeout(() => {
-          codeBlockNode.select()
+          // Adding a paragraph after the last block replaces the node, and only the latest one is mounted.
+          const latest = editor.read(() => $getNodeByKey(key))
+          if ($isCodeBlockNode(latest)) latest.select()
         }, 80)
       }
     }
