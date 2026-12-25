@@ -215,27 +215,28 @@ it('binds focus and boundary keys even after a slow language load', async () => 
   expect(editor.read(() => $isCodeBlockNode($getRoot().getFirstChild()))).toBe(false)
 })
 
+const editorWithExtension = (label?: string) => (
+  <MDXEditor
+    markdown={'```first\ntext\n```'}
+    plugins={[
+      codeBlockPlugin(),
+      codeMirrorPlugin({
+        codeBlockLanguages: { first: 'First' },
+        autoLoadLanguageSupport: false,
+        codeMirrorExtensions: label ? [EditorView.contentAttributes.of({ 'data-label': label })] : []
+      })
+    ]}
+  />
+)
+
 it('adds, replaces and removes extensions without replacing the document or selection', () => {
-  const component = (label?: string) => (
-    <MDXEditor
-      markdown={'```first\ntext\n```'}
-      plugins={[
-        codeBlockPlugin(),
-        codeMirrorPlugin({
-          codeBlockLanguages: { first: 'First' },
-          autoLoadLanguageSupport: false,
-          codeMirrorExtensions: label ? [EditorView.contentAttributes.of({ 'data-label': label })] : []
-        })
-      ]}
-    />
-  )
-  const { container, rerender } = render(component())
+  const { container, rerender } = render(editorWithExtension())
   const view = EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-content')!)!
   act(() => {
     view.dispatch({ changes: { from: 4, insert: '!' }, selection: { anchor: 3 } })
   })
   for (const label of ['first', 'next', undefined]) {
-    rerender(component(label))
+    rerender(editorWithExtension(label))
     expect(container.querySelector('.cm-content')).toBe(view.contentDOM)
     expect(view.contentDOM.dataset.label).toBe(label)
     expect(view.state.doc.toString()).toBe('text!')

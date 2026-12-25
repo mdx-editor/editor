@@ -48,6 +48,21 @@ describe('isSafeUrl', () => {
   })
 })
 
+function sanitizedAttributes(tag: string, attributes: [string, string][]) {
+  return sanitizeHtmlAttributes(
+    attributes.map(([name, value]) => ({ type: 'mdxJsxAttribute', name, value })),
+    tag
+  ).map(({ name, value }) => `${name}=${value}`)
+}
+
+function sanitizeControlType(tag: string, type: string) {
+  return sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'type', value: type }], tag)
+}
+
+function sanitizeTarget(value: string) {
+  return sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'target', value }], 'a')
+}
+
 describe('sanitizeHtmlAttributes', () => {
   it('removes event handlers, srcdoc and unsafe URLs, and keeps the rest', () => {
     expect(
@@ -70,14 +85,8 @@ describe('sanitizeHtmlAttributes', () => {
   })
 
   it('keeps only allowed attribute names', () => {
-    const names = (tag: string, attributes: [string, string][]) =>
-      sanitizeHtmlAttributes(
-        attributes.map(([name, value]) => ({ type: 'mdxJsxAttribute', name, value })),
-        tag
-      ).map(({ name, value }) => `${name}=${value}`)
-
     expect(
-      names('div', [
+      sanitizedAttributes('div', [
         ['id', 'hostForm'],
         ['name', 'getElementById'],
         ['data-action', 'click->x#y'],
@@ -95,21 +104,17 @@ describe('sanitizeHtmlAttributes', () => {
   })
 
   it('keeps allowed form controls from acting on a host form', () => {
-    const sanitize = (tag: string, type: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'type', value: type }], tag)
-
-    expect(sanitize('button', 'submit')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('button', 'submit')).toEqual([{ name: 'type', value: 'button' }])
     expect(sanitizeHtmlAttributes([], 'button')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', ' Submit ')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', 'image')).toEqual([{ name: 'type', value: 'button' }])
-    expect(sanitize('input', 'checkbox')).toEqual([{ name: 'type', value: 'checkbox' }])
+    expect(sanitizeControlType('input', ' Submit ')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('input', 'image')).toEqual([{ name: 'type', value: 'button' }])
+    expect(sanitizeControlType('input', 'checkbox')).toEqual([{ name: 'type', value: 'checkbox' }])
   })
 
   it('keeps only the _blank target', () => {
-    const sanitize = (value: string) => sanitizeHtmlAttributes([{ type: 'mdxJsxAttribute', name: 'target', value }], 'a')
-
-    expect(sanitize('_blank')).toHaveLength(1)
-    expect(sanitize('hostFrame')).toEqual([])
-    expect(sanitize('_top')).toEqual([])
+    expect(sanitizeTarget('_blank')).toHaveLength(1)
+    expect(sanitizeTarget('hostFrame')).toEqual([])
+    expect(sanitizeTarget('_top')).toEqual([])
   })
 })
 

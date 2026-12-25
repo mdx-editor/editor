@@ -177,7 +177,10 @@ describe('imports from nested MDAST subtrees', () => {
             {
               type: 'tableRow',
               children: [
-                { type: 'tableCell', children: names.map((name) => ({ ...jsx(name), type: 'mdxJsxTextElement' as const, children: [] })) }
+                {
+                  type: 'tableCell',
+                  children: names.map((name) => ({ type: 'mdxJsxTextElement' as const, name, attributes: [], children: [] }))
+                }
               ]
             }
           ]

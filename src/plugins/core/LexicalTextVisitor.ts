@@ -136,9 +136,11 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
 
     // A format that runs further must wrap the shorter ones, or it gets split when they end. Tags stay outside of
     // markdown markers, because a marker next to `<` inside a word cannot open or close emphasis (#735).
-    const containersToOpen = FORMAT_CONTAINERS.filter((c) => format & c.format && !(continuedFormats & c.format))
-      .map((container) => ({ container, runLength: countFollowingTextNodesWithFormat(lexicalNode, container.format) }))
-      .sort((a, b) => Number(b.container.isTag) - Number(a.container.isTag) || b.runLength - a.runLength)
+    const containersToOpen = FORMAT_CONTAINERS.filter((c) => format & c.format && !(continuedFormats & c.format)).map((container) => ({
+      container,
+      runLength: countFollowingTextNodesWithFormat(lexicalNode, container.format)
+    }))
+    containersToOpen.sort((a, b) => Number(b.container.isTag) - Number(a.container.isTag) || b.runLength - a.runLength)
 
     for (const { container } of containersToOpen) {
       const appended = actions.appendToParent(localParentNode, container.create())

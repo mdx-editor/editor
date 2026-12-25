@@ -43,6 +43,9 @@ export default defineConfig({
     rules: {
       // Lexical uses double underscores for node fields and a leading underscore for internal editor references.
       'no-underscore-dangle': 'off',
+      'import/no-unassigned-import': ['warn', { allow: ['**/*.css', '@testing-library/jest-dom/vitest'] }],
+      // A spread creates a private copy and works in runtimes without Array.prototype.toSorted.
+      'unicorn/no-array-sort': ['warn', { allowAfterSpread: true }],
       'react/jsx-no-comment-textnodes': 'error',
       'react/jsx-no-target-blank': 'error',
       'react/no-unescaped-entities': 'error',

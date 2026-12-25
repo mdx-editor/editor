@@ -23,7 +23,9 @@ export function disposeRealmSession(realm: Realm): void {
 
   let hasError = false
   let firstError: unknown
-  for (const cleanup of [...cleanups].reverse()) {
+  const pending = [...cleanups]
+  pending.reverse()
+  for (const cleanup of pending) {
     try {
       cleanup()
     } catch (error) {

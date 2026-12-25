@@ -16,7 +16,8 @@ function roundTrip(markdown: string) {
 }
 
 function tree(markdown: string) {
-  return JSON.stringify(fromMarkdown(markdown), (key, value: unknown) => (key === 'position' ? undefined : value))
+  const root = fromMarkdown(markdown, { extensions: [gfmTaskListItem()], mdastExtensions: [gfmTaskListItemFromMarkdown()] })
+  return JSON.stringify(root, (key, value: unknown) => (key === 'position' ? undefined : value))
 }
 
 function expectStableNestedList(markdown: string, start: number) {
@@ -101,12 +102,7 @@ it.each([
   '2. [ ] task\n3. [x] done',
   '1. parent\n\n   5. [x] task\n   6. plain'
 ])('keeps task membership and numbering in %s', (markdown) => {
-  const parse = (source: string) =>
-    fromMarkdown(source, { extensions: [gfmTaskListItem()], mdastExtensions: [gfmTaskListItemFromMarkdown()] })
-  const result = roundTrip(roundTrip(markdown))
-  expect(JSON.stringify(parse(result), (k, v: unknown) => (k === 'position' ? undefined : v))).toEqual(
-    JSON.stringify(parse(markdown), (k, v: unknown) => (k === 'position' ? undefined : v))
-  )
+  expect(tree(roundTrip(roundTrip(markdown)))).toEqual(tree(markdown))
 })
 it('can toggle the task in a mixed list without changing its sibling', async () => {
   const ref = React.createRef<MDXEditorMethods>()

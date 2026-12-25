@@ -9,7 +9,7 @@ import { $getRoot } from 'lexical'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor, type MDXEditorMethods, diffSourcePlugin } from '../'
 import { realmPlugin } from '../RealmWithPlugins'
-import { rootEditor$, viewMode$ } from '../plugins/core'
+import { rootEditor$, type ViewMode, viewMode$ } from '../plugins/core'
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
 beforeAll(() => {
@@ -132,18 +132,17 @@ describe.each(['source', 'diff'] as const)('insertMarkdown in %s mode', (mode) =
     act(() => {
       ref.current!.insertMarkdown('New ')
     })
-    await act(async () => {
-      await Promise.resolve()
-      realm.pub(viewMode$, 'rich-text')
-    })
-    expect(ref.current!.getMarkdown()).toBe('New Edited content')
-    expect(container.querySelector('.mdxeditor-rich-text-editor')).toHaveTextContent('New Edited content')
-    for (const nextMode of ['source', 'diff', mode] as const) {
-      await act(async () => {
+    const switchMode = (nextMode: ViewMode) =>
+      act(async () => {
         await Promise.resolve()
         realm.pub(viewMode$, nextMode)
       })
-    }
+    await switchMode('rich-text')
+    expect(ref.current!.getMarkdown()).toBe('New Edited content')
+    expect(container.querySelector('.mdxeditor-rich-text-editor')).toHaveTextContent('New Edited content')
+    await switchMode('source')
+    await switchMode('diff')
+    await switchMode(mode)
     act(() => {
       ref.current!.insertMarkdown('Once ')
     })

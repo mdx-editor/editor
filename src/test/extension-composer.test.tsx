@@ -257,6 +257,7 @@ describe('realm session lifecycle', () => {
       thrown = error
     }
     if (!(thrown instanceof AggregateError)) throw new Error('Expected an AggregateError', { cause: thrown })
+    expect(thrown.cause).toBe(cleanupFailure)
     expect(thrown.errors).toEqual([initializationFailure, cleanupFailure])
     expect(cleanups).toBe(1)
   })

@@ -66,6 +66,10 @@ function parse(markdown: string) {
   return YamlParser.load(markdown.split('---')[1], { schema: YamlParser.CORE_SCHEMA })
 }
 
+function copyEvent() {
+  return new ClipboardEvent('copy', { bubbles: true, cancelable: true })
+}
+
 describe('frontmatter clipboard', () => {
   it.each(['programmatic', 'keyboard', 'empty DOM selection'])('excludes YAML on copy with %s input', (mode) => {
     const { ref } = setup('title: private')
@@ -79,8 +83,7 @@ describe('frontmatter clipboard', () => {
         clipboardData = { setData: (type: string, value: string) => data.set(type, value) }
       }
     )
-    const copy = () => new ClipboardEvent('copy', { bubbles: true, cancelable: true })
-    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => !root.dispatchEvent(copy()) })
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => !root.dispatchEvent(copyEvent()) })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'execCommand')
       vi.unstubAllGlobals()
@@ -98,7 +101,7 @@ describe('frontmatter clipboard', () => {
     const before = ref.current!.getSelectionMarkdown()
     expect(before).toContain('title: private')
     act(() => {
-      if (mode === 'empty DOM selection') root.dispatchEvent(copy())
+      if (mode === 'empty DOM selection') root.dispatchEvent(copyEvent())
       else editor.dispatchCommand(COPY_COMMAND, mode === 'keyboard' ? new KeyboardEvent('keydown') : null)
     })
     expect(data.get('application/x-lexical-editor')).toContain('Body')

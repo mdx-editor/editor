@@ -295,63 +295,63 @@ After fence.
   })
 })
 
+const parseAndExportList = (markdown: string) => {
+  const mdastVisitors = [
+    MdastRootVisitor,
+    MdastParagraphVisitor,
+    MdastTextVisitor,
+    MdastBreakVisitor,
+    MdastListVisitor,
+    MdastListItemVisitor,
+    MdastCodeVisitor
+  ]
+  const lexicalVisitors = [
+    LexicalRootVisitor,
+    LexicalParagraphVisitor,
+    LexicalTextVisitor,
+    LexicalLinebreakVisitor,
+    LexicalListVisitor,
+    LexicalListItemVisitor,
+    CodeBlockVisitor
+  ]
+
+  const editor = createEditor({
+    namespace: 'test-editor',
+    nodes: [ParagraphNode, TextNode, ListItemNode, ListNode, CodeBlockNode],
+    onError(error) {
+      throw error
+    }
+  })
+
+  let exportedMarkdown = ''
+
+  editor.update(() => {
+    importMarkdownToLexical({
+      root: $getRoot(),
+      markdown,
+      visitors: mdastVisitors,
+      syntaxExtensions: [],
+      mdastExtensions: [],
+      jsxComponentDescriptors: [],
+      directiveDescriptors: [],
+      codeBlockEditorDescriptors: [{ match: () => true, priority: 0, Editor: () => null }],
+      defaultCodeBlockLanguage: ''
+    })
+
+    exportedMarkdown = exportMarkdownFromLexical({
+      root: $getRoot(),
+      visitors: lexicalVisitors,
+      toMarkdownExtensions: [],
+      toMarkdownOptions: {},
+      jsxComponentDescriptors: [],
+      jsxIsAvailable: false
+    }).trim()
+  })
+
+  return exportedMarkdown
+}
+
 describe('List parsing and serialization', () => {
-  const parseAndExport = (markdown: string) => {
-    const mdastVisitors = [
-      MdastRootVisitor,
-      MdastParagraphVisitor,
-      MdastTextVisitor,
-      MdastBreakVisitor,
-      MdastListVisitor,
-      MdastListItemVisitor,
-      MdastCodeVisitor
-    ]
-    const lexicalVisitors = [
-      LexicalRootVisitor,
-      LexicalParagraphVisitor,
-      LexicalTextVisitor,
-      LexicalLinebreakVisitor,
-      LexicalListVisitor,
-      LexicalListItemVisitor,
-      CodeBlockVisitor
-    ]
-
-    const editor = createEditor({
-      namespace: 'test-editor',
-      nodes: [ParagraphNode, TextNode, ListItemNode, ListNode, CodeBlockNode],
-      onError(error) {
-        throw error
-      }
-    })
-
-    let exportedMarkdown = ''
-
-    editor.update(() => {
-      importMarkdownToLexical({
-        root: $getRoot(),
-        markdown,
-        visitors: mdastVisitors,
-        syntaxExtensions: [],
-        mdastExtensions: [],
-        jsxComponentDescriptors: [],
-        directiveDescriptors: [],
-        codeBlockEditorDescriptors: [{ match: () => true, priority: 0, Editor: () => null }],
-        defaultCodeBlockLanguage: ''
-      })
-
-      exportedMarkdown = exportMarkdownFromLexical({
-        root: $getRoot(),
-        visitors: lexicalVisitors,
-        toMarkdownExtensions: [],
-        toMarkdownOptions: {},
-        jsxComponentDescriptors: [],
-        jsxIsAvailable: false
-      }).trim()
-    })
-
-    return exportedMarkdown
-  }
-
   test('preserves empty lines inside unordered lists', () => {
     const markdown = `* This is the first list item.
 * Here's the second list item.
@@ -361,7 +361,7 @@ describe('List parsing and serialization', () => {
   And another one.
 * And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
 
@@ -374,7 +374,7 @@ describe('List parsing and serialization', () => {
    And another one.
 3. And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
 
@@ -387,7 +387,7 @@ describe('List parsing and serialization', () => {
   I need to add another paragraph below the code block.
 * And here's the third list item.`
 
-    const exportedMarkdown = parseAndExport(markdown)
+    const exportedMarkdown = parseAndExportList(markdown)
     expect(exportedMarkdown).toEqual(markdown)
   })
 })

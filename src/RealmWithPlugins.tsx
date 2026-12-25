@@ -58,7 +58,7 @@ export function RealmWithPlugins({ children, plugins }: { children: React.ReactN
       try {
         disposeRealmSession(realm)
       } catch (cleanupError) {
-        throw new AggregateError([error, cleanupError], 'Realm plugin initialization and cleanup both failed')
+        throw new AggregateError([error, cleanupError], 'Realm plugin initialization and cleanup both failed', { cause: cleanupError })
       }
       throw error
     }
