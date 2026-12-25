@@ -699,3 +699,40 @@ describe('reviewed public insertion and target removal contracts', () => {
     expect(JSON.stringify(realm.getValue(rootEditor$)!.getEditorState().toJSON())).not.toContain(url)
   })
 })
+
+it('requests a preview once and ignores a superseded response', async () => {
+  const first = deferred()
+  const second = deferred()
+  const handler = vi.fn(() => first.promise)
+  const component = (imagePreviewHandler: (src: string) => Promise<string> = handler) => (
+    <MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler })]} />
+  )
+  const { rerender } = render(component())
+  expect(handler).toHaveBeenCalledOnce()
+  rerender(component(() => second.promise))
+  await act(async () => {
+    second.resolve('latest.png')
+    await second.promise
+  })
+  expect(await screen.findByAltText('example')).toHaveAttribute('src', 'latest.png')
+  await act(async () => {
+    first.resolve('stale.png')
+    await first.promise
+  })
+  expect(screen.getByAltText('example')).toHaveAttribute('src', 'latest.png')
+})
+
+it('hides the previous preview while a replacement loads and after it fails', async () => {
+  const replacement = deferred()
+  const { rerender } = render(
+    <MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler: () => Promise.resolve('first.png') })]} />
+  )
+  expect(await screen.findByAltText('example')).toHaveAttribute('src', 'first.png')
+  rerender(<MDXEditor markdown="![example](photo.png)" plugins={[imagePlugin({ imagePreviewHandler: () => replacement.promise })]} />)
+  expect(screen.queryByAltText('example')).toBeNull()
+  await act(async () => {
+    replacement.reject(new Error('Preview unavailable'))
+    await replacement.promise.catch(() => undefined)
+  })
+  expect(screen.queryByAltText('example')).toBeNull()
+})

@@ -323,19 +323,21 @@ function collapseNestedHtmlTags(node: Mdast.Nodes) {
   if ('children' in node && node.children.length > 0) {
     if (isMdastHTMLNode(node) && node.children.length === 1) {
       const onlyChild = node.children[0]
-      if (onlyChild.type === 'mdxJsxTextElement' && onlyChild.name === 'span') {
+      if (
+        onlyChild.type === 'mdxJsxTextElement' &&
+        onlyChild.name === 'span' &&
+        [...node.attributes, ...onlyChild.attributes].every((attr) => attr.type === 'mdxJsxAttribute' && typeof attr.value === 'string')
+      ) {
         onlyChild.attributes.forEach((attribute) => {
           if (attribute.type === 'mdxJsxAttribute') {
             const parentAttribute = node.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === attribute.name)
             if (parentAttribute) {
+              if (typeof parentAttribute.value !== 'string' || typeof attribute.value !== 'string') return
               if (attribute.name === 'className') {
-                const mergedClassesSet = new Set([
-                  ...(parentAttribute.value as string).split(' '),
-                  ...(attribute.value as string).split(' ')
-                ])
+                const mergedClassesSet = new Set([...parentAttribute.value.split(' '), ...attribute.value.split(' ')])
                 parentAttribute.value = Array.from(mergedClassesSet).join(' ')
               } else if (attribute.name === 'style') {
-                parentAttribute.value = mergeStyleAttributes(parentAttribute.value as string, attribute.value as string)
+                parentAttribute.value = mergeStyleAttributes(parentAttribute.value, attribute.value)
               }
             } else {
               node.attributes.push(attribute)

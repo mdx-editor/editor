@@ -1,5 +1,6 @@
 import * as Mdast from 'mdast'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
+import { MdastHTMLVisitor } from '../core/MdastHTMLVisitor'
 import { $createImageNode } from './ImageNode'
 import { MdxJsxTextElement, MdxJsxFlowElement } from 'mdast-util-mdx'
 import { $createParagraphNode, RootNode } from 'lexical'
@@ -59,14 +60,20 @@ function getAttributeValue(node: MdxJsxTextElement | MdxJsxFlowElement, attribut
   if (!attribute) {
     return undefined
   }
-  return attribute.value as string | undefined
+  return typeof attribute.value === 'string' ? attribute.value : undefined
 }
 
 export const MdastJsxImageVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsxFlowElement> = {
   testNode: (node) => {
     return (node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement') && node.name === 'img'
   },
-  visitNode({ mdastNode, lexicalParent }) {
+  visitNode(context) {
+    const { mdastNode, lexicalParent } = context
+    // Keep dynamic attributes as MDX. The image editor only understands literal values.
+    if (mdastNode.attributes.some((attr) => attr.type !== 'mdxJsxAttribute' || typeof attr.value !== 'string')) {
+      MdastHTMLVisitor.visitNode({ ...context, mdastNode: { ...mdastNode, name: 'img' } })
+      return
+    }
     const src = getAttributeValue(mdastNode, 'src')
     if (!src) {
       return

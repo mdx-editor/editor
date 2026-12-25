@@ -4,10 +4,14 @@ import { cmExtensions$, diffMarkdown$, getSourceEditorConfig, readOnlyDiff$, sou
 import { markdownSourceEditorValue$, onBlur$, readOnly$ } from '../core'
 
 import { MergeView } from '@codemirror/merge'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState, type Extension, Prec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { COMMON_STATE_CONFIG_EXTENSIONS } from './SourceEditor'
 import { useCellValue, useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
+
+const readOnlyConfig = new Compartment()
+const lockedExtension = Prec.highest(EditorState.readOnly.of(true))
+const unlockedExtension: Extension = []
 
 function setContent(view: EditorView | undefined, content: string) {
   if (view !== undefined) {
@@ -17,7 +21,8 @@ function setContent(view: EditorView | undefined, content: string) {
 
 export const DiffViewer: React.FC = () => {
   const realm = useRealm()
-  const [oldMarkdown, readOnly, readOnlyDiff] = useCellValues(diffMarkdown$, readOnly$, readOnlyDiff$)
+  const [readOnly, readOnlyDiff] = useCellValues(readOnly$, readOnlyDiff$)
+  const isReadOnly = readOnly || readOnlyDiff
   const onUpdate = usePublisher(markdownSourceEditorValue$)
   const elRef = React.useRef<HTMLDivElement | null>(null)
   const cmMergeViewRef = React.useRef<MergeView | null>(null)
@@ -31,31 +36,21 @@ export const DiffViewer: React.FC = () => {
   }, [realm])
 
   React.useEffect(() => {
-    const isReadOnly = readOnly || readOnlyDiff
-
-    const revertParams = isReadOnly
-      ? ({
-          renderRevertControl: undefined,
-          revertControls: undefined
-        } as const)
-      : ({
-          renderRevertControl: () => {
-            const el = document.createElement('button')
-            el.classList.add('cm-merge-revert')
-            el.appendChild(document.createTextNode('\u2B95'))
-            return el
-          },
-          revertControls: 'a-to-b'
-        } as const)
-
+    const locked = realm.getValue(readOnly$) || realm.getValue(readOnlyDiff$)
     const { extensions: pendingHistory = [], ...stateConfig } = getSourceEditorConfig(realm)
     cmMergeViewRef.current = new MergeView({
-      ...revertParams,
+      revertControls: locked ? undefined : 'a-to-b',
+      renderRevertControl: () => {
+        const el = document.createElement('button')
+        el.classList.add('cm-merge-revert')
+        el.appendChild(document.createTextNode('\u2B95'))
+        return el
+      },
       parent: elRef.current!,
       orientation: 'a-b',
       gutter: true,
       a: {
-        doc: oldMarkdown,
+        doc: realm.getValue(diffMarkdown$),
         extensions: [...cmExtensions, ...COMMON_STATE_CONFIG_EXTENSIONS, EditorState.readOnly.of(true)]
       },
       b: {
@@ -63,7 +58,7 @@ export const DiffViewer: React.FC = () => {
         extensions: [
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
-          EditorState.readOnly.of(isReadOnly),
+          readOnlyConfig.of(locked ? lockedExtension : unlockedExtension),
           pendingHistory,
           EditorView.updateListener.of(({ state }) => {
             const md = state.doc.toString()
@@ -84,8 +79,15 @@ export const DiffViewer: React.FC = () => {
       cmMergeViewRef.current?.destroy()
       cmMergeViewRef.current = null
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [onUpdate, cmExtensions])
+  }, [realm, onUpdate, cmExtensions, triggerOnBlur])
+
+  React.useEffect(() => {
+    const merge = cmMergeViewRef.current
+    const extension = isReadOnly ? lockedExtension : unlockedExtension
+    if (!merge || readOnlyConfig.get(merge.b.state) === extension) return
+    merge.reconfigure({ revertControls: isReadOnly ? undefined : 'a-to-b' })
+    merge.b.dispatch({ effects: readOnlyConfig.reconfigure(extension) })
+  }, [isReadOnly])
 
   return <div ref={elRef} className="mdxeditor-diff-editor" />
 }

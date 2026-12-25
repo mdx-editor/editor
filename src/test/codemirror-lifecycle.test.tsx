@@ -1,6 +1,6 @@
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import { act, render } from '@testing-library/react'
-import { $getRoot, type LexicalEditor } from 'lexical'
+import { $getRoot, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
@@ -61,7 +61,7 @@ function renderCodeBlock() {
       )
     })
   }
-  return { ...result, created, destroyed, setLanguage }
+  return { ...result, editor, created, destroyed, setLanguage }
 }
 
 beforeEach(() => {
@@ -141,4 +141,48 @@ describe('CodeMirror asynchronous language loading', () => {
     expect(warning).toHaveBeenCalledWith('failed to load language support for', 'first')
     expect(created).toHaveLength(0)
   })
+})
+
+it('keeps the mounted code view in sync with Lexical undo and redo across selection changes', async () => {
+  loaders.first.mockResolvedValue({ extension: [] })
+  const { editor, created } = renderCodeBlock()
+  await act(async () => {
+    await Promise.resolve()
+  })
+  const view = created[0]
+  act(() => {
+    editor.update(
+      () => {
+        $getRoot().selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  await act(async () => {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'changed' } })
+    await Promise.resolve()
+  })
+  const readCode = () =>
+    editor.read(() => {
+      const node = $getRoot().getFirstChildOrThrow()
+      return $isCodeBlockNode(node) && node.getCode()
+    })
+  expect(readCode()).toBe('changed')
+  await act(async () => {
+    editor.dispatchCommand(UNDO_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(readCode()).toBe('original code')
+  expect(view.state.doc.toString()).toBe('original code')
+  await act(async () => {
+    view.dispatch({ selection: { anchor: 1 } })
+    await Promise.resolve()
+  })
+  expect(readCode()).toBe('original code')
+  await act(async () => {
+    editor.dispatchCommand(REDO_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(view.state.doc.toString()).toBe('changed')
+  expect(created).toHaveLength(1)
 })

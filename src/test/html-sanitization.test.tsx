@@ -249,3 +249,8 @@ describe('generic HTML rendering', () => {
     expect(markdown).not.toContain(' onerror="')
   })
 })
+
+it.each(['className', 'style'])('preserves nested spans when %s is not a string', (name) => {
+  const markdown = `A <span ${name}><span ${name}="inner">word</span></span>`
+  expect(renderEditor(markdown).markdown).toBe(markdown)
+})

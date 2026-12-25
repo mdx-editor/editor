@@ -23,3 +23,10 @@ describe('linked images', () => {
     expect(roundTrip(md)).toEqual(md)
   })
 })
+
+it.each(['<img src={photo} width="12" />', 'Before <img src={photo} /> after', '<img src={photo} {...props} />'])(
+  'preserves an expression image in %s',
+  (markdown) => {
+    expect(roundTrip(markdown)).toBe(markdown)
+  }
+)

@@ -6,7 +6,7 @@ import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
 import { iconComponentFor$, readOnly$, useTranslation } from '../core'
 
 import { languages } from '@codemirror/language-data'
-import { EditorState, Extension, Prec } from '@codemirror/state'
+import { Annotation, EditorState, Extension, Prec, Transaction } from '@codemirror/state'
 import { EditorView, lineNumbers, keymap } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
 import { basicLight } from 'cm6-theme-basic-light'
@@ -23,6 +23,8 @@ import { useCodeMirrorRef } from './useCodeMirrorRef'
 import { Select } from '../toolbar/primitives/select'
 
 export const COMMON_STATE_CONFIG_EXTENSIONS: Extension[] = []
+
+const fromLexical = Annotation.define<boolean>()
 
 export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: CodeBlockEditorProps) => {
   const t = useTranslation()
@@ -46,10 +48,24 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
   )
 
   const setCodeRef = React.useRef(setCode)
-  setCodeRef.current = setCode
-  codeMirrorRef.current = {
-    getCodemirror: () => editorViewRef.current
-  }
+  const latestCode = React.useRef(code)
+  React.useLayoutEffect(() => {
+    setCodeRef.current = setCode
+    codeMirrorRef.current = { getCodemirror: () => editorViewRef.current }
+  }, [codeMirrorRef, setCode])
+
+  React.useLayoutEffect(() => {
+    // Undo and redo can replace the Lexical node while this view stays mounted.
+    latestCode.current = code
+    const view = editorViewRef.current
+    if (view && view.state.doc.toString() !== code) {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: code },
+        annotations: [fromLexical.of(true), Transaction.addToHistory.of(false)],
+        filter: false
+      })
+    }
+  }, [code])
 
   React.useEffect(() => {
     const el = elRef.current!
@@ -62,8 +78,10 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
         lineNumbers(),
         keymap.of([indentWithTab]),
         EditorView.lineWrapping,
-        EditorView.updateListener.of(({ state }) => {
-          setCodeRef.current(state.doc.toString())
+        EditorView.updateListener.of(({ state, docChanged, transactions }) => {
+          if (docChanged && !transactions.some((transaction) => transaction.annotation(fromLexical))) {
+            setCodeRef.current(state.doc.toString())
+          }
         }),
         EditorView.domEventHandlers({
           focus: () => {
@@ -105,7 +123,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       el.innerHTML = ''
       editorViewRef.current = new EditorView({
         parent: el,
-        state: EditorState.create({ doc: code, extensions })
+        state: EditorState.create({ doc: latestCode.current, extensions })
       })
 
       el.addEventListener('keydown', stopPropagationHandler)

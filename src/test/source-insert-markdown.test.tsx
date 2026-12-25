@@ -657,3 +657,39 @@ describe('diff metadata during batched mode changes', () => {
     })
   })
 })
+
+it.each(['readOnly', 'readOnlyDiff'])('updates %s in an open diff without losing edits or history', (flag) => {
+  const component = (locked: boolean) => (
+    <MDXEditor
+      markdown="new"
+      readOnly={locked && flag === 'readOnly'}
+      plugins={[
+        diffSourcePlugin({
+          viewMode: 'diff',
+          diffMarkdown: 'old',
+          codeMirrorExtensions: [EditorState.readOnly.of(false)],
+          readOnlyDiff: locked && flag === 'readOnlyDiff'
+        })
+      ]}
+    />
+  )
+  const { container, rerender } = render(component(false))
+  const view = () => EditorView.findFromDOM(container.querySelector<HTMLElement>('.cm-merge-b .cm-content')!)!
+  act(() => {
+    view().dispatch({ changes: { from: 3, insert: ' text' }, selection: { anchor: 2 } })
+  })
+  const originalView = view()
+  rerender(component(true))
+  expect(view()).toBe(originalView)
+  expect(view().state.readOnly).toBe(true)
+  expect(container.querySelector('.cm-merge-revert')).toBeNull()
+  rerender(component(false))
+  expect(view().state.readOnly).toBe(false)
+  expect(container.querySelector('.cm-merge-revert')).not.toBeNull()
+  expect(view().state.doc.toString()).toBe('new text')
+  expect(view().state.selection.main.head).toBe(2)
+  act(() => {
+    undo(view())
+  })
+  expect(view().state.doc.toString()).toBe('new')
+})

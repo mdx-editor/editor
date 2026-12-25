@@ -129,7 +129,6 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
   const activeEditorRef = React.useRef<LexicalEditor | null>(null)
   const [isResizing, setIsResizing] = React.useState<boolean>(false)
   const [imageSource, setImageSource] = React.useState<string | null>(null)
-  const [initialImagePath, setInitialImagePath] = React.useState<string | null>(null)
 
   const onDelete = React.useCallback(
     (payload: KeyboardEvent) => {
@@ -181,19 +180,19 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
   )
 
   React.useEffect(() => {
-    if (imagePreviewHandler) {
-      const callPreviewHandler = async () => {
-        if (!initialImagePath) setInitialImagePath(src)
-        const updatedSrc = await imagePreviewHandler(src)
-        setImageSource(updatedSrc)
-      }
-      callPreviewHandler().catch((e: unknown) => {
-        console.error(e)
-      })
-    } else {
-      setImageSource(src)
+    let cancelled = false
+    const loadPreview = async () => {
+      if (imagePreviewHandler) setImageSource(null)
+      const preview = imagePreviewHandler ? await imagePreviewHandler(src) : src
+      if (!cancelled) setImageSource(preview)
     }
-  }, [src, imagePreviewHandler, initialImagePath])
+    loadPreview().catch((error: unknown) => {
+      if (!cancelled) console.error(error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [src, imagePreviewHandler])
 
   React.useEffect(() => {
     if (allowSetImageDimensions && imageRef.current) {
@@ -324,7 +323,7 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
           <EditImageToolbar
             nodeKey={nodeKey}
             imageSource={imageSource}
-            initialImagePath={initialImagePath}
+            initialImagePath={imagePreviewHandler ? src : null}
             title={title ?? ''}
             alt={alt ?? ''}
             width={width}
