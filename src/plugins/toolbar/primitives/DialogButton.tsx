@@ -5,7 +5,7 @@ import React from 'react'
 
 import classNames from 'classnames'
 import { useCombobox } from 'downshift'
-import { editorRootElementRef$, iconComponentFor$, readOnly$, useTranslation } from '../../core'
+import { popupContainer$, iconComponentFor$, readOnly$, useTranslation } from '../../core'
 import styles from '../../../styles/ui.module.css'
 import { TooltipWrap } from './TooltipWrap'
 import { useCellValue, useCellValues } from '@mdxeditor/gurx'
@@ -54,8 +54,9 @@ export const DialogButton = React.forwardRef<
     { autocompleteSuggestions = EMPTY_SUGGESTIONS, submitButtonTitle, dialogInputPlaceholder, onSubmit, tooltipTitle, buttonContent },
     forwardedRef
   ) => {
-    const [editorRootElementRef, readOnly] = useCellValues(editorRootElementRef$, readOnly$)
+    const [popupContainer, readOnly] = useCellValues(popupContainer$, readOnly$)
     const [open, setOpen] = React.useState(false)
+    const [draft, setDraft] = React.useState('')
 
     const onSubmitCallback = React.useCallback(
       (value: string) => {
@@ -66,18 +67,26 @@ export const DialogButton = React.forwardRef<
     )
 
     return (
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (next) setDraft('')
+          setOpen(next)
+        }}
+      >
         <Dialog.Trigger asChild>
           <RadixToolbar.Button aria-label={tooltipTitle} className={styles.toolbarButton} ref={forwardedRef} disabled={readOnly}>
             <TooltipWrap title={tooltipTitle}>{buttonContent}</TooltipWrap>
           </RadixToolbar.Button>
         </Dialog.Trigger>
-        <Dialog.Portal container={editorRootElementRef?.current}>
+        <Dialog.Portal container={popupContainer}>
           <Dialog.Overlay className={styles.dialogOverlay} />
           <Dialog.Content className={styles.dialogContent}>
             <Dialog.Title className={styles.visuallyHidden}>{tooltipTitle}</Dialog.Title>
             <Dialog.Description className={styles.visuallyHidden}>{dialogInputPlaceholder}</Dialog.Description>
             <DialogForm
+              draft={draft}
+              onDraftChange={setDraft}
               submitButtonTitle={submitButtonTitle}
               autocompleteSuggestions={autocompleteSuggestions}
               onSubmitCallback={onSubmitCallback}
@@ -91,11 +100,13 @@ export const DialogButton = React.forwardRef<
 )
 
 const DialogForm: React.FC<{
+  draft: string
+  onDraftChange: (value: string) => void
   submitButtonTitle: string
   autocompleteSuggestions: string[]
   dialogInputPlaceholder: string
   onSubmitCallback: (value: string) => void
-}> = ({ autocompleteSuggestions, onSubmitCallback, dialogInputPlaceholder, submitButtonTitle }) => {
+}> = ({ draft, onDraftChange, autocompleteSuggestions, onSubmitCallback, dialogInputPlaceholder, submitButtonTitle }) => {
   const [items, setItems] = React.useState(autocompleteSuggestions.slice(0, MAX_SUGGESTIONS))
   const iconComponentFor = useCellValue(iconComponentFor$)
   const t = useTranslation()
@@ -112,8 +123,9 @@ const DialogForm: React.FC<{
     inputValue: currentValue,
     selectedItem
   } = useCombobox({
-    initialInputValue: '',
+    initialInputValue: draft,
     onInputValueChange({ inputValue }) {
+      onDraftChange(inputValue ?? '')
       inputValue = inputValue?.toLowerCase() ?? ''
       const matchingItems = []
       for (const suggestion of autocompleteSuggestions) {

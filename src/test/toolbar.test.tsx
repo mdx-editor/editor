@@ -1,6 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { $getRoot, SELECTION_CHANGE_COMMAND } from 'lexical'
+import { currentBlockType$, rootEditor$ } from '../plugins/core'
+import { listsPlugin } from '../plugins/lists'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 import { MDXEditor } from '../MDXEditor'
 import { InsertImage } from '../plugins/toolbar/components/InsertImage'
 import { DialogButton } from '../plugins/toolbar/primitives/DialogButton'
@@ -90,4 +93,96 @@ describe('block type selector', () => {
     render(<MDXEditor markdown="" plugins={[...plugins, toolbarPlugin({ toolbarContents: () => <BlockTypeSelect /> })]} />)
     expect(Boolean(screen.queryByRole('combobox', { name: 'Block type' }))).toBe(visible)
   })
+})
+
+it('clears the toolbar block type when selection enters a list', () => {
+  let selected = ''
+  let selectList: () => void
+  render(
+    <MDXEditor
+      markdown={'text\n\n* one'}
+      plugins={[
+        listsPlugin(),
+        {
+          postInit(realm) {
+            realm.sub(currentBlockType$, (value) => {
+              selected = value
+            })
+            const editor = realm.getValue(rootEditor$)!
+            selectList = () => {
+              editor.update(
+                () => {
+                  $getRoot().getChildren()[1].selectEnd()
+                  editor.dispatchCommand(SELECTION_CHANGE_COMMAND, undefined)
+                },
+                { discrete: true, tag: 'skip-dom-selection' }
+              )
+            }
+          }
+        }
+      ]}
+    />
+  )
+  act(() => {
+    selectList()
+  })
+  expect(selected).toBe('')
+})
+
+it('preserves the empty single-choice signal in the toolbar callback', () => {
+  const choices: ('note' | '')[] = []
+  render(
+    <MDXEditor
+      markdown=""
+      plugins={[
+        toolbarPlugin({
+          toolbarContents: () => (
+            <ButtonOrDropdownButton<'note'>
+              title="Insert note"
+              items={[{ value: 'note', label: 'Note' }]}
+              onChoose={(value) => {
+                expectTypeOf(value).toEqualTypeOf<'note' | ''>()
+                choices.push(value)
+              }}
+            >
+              note
+            </ButtonOrDropdownButton>
+          )
+        })
+      ]}
+    />
+  )
+  fireEvent.click(screen.getByText('note'))
+  expect(choices).toEqual([''])
+})
+
+it('keeps an open dialog usable across theme and overlay container changes', () => {
+  const plugins = [
+    toolbarPlugin({
+      toolbarContents: () => (
+        <DialogButton
+          tooltipTitle="Open"
+          dialogInputPlaceholder="Draft"
+          submitButtonTitle="Save"
+          onSubmit={() => undefined}
+          buttonContent="open"
+        />
+      )
+    })
+  ]
+  const host = render(<div data-testid="overlay" />).getByTestId('overlay')
+  const view = (theme: string, overlayContainer?: HTMLElement) => (
+    <MDXEditor markdown="" plugins={plugins} className={theme} overlayContainer={overlayContainer} />
+  )
+  const { rerender } = render(view('light'))
+  fireEvent.click(screen.getByText('open'))
+  fireEvent.change(screen.getByPlaceholderText('Draft'), { target: { value: 'keep' } })
+  rerender(view('dark'))
+  expect(screen.getByPlaceholderText('Draft')).toHaveValue('keep')
+  expect(screen.getByRole('dialog').closest('.mdxeditor-popup-container')).toHaveClass('dark')
+  rerender(view('dark', host))
+  expect(host).toContainElement(screen.getByRole('dialog'))
+  expect(screen.getByPlaceholderText('Draft')).toHaveValue('keep')
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+  expect(document.body.style.pointerEvents).not.toBe('none')
 })

@@ -48,8 +48,8 @@ export function getSelectedNode(selection: RangeSelection): TextNode | ElementNo
   }
 }
 
-const WILL_CHANGE_CONTAINING_BLOCK_PROPS = ['transform', 'perspective', 'filter', 'backdrop-filter', 'contain', 'container-type']
-const CONTAIN_VALUES_CREATING_CONTAINING_BLOCK = ['layout', 'paint', 'strict', 'content']
+const WILL_CHANGE_CONTAINING_BLOCK_PROPS = new Set(['transform', 'perspective', 'filter', 'backdrop-filter', 'contain', 'container-type'])
+const CONTAIN_VALUES_CREATING_CONTAINING_BLOCK = new Set(['layout', 'paint', 'strict', 'content'])
 
 /**
  * Finds the nearest ancestor element that creates a containing block for fixed/absolute positioned elements.
@@ -61,14 +61,14 @@ function getFixedContainingBlock(element: HTMLElement | null): HTMLElement | nul
     const style = window.getComputedStyle(current)
 
     const willChangeProps = style.willChange.split(',').map((v) => v.trim())
-    const hasRelevantWillChange = willChangeProps.some((prop) => WILL_CHANGE_CONTAINING_BLOCK_PROPS.includes(prop))
+    const hasRelevantWillChange = willChangeProps.some((prop) => WILL_CHANGE_CONTAINING_BLOCK_PROPS.has(prop))
 
     const createsContainingBlock =
       style.transform !== 'none' ||
       style.perspective !== 'none' ||
       style.filter !== 'none' ||
       style.backdropFilter !== 'none' ||
-      CONTAIN_VALUES_CREATING_CONTAINING_BLOCK.includes(style.contain) ||
+      CONTAIN_VALUES_CREATING_CONTAINING_BLOCK.has(style.contain) ||
       style.containerType !== 'normal' ||
       style.contentVisibility === 'auto' ||
       hasRelevantWillChange

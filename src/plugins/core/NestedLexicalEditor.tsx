@@ -18,7 +18,7 @@ import {
   COMMAND_PRIORITY_LOW
 } from 'lexical'
 import * as Mdast from 'mdast'
-import { toMarkdown } from 'mdast-util-to-markdown'
+import { inlineContent } from '../../utils/inlineContent'
 import { Node } from 'unist'
 import React from 'react'
 import {
@@ -230,7 +230,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
 
   React.useEffect(() => {
     if (!rootEditor) {
-      return
+      return undefined
     }
     const nestedEditor = createExtensionEditor({
       name: '@mdxeditor/nested',
@@ -280,7 +280,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
 
   React.useEffect(() => {
     if (!editor) {
-      return
+      return undefined
     }
     focusEmitter.subscribe(() => {
       editor.focus()
@@ -292,7 +292,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
 
   React.useEffect(() => {
     if (!editor) {
-      return
+      return undefined
     }
     function updateParentNode() {
       editor!.getEditorState().read(() => {
@@ -303,16 +303,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
           jsxIsAvailable,
           addImportStatements: false
         })
-        // Inline editors can still receive several paragraphs from Enter or paste.
-        const updatedContent = block
-          ? mdast.children
-          : mdast.children.flatMap<Mdast.PhrasingContent>((child, index) => {
-              const inlineChildren: Mdast.PhrasingContent[] =
-                child.type === 'paragraph' || child.type === 'heading'
-                  ? child.children
-                  : [{ type: 'text', value: toMarkdown(child, { extensions: realm.getValue(toMarkdownExtensions$) }).trim() }]
-              return index === 0 ? inlineChildren : [{ type: 'text', value: ' ' }, ...inlineChildren]
-            })
+        const updatedContent = block ? mdast.children : inlineContent(mdast, realm.getValue(toMarkdownExtensions$))
         const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode), updatedContent)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
           return lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined

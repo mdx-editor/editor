@@ -73,15 +73,16 @@ export function Example() {
 }
 
 export function Codemirror() {
-  const ref = React.useCallback((el: HTMLDivElement | null) => {
-    if (el !== null) {
-      el.innerHTML = ''
-      new EditorView({
-        parent: el,
-        state: EditorState.create({ doc: md1, extensions: [markdownLanguageSupport(), basicLight] })
-      })
+  const ref = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const view = new EditorView({
+      parent: ref.current!,
+      state: EditorState.create({ doc: md1, extensions: [markdownLanguageSupport(), basicLight] })
+    })
+    return () => {
+      view.destroy()
     }
   }, [])
 
-  return <div ref={ref}>Hello</div>
+  return <div ref={ref} />
 }

@@ -43,6 +43,7 @@ import * as RadixToolbar from '@radix-ui/react-toolbar'
 import classNames from 'classnames'
 import styles from '../../styles/ui.module.css'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
+import { inlineContent } from '../../utils/inlineContent'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import {
   NESTED_EDITOR_UPDATED_COMMAND,
@@ -51,12 +52,13 @@ import {
   directiveDescriptors$,
   editorDirection$,
   editorInFocus$,
-  editorRootElementRef$,
+  popupContainer$,
   exportVisitors$,
   iconComponentFor$,
   importVisitors$,
   jsxComponentDescriptors$,
   jsxIsAvailable$,
+  toMarkdownExtensions$,
   tableCellEditorChildren$,
   readOnly$,
   rootEditor$,
@@ -425,7 +427,8 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     defaultCodeBlockLanguage,
     jsxIsAvailable,
     rootEditor,
-    tableCellEditorChildren
+    tableCellEditorChildren,
+    extensions
   ] = useCellValues(
     importVisitors$,
     exportVisitors$,
@@ -436,7 +439,8 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     defaultCodeBlockLanguage$,
     jsxIsAvailable$,
     rootEditor$,
-    tableCellEditorChildren$
+    tableCellEditorChildren$,
+    toMarkdownExtensions$
   )
 
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
@@ -474,17 +478,17 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
   React.useEffect(() => {
     if (!editor || isMdastEqualIgnoringPositions(persistedContents.current, contents)) return
     persistedContents.current = contents
-    const currentContents = editor.getEditorState().read(
-      () =>
-        (
-          exportLexicalTreeToMdast({
-            root: $getRoot(),
-            jsxComponentDescriptors,
-            visitors: exportVisitors,
-            jsxIsAvailable,
-            addImportStatements: false
-          }).children.find((node) => node.type === 'paragraph') as Mdast.Paragraph | undefined
-        )?.children ?? []
+    const currentContents = editor.getEditorState().read(() =>
+      inlineContent(
+        exportLexicalTreeToMdast({
+          root: $getRoot(),
+          jsxComponentDescriptors,
+          visitors: exportVisitors,
+          jsxIsAvailable,
+          addImportStatements: false
+        }),
+        extensions
+      )
     )
     if (isMdastEqualIgnoringPositions(currentContents, contents)) return
     editor.update(
@@ -518,6 +522,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
   }, [
     editor,
     contents,
+    extensions,
     exportVisitors,
     importVisitors,
     jsxComponentDescriptors,
@@ -539,7 +544,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         jsxIsAvailable,
         addImportStatements: false
       })
-      const nextContents = mdast.children.find((node) => node.type === 'paragraph')?.children ?? []
+      const nextContents = inlineContent(mdast, extensions)
       // A blur may run after a row shift or parent undo but before React reconciles this cell.
       let changed = false
       parentEditor.update(
@@ -569,7 +574,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         }
       )
     })
-  }, [columnKey, editor, exportVisitors, jsxComponentDescriptors, jsxIsAvailable, parentEditor, rowKey, tableKey])
+  }, [columnKey, editor, extensions, exportVisitors, jsxComponentDescriptors, jsxIsAvailable, parentEditor, rowKey, tableKey])
 
   const saveAndFocus = React.useCallback(
     (nextCell: [number, number] | null) => {
@@ -581,7 +586,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
 
   React.useEffect(() => {
     if (!editor) {
-      return
+      return undefined
     }
     return mergeRegister(
       editor.registerCommand(
@@ -704,11 +709,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
-    editorRootElementRef$,
-    editorDirection$,
-    iconComponentFor$
-  )
+  const [popupContainer, editorDirection, iconComponentFor] = useCellValues(popupContainer$, editorDirection$, iconComponentFor$)
 
   const insertColumnOnSide = React.useCallback(
     (side: 'left' | 'right') => {
@@ -764,7 +765,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
       >
         {iconComponentFor('more_horiz')}
       </RadixPopover.PopoverTrigger>
-      <RadixPopover.Portal container={editorRootElementRef?.current}>
+      <RadixPopover.Portal container={popupContainer}>
         <RadixPopover.PopoverContent
           className={classNames(styles.tableColumnEditorPopoverContent)}
           onOpenAutoFocus={(e) => {
@@ -832,11 +833,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
   setActiveCellWithBoundaries
 }) => {
   const tableKey = lexicalTable.getKey()
-  const [editorRootElementRef, editorDirection, iconComponentFor] = useCellValues(
-    editorRootElementRef$,
-    editorDirection$,
-    iconComponentFor$
-  )
+  const [popupContainer, editorDirection, iconComponentFor] = useCellValues(popupContainer$, editorDirection$, iconComponentFor$)
 
   const insertRowAt = React.useCallback(
     (row: number) => {
@@ -881,7 +878,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
       >
         {iconComponentFor('more_horiz')}
       </RadixPopover.PopoverTrigger>
-      <RadixPopover.Portal container={editorRootElementRef?.current}>
+      <RadixPopover.Portal container={popupContainer}>
         <RadixPopover.PopoverContent
           className={classNames(styles.tableColumnEditorPopoverContent)}
           onOpenAutoFocus={(e) => {

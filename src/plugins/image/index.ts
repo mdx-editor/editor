@@ -142,6 +142,17 @@ function $insertImageNode(payload: InsertImagePayload) {
   }
 }
 
+function insertImage(editor: LexicalEditor, values: SrcImageParameters) {
+  editor.update(() => {
+    $insertImageNode({
+      ...values,
+      altText: values.altText ?? '',
+      width: parseImageDimension(values.width),
+      height: parseImageDimension(values.height)
+    })
+  }, syncNestedEditorOnUpdate(editor))
+}
+
 function insertUploadedImages(editor: LexicalEditor, urls: string[]) {
   // An editor that still has focus saves on its own blur, and synchronizing would
   // deactivate its table cell. Once focus has moved on, synchronize instead, and
@@ -270,7 +281,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
 
     const startRequest = (editor: LexicalEditor | null, dialog: DialogSession | null) => {
       const rootElement = editor?.getRootElement()
-      if (disposed || !editor || !rootElement?.isConnected || !editor.isEditable() || r.getValue(readOnly$)) return
+      if (disposed || !editor || !rootElement?.isConnected || !editor.isEditable() || r.getValue(readOnly$)) return undefined
       const token = { dialog }
       requests.add(token)
       return {
@@ -288,21 +299,11 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         }
       }
     }
-    const insert = (editor: LexicalEditor, values: SrcImageParameters) => {
-      editor.update(() => {
-        $insertImageNode({
-          ...values,
-          altText: values.altText ?? '',
-          width: parseImageDimension(values.width),
-          height: parseImageDimension(values.height)
-        })
-      }, syncNestedEditorOnUpdate(editor))
-    }
     r.sub(r.pipe(insertImage$, withLatestFrom(activeEditor$, imageUploadHandler$)), ([values, editor, upload]) => {
       if (!editor) return
       // Synchronous public insertion retains its pre-upload-lifecycle semantics.
       if (!('file' in values)) {
-        insert(editor, values)
+        insertImage(editor, values)
         return
       }
       const request = startRequest(editor, null)
@@ -312,7 +313,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
           request.finish()
           return
         }
-        insert(editor, { ...values, src })
+        insertImage(editor, { ...values, src })
         request.finish()
       }
       const fail = (error: unknown) => {
@@ -366,7 +367,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
               }
             }, syncNestedEditorOnUpdate(editor))
           } else {
-            insert(editor, { ...values, src })
+            insertImage(editor, { ...values, src })
           }
           request?.finish()
           if (ownsDialogState()) r.pub(closeImageDialog$)

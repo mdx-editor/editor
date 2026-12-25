@@ -284,3 +284,37 @@ it('restores focus when a header cell moves into the body', async () => {
     expect(cells()[2]).toHaveFocus()
   })
 })
+
+it('keeps every pasted line when a cell is saved and reloaded', async () => {
+  const { editor, cells, ref, unmount } = await setup()
+  const cell = editor(2)
+  act(() => {
+    cell.update(
+      () => {
+        $getRoot().selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(paste, 'clipboardData', {
+    value: {
+      types: ['text/plain'],
+      files: [],
+      items: [],
+      getData: (format: string) => (format === 'text/plain' ? ' one\ntwo\nthree' : '')
+    }
+  })
+  await act(async () => {
+    cells()[2].dispatchEvent(paste)
+    // Lexical commits the paste in a microtask before blur reads the cell.
+    await Promise.resolve()
+  })
+  blur(cell)
+  const saved = ref.current!.getMarkdown()
+  expect(saved).toContain('c one two three')
+  unmount()
+  const reloaded = await setup(saved)
+  expect(reloaded.cells()[2]).toHaveTextContent('c one two three')
+  expect(reloaded.cells()[3]).toHaveTextContent('d')
+})

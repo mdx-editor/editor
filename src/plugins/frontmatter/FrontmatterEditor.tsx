@@ -1,11 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import classNames from 'classnames'
-import YamlParser from 'js-yaml'
+import * as YamlParser from 'js-yaml'
 import React from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { frontmatterDialogOpen$, removeFrontmatter$ } from '.'
 import styles from '../../styles/ui.module.css'
-import { editorRootElementRef$, iconComponentFor$, readOnly$, useTranslation } from '../core'
+import { popupContainer$, iconComponentFor$, readOnly$, useTranslation } from '../core'
 import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 
 type YamlConfig = { key: string; value: unknown }[]
@@ -32,9 +32,9 @@ export const FrontmatterEditor = ({ yaml, onChange }: FrontmatterEditorProps) =>
 }
 
 const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
-  const [readOnly, editorRootElementRef, iconComponentFor, frontmatterDialogOpen] = useCellValues(
+  const [readOnly, popupContainer, iconComponentFor, frontmatterDialogOpen] = useCellValues(
     readOnly$,
-    editorRootElementRef$,
+    popupContainer$,
     iconComponentFor$,
     frontmatterDialogOpen$
   )
@@ -118,7 +118,7 @@ const FrontmatterForm = ({ yaml, onChange }: FrontmatterEditorProps) => {
           setFrontmatterDialogOpen(open)
         }}
       >
-        <Dialog.Portal container={editorRootElementRef?.current}>
+        <Dialog.Portal container={popupContainer}>
           <Dialog.Overlay className={styles.dialogOverlay} />
           <Dialog.Content className={styles.largeDialogContent} data-editor-type="frontmatter">
             <Dialog.Title className={styles.dialogTitle}>{t('frontmatterEditor.title', 'Edit document frontmatter')}</Dialog.Title>

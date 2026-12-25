@@ -5,14 +5,14 @@ import { MdastImportVisitor } from '../../importMarkdownToLexical'
 import { $createDirectiveNode } from './DirectiveNode'
 import * as Mdast from 'mdast'
 
-const DIRECTIVE_TYPES = ['leafDirective', 'containerDirective', 'textDirective']
+const DIRECTIVE_TYPES = new Set(['leafDirective', 'containerDirective', 'textDirective'])
 
 /**
  * Determines if the given node is a HTML MDAST node.
  * @group HTML
  */
 export function isMdastDirectivesNode(node: Mdast.Nodes): node is Directives {
-  return DIRECTIVE_TYPES.includes(node.type)
+  return DIRECTIVE_TYPES.has(node.type)
 }
 
 export const MdastDirectiveVisitor: (escapeUnknownTextDirectives?: boolean) => MdastImportVisitor<Directives> = (

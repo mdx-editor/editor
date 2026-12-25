@@ -60,14 +60,14 @@ const imgCache = {
     if (!this.__cache[src]) {
       this.__cache[src] = new Promise<void>((resolve) => {
         const img = new Image()
-        img.onerror = () => {
+        img.addEventListener('error', () => {
           this.__cache[src] = BROKEN_IMG_URI
           resolve()
-        }
-        img.onload = () => {
+        })
+        img.addEventListener('load', () => {
           this.__cache[src] = src
           resolve()
-        }
+        })
         img.src = src
       })
     }
@@ -263,7 +263,7 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
       isMounted = false
       unregister()
     }
-  }, [clearSelection, editor, isResizing, isSelected, nodeKey, onDelete, onEnter, onEscape, setSelected])
+  }, [clearSelection, editor, isResizing, isSelected, onDelete, onEnter, onEscape, setSelected])
 
   const onResizeEnd = (nextWidth: 'inherit' | number, nextHeight: 'inherit' | number) => {
     // Delay hiding the resize bars for click case

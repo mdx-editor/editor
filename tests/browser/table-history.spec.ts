@@ -60,3 +60,22 @@ test('Tab and Shift+Tab cross rows of different widths', async ({ page }) => {
   await page.keyboard.press('Shift+Tab')
   await expect(cells.first()).toBeFocused()
 })
+
+test('pasting several lines into a cell keeps all text in the saved table', async ({ page }) => {
+  await page.goto('/?story=table-history--committed-cells&mode=preview')
+  const cell = page.locator('tbody [contenteditable=true]').nth(2)
+  await cell.click()
+  await page.keyboard.press('End')
+  await cell.evaluate((element) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', ' one\ntwo\nthree')
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    // Firefox discards clipboard data supplied to the synthetic event constructor.
+    if (!event.clipboardData?.getData('text/plain')) {
+      Object.defineProperty(event, 'clipboardData', { value: clipboardData })
+    }
+    element.dispatchEvent(event)
+  })
+  await page.getByText('Outside the table.', { exact: true }).click()
+  await expect(page.getByLabel('Current Markdown')).toContainText('c one two three')
+})

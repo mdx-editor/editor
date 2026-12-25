@@ -2,7 +2,7 @@ import * as Popover from '@radix-ui/react-popover'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import React from 'react'
 
-import { activeEditor$, contentEditableWrapperElement$, editorRootElementRef$, iconComponentFor$, useTranslation } from '../core'
+import { activeEditor$, contentEditableWrapperElement$, popupContainer$, iconComponentFor$, useTranslation } from '../core'
 import { DownshiftAutoComplete } from '../core/ui/DownshiftAutoComplete'
 import styles from '@/styles/ui.module.css'
 import classNames from 'classnames'
@@ -198,7 +198,7 @@ function copyWithExecCommand(text: string, container: HTMLElement): boolean {
 /** @internal */
 export const LinkDialog: React.FC = () => {
   const [
-    editorRootElementRef,
+    popupContainer,
     contentEditableWrapperElement,
     activeEditor,
     iconComponentFor,
@@ -207,7 +207,7 @@ export const LinkDialog: React.FC = () => {
     onClickLinkCallback,
     showLinkTitleField
   ] = useCellValues(
-    editorRootElementRef$,
+    popupContainer$,
     contentEditableWrapperElement$,
     activeEditor$,
     iconComponentFor$,
@@ -264,7 +264,7 @@ export const LinkDialog: React.FC = () => {
         }}
       />
 
-      <Popover.Portal container={editorRootElementRef?.current}>
+      <Popover.Portal container={popupContainer}>
         <Popover.Content
           className={classNames(styles.linkDialogPopoverContent)}
           sideOffset={5}
@@ -325,7 +325,7 @@ export const LinkDialog: React.FC = () => {
                         title={t('linkPreview.copyToClipboard', 'Copy to clipboard')}
                         aria-label={t('linkPreview.copyToClipboard', 'Copy to clipboard')}
                         onClick={() => {
-                          void copyToClipboard(linkDialogState.url, editorRootElementRef?.current ?? document.body).then((copied) => {
+                          void copyToClipboard(linkDialogState.url, popupContainer ?? document.body).then((copied) => {
                             if (!copied) return
                             setCopyUrlTooltipOpen(true)
                             setTimeout(() => {
@@ -337,7 +337,7 @@ export const LinkDialog: React.FC = () => {
                         {copyUrlTooltipOpen ? iconComponentFor('check') : iconComponentFor('content_copy')}
                       </ActionButton>
                     </Tooltip.Trigger>
-                    <Tooltip.Portal container={editorRootElementRef?.current}>
+                    <Tooltip.Portal container={popupContainer}>
                       <Tooltip.Content className={classNames(styles.tooltipContent)} sideOffset={5}>
                         {t('linkPreview.copied', 'Copied!')}
                         <Tooltip.Arrow />

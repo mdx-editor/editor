@@ -14,7 +14,7 @@ import {
 import { LexicalHeadingVisitor } from './LexicalHeadingVisitor'
 import { MdastHeadingVisitor } from './MdastHeadingVisitor'
 
-const FORMATTING_KEYS = ['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']
+const FORMATTING_KEYS = new Set(['Digit0', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'])
 
 /**
  * @group Headings
@@ -45,7 +45,7 @@ export const allowedHeadingLevels$ = Cell<readonly HEADING_LEVEL[]>(ALL_HEADING_
       KEY_DOWN_COMMAND,
       (event) => {
         const { code, ctrlKey, metaKey, altKey } = event
-        if (FORMATTING_KEYS.includes(code) && controlOrMeta(metaKey, ctrlKey) && altKey) {
+        if (FORMATTING_KEYS.has(code) && controlOrMeta(metaKey, ctrlKey) && altKey) {
           event.preventDefault()
           theRootEditor.update(() => {
             if (code === 'Digit0') {

@@ -134,7 +134,7 @@ function isParent(node: unknown): node is Mdast.Parent {
   return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
-const TEXT_BLOCK_TYPES = ['paragraph', 'heading', 'tableCell']
+const TEXT_BLOCK_TYPES = new Set(['paragraph', 'heading', 'tableCell'])
 
 export interface ImportPoint {
   append(node: LexicalNode): void
@@ -295,7 +295,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
     mdastNode.children.forEach((child) => {
       // Links, HTML elements and other inline parents do not set formatting themselves, so without this their text would
       // lose the formatting around them. Text blocks start fresh, which keeps a block-level <u> out of the text below it.
-      if (isParent(child) && !TEXT_BLOCK_TYPES.includes(child.type)) {
+      if (isParent(child) && !TEXT_BLOCK_TYPES.has(child.type)) {
         const formatting = formattingMap.get(mdastNode)
         if (formatting !== undefined && !formattingMap.has(child)) {
           formattingMap.set(child, formatting)

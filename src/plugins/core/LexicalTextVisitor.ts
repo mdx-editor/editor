@@ -16,7 +16,7 @@ import { type MdxJsxTextElement } from 'mdast-util-mdx-jsx'
 export function isMdastText(mdastNode: Mdast.Nodes): mdastNode is Mdast.Text {
   return mdastNode.type === 'text'
 }
-const JOINABLE_TAGS = ['u', 'span', 'sub', 'sup']
+const JOINABLE_TAGS = new Set(['u', 'span', 'sub', 'sup'])
 
 type FormatContainerNode = Mdast.Emphasis | Mdast.Strong | Mdast.Delete | Mdast.Highlight | MdxJsxTextElement
 
@@ -77,7 +77,7 @@ export const LexicalTextVisitor: LexicalExportVisitor<TextNode, Mdast.Text | Mda
       prevNode.type === 'mdxJsxTextElement' &&
       currentNode.type === 'mdxJsxTextElement' &&
       currentNode.name !== null &&
-      JOINABLE_TAGS.includes(currentNode.name)
+      JOINABLE_TAGS.has(currentNode.name)
     ) {
       return prevNode.name === currentNode.name && JSON.stringify(prevNode.attributes) === JSON.stringify(currentNode.attributes)
     }

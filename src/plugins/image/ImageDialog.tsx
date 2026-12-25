@@ -3,7 +3,7 @@ import classNames from 'classnames'
 import React from 'react'
 import { useForm } from 'react-hook-form'
 import styles from '../../styles/ui.module.css'
-import { editorRootElementRef$, useTranslation, readOnly$ } from '../core/index'
+import { popupContainer$, useTranslation, readOnly$ } from '../core/index'
 import {
   closeImageDialog$,
   imageAutocompleteSuggestions$,
@@ -26,11 +26,11 @@ interface ImageFormFields {
 }
 
 export const ImageDialog: React.FC = () => {
-  const [imageAutocompleteSuggestions, state, editorRootElementRef, imageUploadHandler, allowSetImageDimensions, uploadState, readOnly] =
+  const [imageAutocompleteSuggestions, state, popupContainer, imageUploadHandler, allowSetImageDimensions, uploadState, readOnly] =
     useCellValues(
       imageAutocompleteSuggestions$,
       imageDialogState$,
-      editorRootElementRef$,
+      popupContainer$,
       imageUploadHandler$,
       allowSetImageDimensions$,
       imageUploadState$,
@@ -73,7 +73,7 @@ export const ImageDialog: React.FC = () => {
         }
       }}
     >
-      <Dialog.Portal container={editorRootElementRef?.current}>
+      <Dialog.Portal container={popupContainer}>
         <Dialog.Overlay className={styles.dialogOverlay} />
         <Dialog.Content
           className={styles.dialogContent}

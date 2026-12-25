@@ -154,8 +154,8 @@ export const SingleChoiceToggleGroup = <T extends string>({
           e.preventDefault()
         }}
       >
-        {items.map((item, index) => (
-          <ToolbarToggleItem key={index} aria-label={item.title} value={item.value}>
+        {items.map((item) => (
+          <ToolbarToggleItem key={item.value} aria-label={item.title} value={item.value}>
             <TooltipWrap title={item.title}>{item.contents}</TooltipWrap>
           </ToolbarToggleItem>
         ))}
@@ -181,7 +181,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
    * The function to execute when the button is clicked or an item is chosen from the dropdown.
    * If there is only one item in the dropdown, the value will be an empty string.
    */
-  onChoose: (value: T) => void
+  onChoose: (value: T | '') => void
   /**
    * The items to show in the dropdown.
    */
@@ -203,7 +203,7 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
         <ButtonWithTooltip
           title={props.title}
           onClick={() => {
-            props.onChoose('' as T)
+            props.onChoose('')
           }}
           disabled={readOnly}
         >
@@ -214,8 +214,8 @@ export const ButtonOrDropdownButton = <T extends string>(props: {
           <SelectButtonTrigger title={props.title}>{props.children}</SelectButtonTrigger>
 
           <SelectContent className={styles.toolbarButtonDropdownContainer}>
-            {props.items.map((item, index) => (
-              <SelectItem key={index} value={item.value}>
+            {props.items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
                 {item.label}
               </SelectItem>
             ))}
@@ -288,15 +288,7 @@ export const ConditionalContents: React.FC<{
 }> = ({ options }) => {
   const editorInFocus = useCellValue(editorInFocus$)
   const contents = React.useMemo(() => {
-    const option = options.find((candidate) => {
-      if (isConditionalContentsOption(candidate)) {
-        if (candidate.when(editorInFocus)) {
-          return true
-        }
-      } else {
-        return true
-      }
-    })
+    const option = options.find((candidate) => !isConditionalContentsOption(candidate) || candidate.when(editorInFocus))
     return option ? (isConditionalContentsOption(option) ? option.contents() : option.fallback()) : null
   }, [options, editorInFocus])
 

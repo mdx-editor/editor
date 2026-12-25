@@ -47,6 +47,7 @@ export const UndoRedo: React.FC = () => {
         )
       )
     }
+    return undefined
   }, [activeEditor])
 
   return (

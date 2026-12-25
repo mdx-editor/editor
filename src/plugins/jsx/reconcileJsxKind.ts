@@ -74,6 +74,23 @@ function assertNoMismatches(
   }
 }
 
+function convertFlowToText(node: MdxJsxFlowElement, descriptor: JsxComponentDescriptor): MdxJsxTextElement {
+  if (node.children.length === 0) {
+    return { ...node, type: 'mdxJsxTextElement', children: [] }
+  }
+
+  if (node.children.length !== 1 || node.children[0].type !== 'paragraph') {
+    throw new JsxKindMismatchError(
+      node,
+      descriptor,
+      'normalize',
+      'Its block children cannot be represented as one phrasing-content sequence without data loss.'
+    )
+  }
+
+  return { ...node, type: 'mdxJsxTextElement', children: node.children[0].children }
+}
+
 function normalizeTree(
   root: Mdast.Root,
   descriptors: JsxComponentDescriptor[],
@@ -197,23 +214,6 @@ function normalizeTree(
 
     const textNode = normalizeDescendants(convertFlowToText(node, descriptor))
     return [{ type: 'paragraph', children: [textNode] }]
-  }
-
-  function convertFlowToText(node: MdxJsxFlowElement, descriptor: JsxComponentDescriptor): MdxJsxTextElement {
-    if (node.children.length === 0) {
-      return { ...node, type: 'mdxJsxTextElement', children: [] }
-    }
-
-    if (node.children.length !== 1 || node.children[0].type !== 'paragraph') {
-      throw new JsxKindMismatchError(
-        node,
-        descriptor,
-        'normalize',
-        'Its block children cannot be represented as one phrasing-content sequence without data loss.'
-      )
-    }
-
-    return { ...node, type: 'mdxJsxTextElement', children: node.children[0].children }
   }
 
   return normalizeParent(root)

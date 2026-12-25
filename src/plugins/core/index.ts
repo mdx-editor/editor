@@ -218,7 +218,8 @@ export const currentSelection$ = Cell<RangeSelection | null>(null, (r) => {
     const elementDOM = theEditor.getElementByKey(elementKey)
 
     if (elementDOM !== null) {
-      const blockType = $isHeadingNode(element) ? element.getTag() : (element.getType() as BlockType)
+      const type = element.getType()
+      const blockType = $isHeadingNode(element) ? element.getTag() : type === 'paragraph' || type === 'quote' ? type : ''
       r.pub(currentBlockType$, blockType)
     }
   })
@@ -323,7 +324,18 @@ export const defaultCodeBlockLanguage$ = Cell<string>('')
  * A reference to a DOM element. used for the various popups, dialogs, and tooltips
  * @group Core
  */
-export const editorRootElementRef$ = Cell<React.RefObject<HTMLDivElement> | null>(null)
+export const editorRootElementRef$ = Cell<React.RefObject<HTMLDivElement> | null>(null, (realm) => {
+  realm.link(
+    realm.pipe(
+      editorRootElementRef$,
+      map((ref) => ref?.current ?? null)
+    ),
+    popupContainer$
+  )
+})
+
+/** @internal */
+export const popupContainer$ = Cell<HTMLDivElement | null>(null)
 
 /**
  * @group Core
@@ -816,10 +828,10 @@ export const editorInTable$ = Cell<boolean>(false, (r) => {
 export const historyState$ = Cell(createEmptyHistoryState())
 
 /**
- * Holds the current block type of the selection (i.e. Heading, Paragraph, etc).
+ * Holds the selected heading, paragraph or quote type, or an empty string for other blocks.
  * @group Core
  */
-export const currentBlockType$ = Cell<BlockType | ''>('')
+export const currentBlockType$ = Cell<BlockType>('')
 
 /**
  * Allows you to change the block type of the current selection.
@@ -921,22 +933,23 @@ export const insertDecoratorNode$ = Signal<() => DecoratorNode<unknown>>((r) => 
  */
 export type ViewMode = 'rich-text' | 'source' | 'diff'
 
+function currentNextViewMode() {
+  return scan(
+    (prev, next: ViewMode) => {
+      return {
+        current: prev.next,
+        next
+      }
+    },
+    { current: 'rich-text' as ViewMode, next: 'rich-text' as ViewMode }
+  )
+}
+
 /**
  * The current view mode of the editor when using the {@link diffSourcePlugin}.
  * @group Diff/Source
  */
 export const viewMode$ = Cell<ViewMode>('rich-text', (r) => {
-  function currentNextViewMode() {
-    return scan(
-      (prev, next: ViewMode) => {
-        return {
-          current: prev.next,
-          next
-        }
-      },
-      { current: 'rich-text' as ViewMode, next: 'rich-text' as ViewMode }
-    )
-  }
   r.sub(
     r.pipe(viewMode$, currentNextViewMode(), withLatestFrom(markdownSourceEditorValue$)),
     ([{ current, next }, markdownSourceFromEditor]) => {

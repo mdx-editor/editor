@@ -222,7 +222,7 @@ const EditorRootElement: React.FC<{
   React.useLayoutEffect(() => {
     const wrapper = wrapperElementRef.current
     if (!wrapper) {
-      return
+      return undefined
     }
     const syncDirection = () => {
       const direction = getElementDirection(wrapper)
@@ -243,24 +243,25 @@ const EditorRootElement: React.FC<{
 
   React.useEffect(() => {
     const popupContainer = document.createElement('div')
-    popupContainer.classList.add(
-      'mdxeditor-popup-container',
-      styles.editorRoot,
-      styles.popupContainer,
-      ...(className ?? '').trim().split(' ').filter(Boolean)
-    )
     if (wrapperElementRef.current) {
       popupContainer.dir = getElementDirection(wrapperElementRef.current)
     }
     const container = overlayContainer ?? document.body
     container.appendChild(popupContainer)
     editorRootElementRef.current = popupContainer
-    if (hasElement(editorRootElementRef)) setEditorRootElementRef(editorRootElementRef)
+    setEditorRootElementRef({ current: popupContainer })
     if (hasElement(wrapperElementRef)) setEditorWrapperElementRef(wrapperElementRef)
     return () => {
       popupContainer.remove()
     }
-  }, [className, editorRootElementRef, overlayContainer, setEditorRootElementRef, setEditorWrapperElementRef])
+  }, [overlayContainer, setEditorRootElementRef, setEditorWrapperElementRef])
+
+  // Replacing a portal on theme changes would discard open dialogs and their input.
+  React.useEffect(() => {
+    const popup = editorRootElementRef.current
+    if (popup?.parentElement === (overlayContainer ?? document.body))
+      popup.className = classNames('mdxeditor-popup-container', styles.editorRoot, styles.popupContainer, className)
+  }, [className, overlayContainer])
   return (
     <div className={classNames('mdxeditor', styles.editorRoot, styles.editorWrapper, className)} ref={wrapperElementRef}>
       {children}
