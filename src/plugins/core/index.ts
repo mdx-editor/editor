@@ -9,7 +9,9 @@ import {
   $caretFromPoint,
   isDOMNode,
   $createParagraphNode,
+  $getNodeByKey,
   $getRoot,
+  $onUpdate,
   $getSelection,
   $insertNodes,
   $isRangeSelection,
@@ -80,7 +82,7 @@ import { lexicalTheme } from '../../styles/lexicalTheme'
 import { FORMAT } from '../../FormatConstants'
 import { IconKey } from '../../defaultSvgIcons'
 import { registerRealmCleanup } from '../../realmSession'
-import { registerEditorFocus, registerSelectionUpdates } from './editorFocus'
+import { captureFocus, registerEditorFocus, registerSelectionUpdates } from './editorFocus'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
@@ -863,11 +865,16 @@ export const insertDecoratorNode$ = Signal<() => DecoratorNode<unknown>>((r) => 
             theEditor.update(() => {
               const node = nodeFactory()
               $insertDecoratorNodeAtSelection(node)
-              setTimeout(() => {
-                if ('select' in node && typeof node.select === 'function') {
-                  // oxlint-disable-next-line typescript/no-unsafe-call
-                  node.select()
-                }
+              $onUpdate(() => {
+                const stillFocused = captureFocus(theEditor)
+                setTimeout(() => {
+                  if (!stillFocused()) return
+                  const latest = theEditor.getEditorState().read(() => $getNodeByKey(node.getKey()))
+                  if (latest && 'select' in latest && typeof latest.select === 'function') {
+                    // oxlint-disable-next-line typescript/no-unsafe-call
+                    latest.select()
+                  }
+                })
               })
             })
 

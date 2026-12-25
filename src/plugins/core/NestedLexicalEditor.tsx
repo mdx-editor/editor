@@ -51,7 +51,7 @@ import { mergeRegister } from '@lexical/utils'
 import { VoidEmitter } from '../../utils/voidEmitter'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
-import { registerEditorFocus } from './editorFocus'
+import { captureFocus, registerEditorFocus } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
 
@@ -305,16 +305,16 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
 
   // A new node is focused right after it is inserted, before this editor exists or tracks its focus.
   const readyEditor = React.useRef<LexicalEditor | null>(null)
-  const pendingFocus = React.useRef<Element | null>(null)
+  const pendingFocus = React.useRef<(() => boolean) | null>(null)
   React.useLayoutEffect(() => {
     focusEmitter.subscribe(() => {
       if (readyEditor.current) readyEditor.current.focus()
-      else pendingFocus.current = realm.getValue(rootEditor$)?.getRootElement()?.ownerDocument.activeElement ?? null
+      else pendingFocus.current = captureFocus(parentEditor)
     })
     return () => {
       focusEmitter.subscribe(() => undefined)
     }
-  }, [focusEmitter, realm])
+  }, [focusEmitter, parentEditor])
 
   React.useEffect(() => {
     if (!editor) {
@@ -398,8 +398,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     readyEditor.current = editor
     const pending = pendingFocus.current
     pendingFocus.current = null
-    // Never take focus back from a control the user chose in the meantime.
-    if (pending?.ownerDocument.activeElement === pending) editor.focus()
+    if (pending?.()) editor.focus()
   }, [editor])
 
   if (!editor) {

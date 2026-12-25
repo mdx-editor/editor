@@ -13,6 +13,18 @@ import {
 } from 'lexical'
 import { activeEditor$, currentFormat$, currentSelection$, EditorInFocus, editorInFocus$, inFocus$, rootEditor$ } from '.'
 
+// A click in another paragraph can move the selection without changing the active element.
+export function captureFocus(editor: LexicalEditor) {
+  const root = editor.getRootElement()
+  const active = root?.ownerDocument.activeElement
+  const selection = editor.getEditorState().read($getSelection)
+  return () => {
+    if (!root?.isConnected || !editor.isEditable() || root.ownerDocument.activeElement !== active) return false
+    const current = editor.getEditorState().read($getSelection)
+    return selection === null ? current === null : selection.is(current)
+  }
+}
+
 // A consumer exception must not abort Lexical's commit or prevent later update listeners from saving Markdown.
 function publish<T>(realm: Realm, cell: NodeRef<T>, value: T) {
   try {
