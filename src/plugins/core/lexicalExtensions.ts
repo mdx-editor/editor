@@ -4,8 +4,8 @@ import { ReactExtension } from '@lexical/react/ReactExtension'
 import { ReactProviderExtension } from '@lexical/react/ReactProviderExtension'
 import {
   AnyLexicalExtensionArgument,
-  CAN_REDO_COMMAND,
-  CAN_UNDO_COMMAND,
+  CAN_REDO_COMMAND as canRedo,
+  CAN_UNDO_COMMAND as canUndo,
   COMMAND_PRIORITY_LOW,
   configExtension,
   CreateEditorArgs,
@@ -23,6 +23,12 @@ import {
   TextNode
 } from 'lexical'
 import { sanitizeStyle } from './htmlSanitization'
+
+// Direct stack updates during focus changes bypass HistoryExtension's availability signals.
+// oxlint-disable-next-line typescript/no-deprecated
+export const CAN_UNDO_COMMAND = canUndo
+// oxlint-disable-next-line typescript/no-deprecated
+export const CAN_REDO_COMMAND = canRedo
 
 export type EditorHistoryMode = 'none' | 'root-shared' | 'nested-shared' | 'nested-external' | 'table-local'
 

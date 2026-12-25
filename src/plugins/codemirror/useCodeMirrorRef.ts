@@ -4,7 +4,8 @@ import { $createParagraphNode, $getNodeByKey } from 'lexical'
 import React from 'react'
 import { VoidEmitter } from '../../utils/voidEmitter'
 import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
-import { activeEditor$, editorInFocus$ } from '../core'
+import { publishFocus } from '../core/editorFocus'
+import { editorInFocus$ } from '../core'
 import { useRealm, usePublisher } from '@mdxeditor/gurx'
 
 export interface CodeMirrorRef {
@@ -26,9 +27,8 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
   const onFocusHandler = React.useCallback(() => {
     const rootNode = parentEditor.getEditorState().read(() => $getNodeByKey(nodeKey))
     if (!rootNode) return
-    realm.pub(activeEditor$, parentEditor)
-    setEditorInFocus({ editorType: 'codeblock', rootNode, editorRef })
-  }, [nodeKey, parentEditor, realm, editorRef, setEditorInFocus])
+    publishFocus(realm, parentEditor, { editorType: 'codeblock', rootNode, editorRef })
+  }, [nodeKey, parentEditor, realm, editorRef])
 
   const onKeyDownHandler = React.useCallback(
     (e: KeyboardEvent) => {

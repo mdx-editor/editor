@@ -60,18 +60,18 @@ try {
 
   const currentApp = await createConsumerApp({
     scratchRoot,
-    name: 'current-048-writer',
+    name: 'current-054-writer',
     manifest: react18Manifest,
     editorDependency: `file:${tarball}`,
     markdown: input
   })
-  await installAndBuildConsumer(currentApp, cacheRoot, '0.48 writer')
-  await assertLexicalGraph(currentApp, '0.48.0')
-  const currentOutput = (await captureConsumerMarkdown(currentApp, browser, '0.48 writer')).trimEnd()
-  assertConstructAnchors(currentOutput, '0.48 writer')
+  await installAndBuildConsumer(currentApp, cacheRoot, '0.54 writer')
+  await assertLexicalGraph(currentApp, '0.54.0')
+  const currentOutput = (await captureConsumerMarkdown(currentApp, browser, '0.54 writer')).trimEnd()
+  assertConstructAnchors(currentOutput, '0.54 writer')
   if (currentOutput !== expected035) {
     throw new Error(
-      '0.48 canonical output differs from the checked-in 0.35 expectation; classify and check in an explicit 0.48 expectation'
+      '0.54 canonical output differs from the checked-in 0.35 expectation; classify and check in an explicit 0.54 expectation'
     )
   }
 
@@ -88,7 +88,7 @@ try {
   const legacyOutput = (await captureConsumerMarkdown(legacyApp, browser, '4.0.4 / Lexical 0.35 reader')).trimEnd()
   assertConstructAnchors(legacyOutput, 'legacy replay')
   if (legacyOutput !== expected035) throw new Error('Legacy replay differs from the checked-in 0.35 canonical expectation')
-  phase('0.35 input -> packed 0.48 output -> published 4.0.4/0.35 replay passed')
+  phase('0.35 input -> packed 0.54 output -> published 4.0.4/0.35 replay passed')
 } finally {
   removeInterruptCleanup()
   await browser?.close()

@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { it, expect, vi, afterEach, onTestFinished } from 'vite-plus/test'
-import { $getRoot, BLUR_COMMAND, UNDO_COMMAND, REDO_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode } from 'lexical'
+import { $getRoot, BLUR_COMMAND, UNDO_COMMAND, REDO_COMMAND, getNearestEditorFromDOMNode } from 'lexical'
 import { Editing } from '../examples/nested-controls'
 import {
   listsPlugin,
@@ -164,7 +164,7 @@ it.each([
   } else {
     const nested = getNearestEditorFromDOMNode(screen.getByText('inner'))!
     act(() => {
-      nested.dispatchCommand(SELECTION_CHANGE_COMMAND, undefined)
+      nested.getRootElement()!.focus()
     })
   }
   const trigger = await screen.findByRole('combobox', { name: label })
@@ -234,7 +234,6 @@ it.each(['<Box>\nhello\n</Box>', ':::note\nhello\n:::'])('keeps restored childre
       root.dispatchCommand(UNDO_COMMAND, undefined)
       await Promise.resolve()
     })
-  await undo()
   await undo()
   expect(ref.current!.getMarkdown()).toContain('helloA\n')
   expect(nested.getRootElement()?.textContent).toBe('helloA')

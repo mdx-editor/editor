@@ -3,8 +3,8 @@ import { parseAllDocuments } from 'yaml'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const expectedVersion = '0.48.0'
-const expectedRange = '^0.48.0'
+const expectedVersion = '0.54.0'
+const expectedRange = '^0.54.0'
 const expectedDirectPackages = [
   '@lexical/clipboard',
   '@lexical/extension',

@@ -504,6 +504,7 @@ describe('imperative image upload lifecycle', () => {
       await Promise.resolve()
     })
     expect(target.isConnected).toBe(false)
+    expect(realm.getValue(activeEditor$)).toBe(realm.getValue(rootEditor$))
     await act(async () => {
       pending.resolve(url)
       await Promise.resolve()

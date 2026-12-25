@@ -52,8 +52,8 @@ const ListTypeCommandMap = new Map<ListType | '', LexicalCommand<void>>([
  * @group Lists
  */
 export const currentListType$ = Cell<ListType | ''>('', (r) => {
-  r.sub(r.pipe(currentSelection$, withLatestFrom(activeEditor$)), ([selection, theEditor]) => {
-    if (!selection || !theEditor) {
+  r.sub(currentSelection$, (selection) => {
+    if (!selection) {
       return
     }
 
@@ -68,17 +68,12 @@ export const currentListType$ = Cell<ListType | ''>('', (r) => {
 
     element ??= anchorNode.getTopLevelElementOrThrow()
 
-    const elementKey = element.getKey()
-    const elementDOM = theEditor.getElementByKey(elementKey)
-
-    if (elementDOM !== null) {
-      if ($isListNode(element)) {
-        const parentList = $getNearestNodeOfType<ListNode>(anchorNode, ListNode)
-        const type = parentList ? parentList.getListType() : element.getListType()
-        r.pub(currentListType$, type)
-      } else {
-        r.pub(currentListType$, '')
-      }
+    if ($isListNode(element)) {
+      const parentList = $getNearestNodeOfType<ListNode>(anchorNode, ListNode)
+      const type = parentList ? parentList.getListType() : element.getListType()
+      r.pub(currentListType$, type)
+    } else {
+      r.pub(currentListType$, '')
     }
   })
 })

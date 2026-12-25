@@ -1,9 +1,8 @@
 import { $isTableNode } from '../plugins/table'
+import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND } from '@/plugins/core/lexicalExtensions'
 import { act, render, waitFor } from '@testing-library/react'
 import {
   $isTextNode,
-  CAN_UNDO_COMMAND,
-  CAN_REDO_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   HISTORY_PUSH_TAG,
   BLUR_COMMAND,

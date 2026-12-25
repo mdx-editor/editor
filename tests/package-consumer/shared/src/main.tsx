@@ -13,6 +13,8 @@ import {
   frontmatterPlugin,
   headingsPlugin,
   importVisitors$,
+  lexical,
+  rootEditor$,
   jsxPlugin,
   linkPlugin,
   listsPlugin,
@@ -50,8 +52,21 @@ const packageRealmPlugin = realmPlugin({
   init(realm) {
     const visitors = realm.getValue(importVisitors$)
     if (!Array.isArray(visitors)) throw new Error('Expected the editor to expose its Markdown import visitors')
-    realm.pub(packageRealmMarker$, 'ready')
     realm.pub(addComposerChild$, PackageRealmMarker)
+  },
+  postInit(realm) {
+    const editor = realm.getValue(rootEditor$)!
+    const probe = lexical.createCommand<string>('consumer')
+    const unregister = editor.registerCommand(
+      probe,
+      (value) => {
+        if (lexical.$getRoot().getChildrenSize() > 0) realm.pub(packageRealmMarker$, value)
+        return true
+      },
+      lexical.COMMAND_PRIORITY_NORMAL
+    )
+    editor.dispatchCommand(probe, 'ready')
+    unregister()
   }
 })
 

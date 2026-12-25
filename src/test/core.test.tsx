@@ -290,16 +290,16 @@ After fence.
 
     editor.update(
       () => {
+        const base = { type: 'codeblock', version: 1 }
         const serializedNodes = [
           CodeBlockNode.importJSON({
-            type: 'codeblock',
-            version: 1,
+            ...base,
             code: 'const valid = true',
             language: 'ts',
             meta: 'live'
           }),
-          CodeBlockNode.importJSON({ type: 'codeblock', version: 1 }),
-          CodeBlockNode.importJSON({ type: 'codeblock', version: 1, code: 42, language: null, meta: false })
+          CodeBlockNode.importJSON(base),
+          CodeBlockNode.importJSON({ ...base, code: 42, language: null, meta: false })
         ]
         expect(serializedNodes.map((node) => node.exportJSON())).toEqual([
           { type: 'codeblock', version: 1, code: 'const valid = true', language: 'ts', meta: 'live' },

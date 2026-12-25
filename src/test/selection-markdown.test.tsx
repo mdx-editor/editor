@@ -62,7 +62,7 @@ class SelectionTestNode extends DecoratorNode<null> {
   }
 
   exportJSON(): SerializedSelectionTestNode {
-    return { type: 'selection-test', value: this.__value, version: 1 }
+    return { ...super.exportJSON(), value: this.__value }
   }
 
   createDOM(_config: EditorConfig): HTMLElement {

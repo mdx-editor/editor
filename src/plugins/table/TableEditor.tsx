@@ -16,8 +16,6 @@ import {
   BLUR_COMMAND,
   HISTORIC_TAG,
   CLEAR_HISTORY_COMMAND,
-  CAN_UNDO_COMMAND,
-  CAN_REDO_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_EDITOR,
@@ -48,11 +46,11 @@ import { inlineContent } from '../../utils/inlineContent'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import {
   NESTED_EDITOR_UPDATED_COMMAND,
+  activeEditor$,
   codeBlockEditorDescriptors$,
   defaultCodeBlockLanguage$,
   directiveDescriptors$,
   editorDirection$,
-  editorInFocus$,
   popupContainer$,
   exportVisitors$,
   iconComponentFor$,
@@ -66,8 +64,9 @@ import {
   useTranslation,
   usedLexicalNodes$
 } from '../core'
-import { useCellValues, usePublisher } from '@mdxeditor/gurx'
-import { createExtensionEditor } from '../core/lexicalExtensions'
+import { registerEditorFocus } from '../core/editorFocus'
+import { useCellValues, useRealm } from '@mdxeditor/gurx'
+import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
 
 const AlignToTailwindClassMap = {
   center: styles.centeredCell,
@@ -404,7 +403,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
   const tableKey = lexicalTable.getKey()
   const rowKey = lexicalTable.__rowKeys[rowIndex]
   const columnKey = lexicalTable.__columnKeys[colIndex]
-  const setEditorInFocus = usePublisher(editorInFocus$)
+  const realm = useRealm()
   const [
     importVisitors,
     exportVisitors,
@@ -455,6 +454,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
     setEditor(cellEditor)
     return () => {
+      if (realm.getValue(activeEditor$) === cellEditor) realm.pub(activeEditor$, rootEditor)
       cellEditor.dispose()
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
@@ -592,10 +592,10 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         COMMAND_PRIORITY_CRITICAL
       ),
 
+      registerEditorFocus(realm, editor),
       editor.registerCommand(
         FOCUS_COMMAND,
-        (_, focusedEditor) => {
-          if (focusedEditor === editor) setEditorInFocus(null)
+        () => {
           setActiveCell([colIndex, rowIndex])
           return false
         },
@@ -646,7 +646,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         COMMAND_PRIORITY_EDITOR
       )
     )
-  }, [colIndex, editor, focus, rootEditor, rowIndex, rowLength, save, saveAndFocus, setActiveCell, setEditorInFocus])
+  }, [colIndex, editor, focus, rootEditor, rowIndex, rowLength, save, saveAndFocus, setActiveCell, realm])
 
   const CellElement = rowIndex === 0 ? 'th' : 'td'
   React.useEffect(() => {

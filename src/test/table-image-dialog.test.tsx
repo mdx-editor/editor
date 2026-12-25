@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, afterEach, describe, expect, it, vi, type Mock } from 'vite-plus/test'
-import { $getRoot, getNearestEditorFromDOMNode } from 'lexical'
+import { $getRoot, $getSelection, $isNodeSelection, getNearestEditorFromDOMNode, KEY_ENTER_COMMAND } from 'lexical'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { toolbarPlugin } from '../plugins/toolbar'
 import { tablePlugin } from '../plugins/table'
@@ -191,6 +191,22 @@ describe('table image dialog persistence', () => {
     expect(otherCell).toHaveFocus()
     expect(sourceCell).not.toHaveFocus()
     expectSaved(ref, onChange, changedUrl)
+  })
+
+  it('accepts Enter without a keyboard event on a selected image', async () => {
+    const { sourceCell, sourceEditor } = await setup(markdown.replace('| A |', '| ![sample](' + imageUrl + ') |'))
+    const image = await screen.findByAltText('sample')
+    expect(sourceCell).toContainElement(image)
+    await act(async () => {
+      fireEvent.click(image)
+      await Promise.resolve()
+    })
+    expect(sourceEditor.read(() => $isNodeSelection($getSelection()))).toBe(true)
+    await act(async () => {
+      sourceEditor.dispatchCommand(KEY_ENTER_COMMAND, null)
+      await Promise.resolve()
+    })
+    expect(sourceCell).toContainElement(image)
   })
 
   it('saves an uploaded image when the asynchronous handler completes', async () => {

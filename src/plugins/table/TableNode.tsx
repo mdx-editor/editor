@@ -94,9 +94,8 @@ export class TableNode extends DecoratorNode<JSX.Element> {
   /** @internal */
   exportJSON(): SerializedTableNode {
     return {
-      mdastNode: structuredClone(this.__mdastNode),
-      type: 'table',
-      version: 1
+      ...super.exportJSON(),
+      mdastNode: structuredClone(this.__mdastNode)
     }
   }
 

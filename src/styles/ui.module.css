@@ -152,7 +152,11 @@
   color: var(--baseText);
 }
 
-.editorWrapper {
+:where(.editorWrapper:has(> .toolbarRoot)) {
+  container: mdxeditor / inline-size;
+  /* Inline containment removes the content width that would otherwise size a flex item. */
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .nestedListItem {
@@ -171,7 +175,6 @@
   position: sticky;
   top: 0;
   background-color: var(--baseBg);
-  width: inherit;
 
   & div[role='separator'] {
     margin: var(--spacing-2) var(--spacing-1);
@@ -183,6 +186,12 @@
   & svg {
     color: var(--baseTextContrast);
     display: block;
+  }
+}
+
+@container mdxeditor (max-width: 768px) {
+  .toolbarRoot {
+    flex-wrap: wrap;
   }
 }
 
