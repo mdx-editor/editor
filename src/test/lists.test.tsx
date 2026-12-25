@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
 import { $createTextNode, $getRoot, $isTextNode, $isElementNode, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
+import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
 import { listsPlugin } from '../plugins/lists'
 
 function roundTrip(markdown: string) {
@@ -216,4 +216,43 @@ it.each([
     )
   })
   expect(ref.current!.getMarkdown()).toBe(markdown.replace('first', 'first' + suffix))
+})
+
+describe('paragraph after a nested list', () => {
+  it.each([
+    ['* Pack bags\n  * Passport\n\n  Leave by 8', '* Pack bags\n\n  Leave by 8\n  * Passport'],
+    ['1. Pack bags\n   1. Passport\n\n   Leave by 8', '1. Pack bags\n\n   Leave by 8\n   1. Passport'],
+    ['* [ ] Pack bags\n  * [x] Passport\n\n  Leave by 8', '* [ ] Pack bags\n\n  Leave by 8\n  * [x] Passport']
+  ])('is not joined to the text before the list in %j', (markdown, expected) => {
+    expect(roundTrip(markdown)).toBe(expected)
+    expect(roundTrip(expected)).toBe(expected)
+  })
+
+  it('does not start the item with a blank line when the list comes first', () => {
+    expect(roundTrip('* * Passport\n\n  Leave by 8')).toBe('* Leave by 8\n  * Passport')
+  })
+
+  it('does not add blank lines when inserting Markdown into an empty item', async () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    let editor!: LexicalEditor
+    const captureEditor = {
+      postInit(r: Realm) {
+        editor = r.getValue(rootEditor$)!
+      }
+    }
+    const { getByText } = render(<MDXEditor ref={ref} markdown="* a" plugins={[listsPlugin(), captureEditor]} />)
+    await act(async () => {
+      editor.update(
+        () => {
+          const item = $getRoot().getFirstDescendant()?.getParent()
+          if (!$isListItemNode(item)) throw Error('Missing item')
+          item.selectEnd().insertParagraph()
+        },
+        { discrete: true }
+      )
+      ref.current!.insertMarkdown('one\n\n* x\n\ntwo')
+      await Promise.resolve()
+    })
+    expect(getByText('two').parentElement!.querySelector('br')).toBeNull()
+  })
 })
