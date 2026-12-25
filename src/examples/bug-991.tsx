@@ -1,5 +1,15 @@
 import React from 'react'
-import { imagePlugin, ImageUploadHandler, InsertImage, MDXEditor, tablePlugin, toolbarPlugin } from '..'
+import {
+  AdmonitionDirectiveDescriptor,
+  directivesPlugin,
+  MDXEditorMethods,
+  imagePlugin,
+  ImageUploadHandler,
+  InsertImage,
+  MDXEditor,
+  tablePlugin,
+  toolbarPlugin
+} from '..'
 
 declare global {
   interface Window {
@@ -10,6 +20,7 @@ declare global {
 const initialMarkdown = '| One | Two |\n| --- | --- |\n| A | B |\n\nOutside the table.'
 
 function TableImageRepro({ markdown, imageUploadHandler = null }: { markdown: string; imageUploadHandler?: ImageUploadHandler }) {
+  const ref = React.useRef<MDXEditorMethods>(null)
   const [version, setVersion] = React.useState(0)
   const [savedMarkdown, setSavedMarkdown] = React.useState(markdown)
   return (
@@ -22,12 +33,26 @@ function TableImageRepro({ markdown, imageUploadHandler = null }: { markdown: st
       >
         Reload saved Markdown
       </button>
+      <button
+        onMouseDown={(event) => {
+          event.preventDefault()
+        }}
+        onClick={() => ref.current?.focus(() => ref.current?.insertMarkdown('Inserted'))}
+      >
+        Insert at root
+      </button>
       <output aria-label="Saved Markdown">{savedMarkdown}</output>
       <MDXEditor
         key={version}
+        ref={ref}
         markdown={savedMarkdown}
         onChange={setSavedMarkdown}
-        plugins={[tablePlugin(), imagePlugin({ imageUploadHandler }), toolbarPlugin({ toolbarContents: () => <InsertImage /> })]}
+        plugins={[
+          directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
+          tablePlugin(),
+          imagePlugin({ imageUploadHandler }),
+          toolbarPlugin({ toolbarContents: () => <InsertImage /> })
+        ]}
       />
     </>
   )
@@ -47,7 +72,7 @@ export function TableExistingImage() {
 export function TableLateUpload() {
   return (
     <TableImageRepro
-      markdown={initialMarkdown}
+      markdown={initialMarkdown + '\n\n:::note\nInside\n:::'}
       imageUploadHandler={() =>
         new Promise((resolve) => {
           window.finishTableImageUpload = () => {

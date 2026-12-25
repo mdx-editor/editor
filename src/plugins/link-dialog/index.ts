@@ -274,19 +274,29 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
           { discrete: true }
         )
       } else {
-        editor?.update(() => {
-          updateLinkText(selection?.anchor.getNode(), text)
-        })
-        editor?.dispatchCommand(TOGGLE_LINK_COMMAND, { url, title })
+        // Commit the link before reading its sanitized URL and publishing the preview.
+        editor?.update(
+          () => {
+            updateLinkText(selection?.anchor.getNode(), text)
+            editor.dispatchCommand(TOGGLE_LINK_COMMAND, { url, title })
+          },
+          { discrete: true }
+        )
       }
 
+      // The edit dialog has no key for a new link. Resolve it from the committed selection.
+      const link = editor?.read(() => {
+        const current = $getSelection()
+        return $isRangeSelection(current) ? getLinkNodeInSelection(current) : null
+      })
+      const linkNodeKey = link?.getKey() ?? state.linkNodeKey ?? ''
       r.pub(linkDialogState$, {
         type: 'preview',
-        linkNodeKey: state.linkNodeKey,
-        rectangle: state.rectangle,
+        linkNodeKey,
+        rectangle: (editor && getNodeRectangle(editor, linkNodeKey)) ?? state.rectangle,
         title,
         url,
-        href: getPreviewHref(editor, state.linkNodeKey ?? '', url)
+        href: getPreviewHref(editor, linkNodeKey, url)
       } as PreviewLinkDialog)
     } else {
       if (state.type === 'edit' && state.initialUrl !== '') {

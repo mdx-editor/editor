@@ -1,11 +1,12 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { $selectAll, COPY_COMMAND, getNearestEditorFromDOMNode, SKIP_DOM_SELECTION_TAG } from 'lexical'
+import { $selectAll, COPY_COMMAND, PASTE_COMMAND, getNearestEditorFromDOMNode, SKIP_DOM_SELECTION_TAG } from 'lexical'
 import YamlParser from 'js-yaml'
 import { usePublisher } from '@mdxeditor/gurx'
 import { MDXEditor, MDXEditorMethods } from '../MDXEditor'
 import { FrontmatterEditorProps, frontmatterDialogOpen$, frontmatterPlugin } from '../plugins/frontmatter'
+import { imagePlugin } from '../plugins/image'
 import { toolbarPlugin } from '../plugins/toolbar'
 
 function OpenFrontmatter() {
@@ -67,6 +68,27 @@ function parse(markdown: string) {
 }
 
 describe('frontmatter clipboard', () => {
+  it('keeps YAML when an image upload replaces a full selection', async () => {
+    const file = new File(['image'], 'example.png', { type: 'image/png' })
+    const { markdown } = setup('title: private', {
+      plugins: [imagePlugin({ imageUploadHandler: () => Promise.resolve('uploaded.png') }), frontmatterPlugin()]
+    })
+    const editor = getNearestEditorFromDOMNode(screen.getByRole('textbox', { name: 'editable markdown' }))!
+    const paste = new Event('paste') as ClipboardEvent
+    Object.defineProperty(paste, 'clipboardData', { value: { items: [{ type: file.type, getAsFile: () => file }] } })
+    await act(async () => {
+      editor.update(
+        () => {
+          $selectAll()
+          editor.dispatchCommand(PASTE_COMMAND, paste)
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+      await Promise.resolve()
+    })
+    expect(markdown()).toBe('---\ntitle: private\n---\n\n![](uploaded.png)')
+  })
+
   it.each(['programmatic', 'keyboard', 'empty DOM selection'])('excludes YAML on copy with %s input', (mode) => {
     const { ref } = setup('title: private')
     const root = screen.getByRole('textbox', { name: 'editable markdown' })

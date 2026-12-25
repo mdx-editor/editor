@@ -22,7 +22,6 @@ import {
   EditorState,
   EditorThemeClasses,
   ElementNode,
-  FOCUS_COMMAND,
   FORMAT_TEXT_COMMAND,
   Klass,
   KlassConstructor,
@@ -32,7 +31,6 @@ import {
   ParagraphNode,
   PointCaret,
   RangeSelection,
-  SELECTION_CHANGE_COMMAND,
   TextFormatType,
   TextNode,
   createCommand
@@ -81,6 +79,7 @@ import { lexicalTheme } from '../../styles/lexicalTheme'
 import { FORMAT } from '../../FormatConstants'
 import { IconKey } from '../../defaultSvgIcons'
 import { registerRealmCleanup } from '../../realmSession'
+import { registerEditorFocus, registerSelectionUpdates } from './editorFocus'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
@@ -123,7 +122,13 @@ export const rootEditor$ = Cell<LexicalEditor | null>(null)
  * Holds a reference to the current Lexical editor instance - can be the root editor or a nested editor.
  * @group Core
  */
-export const activeEditor$ = Cell<LexicalEditor | null>(null)
+export const activeEditor$ = Cell<LexicalEditor | null>(null, (realm) => {
+  // Rebind commands before consumer observers run. A throwing observer stops Gurx propagation.
+  realm.sub(activeEditor$, (editor) => {
+    realm.pub(subscriptionEditor$, editor)
+  })
+})
+const subscriptionEditor$ = Cell<LexicalEditor | null>(null)
 
 /**
  * Holds the CSS class name of the content editable element.
@@ -197,8 +202,8 @@ export const applyFormat$ = Signal<TextFormatType>((r) => {
  * @group Core
  */
 export const currentSelection$ = Cell<RangeSelection | null>(null, (r) => {
-  r.sub(r.pipe(currentSelection$, withLatestFrom(activeEditor$)), ([selection, theEditor]) => {
-    if (!selection || !theEditor) {
+  r.sub(currentSelection$, (selection) => {
+    if (!selection) {
       return
     }
 
@@ -213,13 +218,8 @@ export const currentSelection$ = Cell<RangeSelection | null>(null, (r) => {
 
     element ??= anchorNode.getTopLevelElementOrThrow()
 
-    const elementKey = element.getKey()
-    const elementDOM = theEditor.getElementByKey(elementKey)
-
-    if (elementDOM !== null) {
-      const blockType = $isHeadingNode(element) ? element.getTag() : (element.getType() as BlockType)
-      r.pub(currentBlockType$, blockType)
-    }
+    const blockType = $isHeadingNode(element) ? element.getTag() : (element.getType() as BlockType)
+    r.pub(currentBlockType$, blockType)
   })
 })
 
@@ -406,7 +406,7 @@ export const setMarkdown$ = Signal<string>((r) => {
         $getRoot().clear()
         tryImportingMarkdown(r, $getRoot(), theNewMarkdownValue)
 
-        if (!inFocus) {
+        if (!inFocus || r.getValue(activeEditor$) !== editor) {
           $setSelection(null)
         } else {
           editor.focus()
@@ -473,7 +473,7 @@ export const contentEditableWrapperElement$ = Cell<HTMLDivElement | null>(null)
 
 /** @internal */
 export const activeEditorSubscriptions$ = Cell<EditorSubscription[]>([], (r) => {
-  r.pipe(r.combine(activeEditorSubscriptions$, activeEditor$), rebind())
+  r.pipe(r.combine(activeEditorSubscriptions$, subscriptionEditor$), rebind())
 })
 
 /** @internal */
@@ -523,16 +523,6 @@ export function Appender<T>(cell$: NodeRef<T[]>, init?: (r: Realm, sig$: NodeRef
   })
 }
 
-function handleSelectionChange(r: Realm) {
-  const selection = $getSelection()
-  if ($isRangeSelection(selection)) {
-    r.pubIn({
-      [currentSelection$]: selection,
-      [currentFormat$]: selection.format
-    })
-  }
-}
-
 /**
  * An input signal that lets you register a new {@link EditorSubscription} for the root editor.
  * @example
@@ -546,33 +536,8 @@ function handleSelectionChange(r: Realm) {
  * @group Core
  */
 export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, (r, sig$) => {
-  // track the active editor - this is necessary for the nested editors
   r.pub(sig$, [
-    (rootEditor) => {
-      return rootEditor.registerCommand(
-        SELECTION_CHANGE_COMMAND,
-        (_, theActiveEditor) => {
-          r.pubIn({
-            [activeEditor$]: theActiveEditor,
-            [inFocus$]: true
-          })
-          // doing stuff root editor restores the focus state
-          if (theActiveEditor._parentEditor === null) {
-            theActiveEditor.getEditorState().read(() => {
-              r.pub(editorInFocus$, {
-                rootNode: $getRoot(),
-                editorType: 'lexical',
-                editorRef: theActiveEditor
-              })
-            })
-          }
-          handleSelectionChange(r)
-
-          return false
-        },
-        COMMAND_PRIORITY_CRITICAL
-      )
-    },
+    (rootEditor) => registerEditorFocus(r, rootEditor),
     // Export handler
     (rootEditor) => {
       return rootEditor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
@@ -609,16 +574,6 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
         r.pub(markdown$, theNewMarkdownValue.trim())
         r.pub(initialMarkdownNormalize$, false)
       })
-    },
-    (rootEditor) => {
-      return rootEditor.registerCommand(
-        FOCUS_COMMAND,
-        () => {
-          r.pub(inFocus$, true)
-          return false
-        },
-        COMMAND_PRIORITY_CRITICAL
-      )
     }
 
     /*
@@ -673,13 +628,7 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
  */
 export const createActiveEditorSubscription$ = Appender(activeEditorSubscriptions$, (r, sig$) => {
   r.pub(sig$, [
-    (editor) => {
-      return editor.registerUpdateListener(({ editorState }) => {
-        editorState.read(() => {
-          handleSelectionChange(r)
-        })
-      })
-    },
+    (editor) => registerSelectionUpdates(r, editor),
     (editor) => {
       return editor.registerCommand(
         BLUR_COMMAND,

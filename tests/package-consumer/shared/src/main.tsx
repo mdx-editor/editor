@@ -12,6 +12,8 @@ import {
   directivesPlugin,
   frontmatterPlugin,
   headingsPlugin,
+  lexical,
+  rootEditor$,
   jsxPlugin,
   linkPlugin,
   listsPlugin,
@@ -47,8 +49,21 @@ const PackageRealmMarker = () => <output aria-label="Package realm plugin">{useC
 
 const packageRealmPlugin = realmPlugin({
   init(realm) {
-    realm.pub(packageRealmMarker$, 'ready')
     realm.pub(addComposerChild$, PackageRealmMarker)
+  },
+  postInit(realm) {
+    const editor = realm.getValue(rootEditor$)!
+    const probe = lexical.createCommand<string>('consumer')
+    const unregister = editor.registerCommand(
+      probe,
+      (value) => {
+        if (lexical.$getRoot().getChildrenSize() > 0) realm.pub(packageRealmMarker$, value)
+        return true
+      },
+      lexical.COMMAND_PRIORITY_NORMAL
+    )
+    editor.dispatchCommand(probe, 'ready')
+    unregister()
   }
 })
 

@@ -3,18 +3,17 @@ import { $createParagraphNode, $getNodeByKey } from 'lexical'
 import React from 'react'
 import { VoidEmitter } from '../../utils/voidEmitter'
 import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
-import { activeEditor$, editorInFocus$ } from '../core'
-import { useCellValue, usePublisher } from '@mdxeditor/gurx'
+import { publishFocus } from '../core/editorFocus'
+import { useRealm } from '@mdxeditor/gurx'
 
 export interface CodeMirrorRef {
   getCodemirror(): EditorView | null
 }
 
-export function useCodeMirrorRef(nodeKey: string, language: string, focusEmitter: VoidEmitter) {
-  const activeEditor = useCellValue(activeEditor$)
-  const setEditorInFocus = usePublisher(editorInFocus$)
+export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
+  const realm = useRealm()
   const codeMirrorRef = React.useRef<CodeMirrorRef | null>(null)
-  const { lexicalNode } = useCodeBlockEditorContext()
+  const { lexicalNode, parentEditor } = useCodeBlockEditorContext()
 
   // These flags allow the user to escape the editor with arrows. They are set
   // when the cursor is at the top or bottom and cleared after the second arrow.
@@ -22,12 +21,12 @@ export function useCodeMirrorRef(nodeKey: string, language: string, focusEmitter
   const atTop = React.useRef(false)
 
   const onFocusHandler = React.useCallback(() => {
-    setEditorInFocus({
+    publishFocus(realm, parentEditor, {
       editorType: 'codeblock',
       rootNode: lexicalNode,
       editorRef: codeMirrorRef.current
     })
-  }, [lexicalNode, setEditorInFocus])
+  }, [lexicalNode, parentEditor, realm])
 
   const onKeyDownHandler = React.useCallback(
     (e: KeyboardEvent) => {
@@ -41,7 +40,7 @@ export function useCodeMirrorRef(nodeKey: string, language: string, focusEmitter
             if (!atBottom.current) {
               atBottom.current = true
             } else {
-              activeEditor?.update(() => {
+              parentEditor.update(() => {
                 const node = $getNodeByKey(nodeKey)!
                 const nextSibling = node.getNextSibling()
                 if (nextSibling) {
@@ -64,7 +63,7 @@ export function useCodeMirrorRef(nodeKey: string, language: string, focusEmitter
             if (!atTop.current) {
               atTop.current = true
             } else {
-              activeEditor?.update(() => {
+              parentEditor.update(() => {
                 const node = $getNodeByKey(nodeKey)!
                 const previousSibling = node.getPreviousSibling()
                 if (previousSibling) {
@@ -82,35 +81,24 @@ export function useCodeMirrorRef(nodeKey: string, language: string, focusEmitter
         const state = codeMirrorRef.current?.getCodemirror()?.state
         const docLength = state?.doc.length
         if (docLength === 0) {
-          activeEditor?.update(() => {
+          parentEditor.update(() => {
             const node = $getNodeByKey(nodeKey)!
             node.remove()
           })
         }
       }
     },
-    [activeEditor, nodeKey]
+    [parentEditor, nodeKey]
   )
-
-  React.useEffect(() => {
-    const codeMirror = codeMirrorRef.current
-    setTimeout(() => {
-      codeMirror?.getCodemirror()?.contentDOM.addEventListener('focus', onFocusHandler)
-      codeMirror?.getCodemirror()?.contentDOM.addEventListener('keydown', onKeyDownHandler)
-    }, 300)
-
-    return () => {
-      codeMirror?.getCodemirror()?.contentDOM.removeEventListener('focus', onFocusHandler)
-      codeMirror?.getCodemirror()?.contentDOM.removeEventListener('keydown', onKeyDownHandler)
-    }
-  }, [codeMirrorRef, onFocusHandler, onKeyDownHandler, language])
 
   React.useEffect(() => {
     focusEmitter.subscribe(() => {
       codeMirrorRef.current?.getCodemirror()?.focus()
-      onFocusHandler()
     })
-  }, [focusEmitter, codeMirrorRef, nodeKey, onFocusHandler])
+    return () => {
+      focusEmitter.subscribe(() => undefined)
+    }
+  }, [focusEmitter])
 
-  return codeMirrorRef
+  return { codeMirrorRef, onFocusHandler, onKeyDownHandler }
 }

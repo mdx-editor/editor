@@ -103,7 +103,11 @@ test('CX-2 preserves representative Markdown through get, set, and reset', async
 
   expect(await readMarkdown(page)).toBe(compatibilityMarkdown035)
 
-  await codeBlock.fill('const compatible = false')
+  await codeBlock.fill('const compatible = ')
+  await codeBlock.press('End')
+  await page.keyboard.type('false')
+  await expect(codeBlock).toBeFocused()
+  await expect(codeBlock).toHaveValue('const compatible = false')
   await expectMarkdown(page, (markdown) => expect(markdown).toContain('const compatible = false'))
 
   await placeCaret(page, autolinkCandidate)

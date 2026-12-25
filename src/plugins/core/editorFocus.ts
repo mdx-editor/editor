@@ -1,0 +1,92 @@
+import { mergeRegister } from '@lexical/utils'
+import { NodeRef, Realm } from '@mdxeditor/gurx'
+import {
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  COMMAND_PRIORITY_CRITICAL,
+  FOCUS_COMMAND,
+  getNearestEditorFromDOMNode,
+  LexicalEditor,
+  LexicalNode,
+  SKIP_DOM_SELECTION_TAG
+} from 'lexical'
+import { activeEditor$, currentFormat$, currentSelection$, EditorInFocus, editorInFocus$, inFocus$, rootEditor$ } from '.'
+
+// A consumer exception must not abort Lexical's commit or prevent later update listeners from saving Markdown.
+function publish<T>(realm: Realm, cell: NodeRef<T>, value: T) {
+  try {
+    realm.pub(cell, value)
+  } catch (error) {
+    if (typeof reportError === 'function') reportError(error)
+    else
+      queueMicrotask(() => {
+        throw error
+      })
+  }
+}
+
+export function publishFocus(realm: Realm, editor: LexicalEditor, focus: EditorInFocus | null, focused = true) {
+  // Publish independently so a throwing subscriber cannot suppress the other cells.
+  publish(realm, activeEditor$, editor)
+  if (focused) publish(realm, inFocus$, true)
+  publish(realm, editorInFocus$, focus)
+}
+
+export function registerEditorFocus(realm: Realm, editor: LexicalEditor, nestedNode?: LexicalNode) {
+  function activate(focused = true) {
+    const node = nestedNode ?? (editor === realm.getValue(rootEditor$) ? $getRoot() : null)
+    publishFocus(realm, editor, node ? { editorType: 'lexical', rootNode: node, editorRef: editor } : null, focused)
+  }
+
+  return mergeRegister(
+    editor.registerCommand(
+      FOCUS_COMMAND,
+      (_, source) => {
+        if (source === editor) activate()
+        else if (editor === realm.getValue(rootEditor$) && realm.getValue(activeEditor$) !== source) {
+          // A plugin can host a Lexical child without MDXEditor's nested editor component.
+          publishFocus(realm, source, null)
+        }
+        return false
+      },
+      COMMAND_PRIORITY_CRITICAL
+    ),
+    editor.registerUpdateListener(({ editorState, tags }) => {
+      // Selection commands now run before reconciliation, including on the editor losing focus.
+      const root = editor.getRootElement()
+      if (!root?.isConnected || tags.has(SKIP_DOM_SELECTION_TAG)) return
+      const { activeElement, body } = root.ownerDocument
+      // An imperative selection can reach the DOM before focus. Keep the toolbar target
+      // without claiming focus after an outside blur.
+      if (
+        activeElement !== root &&
+        (activeElement !== body || getNearestEditorFromDOMNode(root.ownerDocument.getSelection()?.anchorNode ?? null) !== editor)
+      )
+        return
+      editor.read(editorState, () => {
+        if (!$getSelection()) return
+        const changed = realm.getValue(activeEditor$) !== editor
+        activate(activeElement === root)
+        // The active-editor listener was only just installed and will miss this commit.
+        if (changed) $publishSelection(realm)
+      })
+    })
+  )
+}
+
+export function registerSelectionUpdates(realm: Realm, editor: LexicalEditor) {
+  return editor.registerUpdateListener(({ editorState }) => {
+    if (realm.getValue(activeEditor$) !== editor) return
+    editor.read(editorState, () => {
+      $publishSelection(realm)
+    })
+  })
+}
+
+function $publishSelection(realm: Realm) {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  publish(realm, currentSelection$, selection)
+  publish(realm, currentFormat$, selection.format)
+}
