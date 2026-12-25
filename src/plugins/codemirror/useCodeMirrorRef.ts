@@ -19,8 +19,6 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
   const editorViewRef = React.useRef<EditorView | null>(null)
   const editorRef = React.useMemo<CodeMirrorRef>(() => ({ getCodemirror: () => editorViewRef.current }), [])
 
-  const pendingFocus = React.useRef<Element | null>(null)
-
   const onFocusHandler = React.useCallback(() => {
     const rootNode = parentEditor.getEditorState().read(() => $getNodeByKey(nodeKey))
     if (!rootNode) return
@@ -60,6 +58,17 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
         if (update.selectionSet || update.docChanged || update.focusChanged) previous = null
       }),
       keymap.of([
+        {
+          // Include modified deletion keys after CodeMirror has tried its own commands.
+          any(view, event) {
+            if (event.key !== 'Backspace' && event.key !== 'Delete') return false
+            if (!parentEditor.isEditable() || view.state.readOnly || view.state.doc.length !== 0) return false
+            event.stopPropagation()
+            view.contentDOM.blur()
+            removeCodeBlock(parentEditor, nodeKey, event.key === 'Backspace' ? 'previous' : 'next')
+            return true
+          }
+        },
         { key: 'ArrowDown', run: (view) => escape(view, 'down') },
         { key: 'ArrowUp', run: (view) => escape(view, 'up') }
       ])
@@ -69,34 +78,24 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
   const bindView = React.useCallback(
     (view: EditorView) => {
       editorViewRef.current = view
-      function onKeyDownHandler(e: KeyboardEvent) {
-        if (e.defaultPrevented || !parentEditor.isEditable() || view.state.readOnly) return
-        if ((e.key === 'Backspace' || e.key === 'Delete') && view.state.doc.length === 0) removeCodeBlock(parentEditor, nodeKey)
-      }
       view.contentDOM.addEventListener('focus', onFocusHandler)
-      view.contentDOM.addEventListener('keydown', onKeyDownHandler)
-      // Never take focus back from a control the user chose during loading.
-      if (pendingFocus.current && view.contentDOM.ownerDocument.activeElement === pendingFocus.current) view.focus()
-      pendingFocus.current = null
       return () => {
         view.contentDOM.removeEventListener('focus', onFocusHandler)
-        view.contentDOM.removeEventListener('keydown', onKeyDownHandler)
         editorViewRef.current = null
         view.destroy()
       }
     },
-    [onFocusHandler, parentEditor, nodeKey]
+    [onFocusHandler]
   )
 
   React.useLayoutEffect(() => {
     focusEmitter.subscribe(() => {
-      if (editorViewRef.current) editorViewRef.current.focus()
-      else pendingFocus.current = parentEditor.getRootElement()?.ownerDocument.activeElement ?? null
+      editorViewRef.current?.focus()
     })
     return () => {
       focusEmitter.subscribe(() => undefined)
     }
-  }, [focusEmitter, parentEditor])
+  }, [focusEmitter])
 
   React.useEffect(
     () => () => {

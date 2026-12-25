@@ -16,8 +16,27 @@ for (const key of ['Space', 'Enter']) {
     await page.keyboard.type('```js')
     await page.keyboard.press(key)
     const code = page.locator('.cm-content')
-    await expect(code).toBeFocused()
     await page.keyboard.type('inside')
+    await expect(code).toBeFocused()
     await expect(code).toHaveText('inside')
+  })
+}
+
+for (const key of ['Backspace', 'Shift+Backspace', 'Delete', 'ControlOrMeta+Delete']) {
+  test(`${key} removes only the empty block and leaves an editable caret`, async ({ page }) => {
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('next')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.type('```js ')
+    const code = page.locator('.cm-content')
+    await expect(code).toBeFocused()
+    await page.keyboard.press(key)
+    await expect(code).toHaveCount(0)
+    const editor = page.locator('.mdxeditor-root-contenteditable [contenteditable="true"]').first()
+    await expect(editor).toBeFocused()
+    await expect(editor.locator('p')).toHaveText(['start', 'next'])
+    await page.keyboard.type('X')
+    await expect(editor.locator('p')).toHaveText(key.endsWith('Backspace') ? ['startX', 'next'] : ['start', 'Xnext'])
   })
 }

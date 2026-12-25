@@ -1,4 +1,4 @@
-import { $getNodeByKey, type LexicalEditor, type NodeKey } from 'lexical'
+import { $createParagraphNode, $getNodeByKey, type LexicalEditor, type NodeKey } from 'lexical'
 import { $isCodeBlockNode } from '../codeblock/CodeBlockNode'
 import { NESTED_EDITOR_UPDATED_COMMAND } from '../core'
 
@@ -25,12 +25,20 @@ export function changeCodeBlockLanguage(editor: LexicalEditor, key: NodeKey, lan
   )
 }
 
-export function removeCodeBlock(editor: LexicalEditor, key: NodeKey) {
+export function removeCodeBlock(editor: LexicalEditor, key: NodeKey, direction?: 'previous' | 'next') {
   if (!editor.isEditable()) return
   editor.update(
     () => {
       const current = $getNodeByKey(key)
-      if ($isCodeBlockNode(current)) current.remove()
+      if (!$isCodeBlockNode(current)) return
+      if (direction) {
+        const previous = current.getPreviousSibling()
+        const next = current.getNextSibling()
+        if (!previous && !next) current.insertAfter($createParagraphNode())
+        if (previous && (direction === 'previous' || !next)) current.selectPrevious()
+        else current.selectNext()
+      }
+      current.remove()
     },
     {
       onUpdate: () => {
