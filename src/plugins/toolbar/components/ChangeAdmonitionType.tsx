@@ -1,8 +1,8 @@
-import { AdmonitionKind } from 'lexical'
+import { $getNodeByKey, AdmonitionKind } from 'lexical'
 import React from 'react'
 import { Translation, editorInFocus$, rootEditor$, useTranslation } from '../../core'
 import { Select } from '.././primitives/select'
-import { DirectiveNode } from '../../directives/DirectiveNode'
+import { $isDirectiveNode, DirectiveNode } from '../../directives/DirectiveNode'
 import { ADMONITION_TYPES } from '../../../directive-editors/AdmonitionDirectiveDescriptor'
 import { useCellValues } from '@mdxeditor/gurx'
 
@@ -32,10 +32,13 @@ export const ChangeAdmonitionType = () => {
       value={admonitionNode.getMdastNode().name as AdmonitionKind}
       onChange={(name) => {
         rootEditor?.update(() => {
-          admonitionNode.setMdastNode({ ...admonitionNode.getMdastNode(), name: name })
+          const current = $getNodeByKey(admonitionNode.getKey())
+          if (!$isDirectiveNode(current)) return
+          current.setMdastNode({ ...current.getMdastNode(), name })
           setTimeout(() => {
             rootEditor.update(() => {
-              admonitionNode.getLatest().select()
+              const updated = $getNodeByKey(admonitionNode.getKey())
+              if ($isDirectiveNode(updated)) updated.select()
             })
           }, 80)
         })

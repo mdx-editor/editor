@@ -21,6 +21,7 @@ import { Node } from 'unist'
 import React from 'react'
 import {
   NESTED_EDITOR_UPDATED_COMMAND,
+  activeEditor$,
   codeBlockEditorDescriptors$,
   defaultCodeBlockLanguage$,
   directiveDescriptors$,
@@ -219,6 +220,14 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
 
   React.useEffect(() => {
+    // Parent updates replace the decorator while its nested editor stays mounted.
+    const focused = realm.getValue(editorInFocus$)
+    if (editor && focused?.editorRef === editor && focused.rootNode !== lexicalNode) {
+      setEditorInFocus({ ...focused, rootNode: lexicalNode })
+    }
+  }, [editor, lexicalNode, realm, setEditorInFocus])
+
+  React.useEffect(() => {
     if (!rootEditor) {
       return
     }
@@ -256,6 +265,12 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     })
     setEditor(editor)
     return () => {
+      if (realm.getValue(editorInFocus$)?.editorRef === editor) {
+        setEditorInFocus(null)
+      }
+      if (realm.getValue(activeEditor$) === editor) {
+        realm.pub(activeEditor$, rootEditor)
+      }
       editor.dispose()
     }
     // The editor owns the complete mount-time plugin/configuration snapshot.
@@ -318,7 +333,11 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
             return false
           }
           updateParentNode()
-          setEditorInFocus(null)
+          // Toolbar actions keep targeting this editor after focus leaves the editor
+          // UI, so the toolbar keeps showing its controls (#469).
+          if (rootEditor!.getRootElement()?.contains(relatedTarget)) {
+            setEditorInFocus(null)
+          }
           return true
         },
         COMMAND_PRIORITY_EDITOR

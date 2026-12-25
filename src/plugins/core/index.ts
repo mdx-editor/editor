@@ -486,7 +486,7 @@ export const rootEditorSubscriptions$ = Cell<EditorSubscription[]>([], (r) => {
  * @group Core
  */
 export const editorInFocus$ = Cell<EditorInFocus | null>(null, noop, (prev, next) => {
-  return Boolean(prev && next && prev.editorRef === next.editorRef)
+  return Boolean(prev && next && prev.editorRef === next.editorRef && prev.rootNode === next.rootNode)
 })
 
 /**
