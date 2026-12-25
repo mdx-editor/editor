@@ -303,17 +303,18 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
   }, [])
 
-  React.useEffect(() => {
-    if (!editor) {
-      return undefined
-    }
+  // A new node is focused right after it is inserted, before this editor exists or tracks its focus.
+  const readyEditor = React.useRef<LexicalEditor | null>(null)
+  const pendingFocus = React.useRef<Element | null>(null)
+  React.useLayoutEffect(() => {
     focusEmitter.subscribe(() => {
-      editor.focus()
+      if (readyEditor.current) readyEditor.current.focus()
+      else pendingFocus.current = realm.getValue(rootEditor$)?.getRootElement()?.ownerDocument.activeElement ?? null
     })
     return () => {
       focusEmitter.subscribe(() => undefined)
     }
-  }, [editor, focusEmitter])
+  }, [focusEmitter, realm])
 
   React.useEffect(() => {
     if (!editor) {
@@ -390,6 +391,16 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     updateMdastNode,
     rootEditor
   ])
+
+  // Must stay below the effect that calls registerEditorFocus.
+  React.useEffect(() => {
+    if (!editor) return
+    readyEditor.current = editor
+    const pending = pendingFocus.current
+    pendingFocus.current = null
+    // Never take focus back from a control the user chose in the meantime.
+    if (pending?.ownerDocument.activeElement === pending) editor.focus()
+  }, [editor])
 
   if (!editor) {
     return null
