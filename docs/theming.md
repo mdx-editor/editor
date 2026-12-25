@@ -25,6 +25,8 @@ The color variables follow the [Radix semantic aliasing](https://www.radix-ui.co
 
 The example below swaps the editor gray/blue colors with tomato/mauve. In addition, assigning the `dark-theme` class to the editor also flips it to dark mode (this is a feature of the Radix colors). The same happens when an ancestor of the editor has the `dark` or `dark-theme` class, such as `<html class="dark">`. Assign the `light-theme` class to the editor to keep its colors light there.
 
+By default, dialogs render under `document.body`. If the theme class is on a section of the page, set `overlayContainer` to an element inside that section so dialogs inherit the same colors.
+
 ```css
 @import url('@radix-ui/colors/tomato-dark.css');
 @import url('@radix-ui/colors/mauve-dark.css');
