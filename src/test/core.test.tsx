@@ -641,3 +641,27 @@ it('exposes and preserves spread attributes on generic HTML nodes', () => {
   })
   expect(ref.current!.getMarkdown()).toBe(markdown)
 })
+
+describe('setMarkdown called again before the first call is applied', () => {
+  it.each([
+    ['cleared and refilled', ['', 'Original'], 'Original'],
+    ['switched away and back', ['Other', 'Original'], 'Original'],
+    ['repeated', ['Other', 'Other'], 'Other']
+  ])('keeps the last value when %s', async (_, values, expected) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const onChange = vi.fn()
+    render(<MDXEditor ref={ref} markdown="Original" onChange={onChange} />)
+    await act(async () => {
+      for (const value of values) ref.current!.setMarkdown(value)
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe(expected)
+    expect(onChange).not.toHaveBeenCalled()
+
+    await act(async () => {
+      ref.current!.setMarkdown('Next')
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe('Next')
+  })
+})

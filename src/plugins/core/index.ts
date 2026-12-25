@@ -410,7 +410,8 @@ export const setMarkdown$ = Signal<string>((r) => {
       }
       return
     }
-    if (theNewMarkdownValue.trim() === oldMarkdown.trim()) return
+    // While an earlier call waits for Lexical to apply it, markdown$ still holds the value being replaced.
+    if (!r.getValue(muteChange$) && theNewMarkdownValue.trim() === oldMarkdown.trim()) return
     r.pub(muteChange$, true)
     editor?.update(
       () => {
