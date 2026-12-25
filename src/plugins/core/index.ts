@@ -1090,7 +1090,7 @@ export const corePlugin = realmPlugin<{
     if (params?.editorState !== null && autoFocusValue) {
       const autoFocusTimer = setTimeout(() => {
         newEditor.focus(noop, {
-          defaultSelection: autoFocusValue === true ? 'rootStart' : autoFocusValue.defaultSelection ?? 'rootStart'
+          defaultSelection: autoFocusValue === true ? 'rootStart' : (autoFocusValue.defaultSelection ?? 'rootStart')
         })
       })
       registerRealmCleanup(r, () => {

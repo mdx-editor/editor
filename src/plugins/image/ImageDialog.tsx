@@ -115,7 +115,7 @@ export const ImageDialog: React.FC = () => {
                 <DownshiftAutoComplete
                   inputId={`${id}-src`}
                   register={register}
-                  initialInputValue={state.type === 'editing' ? state.initialValues.src ?? '' : ''}
+                  initialInputValue={state.type === 'editing' ? (state.initialValues.src ?? '') : ''}
                   inputName="src"
                   suggestions={imageAutocompleteSuggestions}
                   setValue={setValue}

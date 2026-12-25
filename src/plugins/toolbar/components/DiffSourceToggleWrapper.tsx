@@ -52,7 +52,7 @@ export const DiffSourceToggleWrapper: React.FC<{ children: React.ReactNode; opti
       ) : viewMode === 'diff' ? (
         <span className={styles.toolbarTitleMode}>{t('toolbar.diffMode', 'Diff mode')}</span>
       ) : (
-        SourceToolbar ?? <span className={styles.toolbarTitleMode}>{t('toolbar.source', 'Source mode')}</span>
+        (SourceToolbar ?? <span className={styles.toolbarTitleMode}>{t('toolbar.source', 'Source mode')}</span>)
       )}
 
       <div className={styles.diffSourceToggleWrapper}>
