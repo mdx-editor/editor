@@ -50,3 +50,14 @@ test('inline paragraphs retain text on blur', async ({ page }) => {
   await page.getByLabel('Current Markdown').click()
   await expect(page.getByLabel('Current Markdown')).toContainText(':tag[one later]')
 })
+
+for (const key of ['ArrowUp', 'ArrowDown']) {
+  test('leaves a code block with two presses of ' + key, async ({ page }) => {
+    const code = page.locator('.cm-content')
+    await code.click()
+    await page.keyboard.press(key)
+    await expect(code).toBeFocused()
+    await page.keyboard.press(key)
+    await expect(page.locator('.mdxeditor [contenteditable=true]').first()).toBeFocused()
+  })
+}

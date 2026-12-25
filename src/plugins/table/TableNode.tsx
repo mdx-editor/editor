@@ -166,6 +166,7 @@ export class TableNode extends DecoratorNode<JSX.Element> {
 
   insertColumnAt(colIndex: number): void {
     const self = this.getWritable()
+    const width = self.getColCount()
     self.__columnKeys.splice(colIndex, 0, uuidv4())
     const table = self.__mdastNode
     for (let rowIndex = 0; rowIndex < table.children.length; rowIndex++) {
@@ -173,11 +174,14 @@ export class TableNode extends DecoratorNode<JSX.Element> {
       const cells = row.children
       const cellsClone = Array.from(cells)
       const rowClone = { ...row, children: cellsClone }
+      // Splice clamps the insertion index to the end of a shorter row.
+      while (cellsClone.length < width) cellsClone.push(structuredClone(EMPTY_CELL))
       cellsClone.splice(colIndex, 0, structuredClone(EMPTY_CELL))
       table.children[rowIndex] = rowClone
     }
 
     if (table.align && table.align.length > 0) {
+      while (table.align.length < width) table.align.push(null)
       table.align.splice(colIndex, 0, null)
     }
   }

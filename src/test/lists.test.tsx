@@ -4,9 +4,9 @@ import { act, fireEvent, render } from '@testing-library/react'
 import React from 'react'
 import { describe, expect, it } from 'vite-plus/test'
 import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
-import { $createTextNode, $getRoot, type LexicalEditor } from 'lexical'
+import { $createTextNode, $getRoot, $isTextNode, $isElementNode, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
+import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods } from '../'
 import { listsPlugin } from '../plugins/lists'
 
 function roundTrip(markdown: string) {
@@ -176,4 +176,44 @@ it('transfers mixed task state when the whole list becomes a checklist', async (
   })
   expect(getAllByRole('checkbox')).toHaveLength(2)
   expect(ref.current!.getMarkdown()).toBe('* [x] prefix first\n* [ ] second')
+})
+
+it.each([
+  ['1. [x] first', 8, '!'],
+  ['* [x] first', 8, '!'],
+  ['1. [x] first', 6, ''],
+  ['* [x] first\n* plain', 15, '!']
+] as const)('protects task text for %s at limit %i', (markdown, limit, suffix) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  let editor!: LexicalEditor
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        listsPlugin(),
+        maxLengthPlugin(limit),
+        {
+          postInit(r) {
+            editor = r.getValue(rootEditor$)!
+          }
+        }
+      ]}
+    />
+  )
+  act(() => {
+    editor.update(
+      () => {
+        const list = $getRoot().getFirstChildOrThrow()
+        if (!$isElementNode(list)) throw Error('Missing list')
+        const item = list.getFirstChild()
+        if (!$isListItemNode(item)) throw Error('Missing item')
+        const text = item.getLastChild()
+        if (!$isTextNode(text)) throw Error('Missing task text')
+        text.selectEnd().insertText('!')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(markdown.replace('first', 'first' + suffix))
 })

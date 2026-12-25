@@ -39,7 +39,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     codeBlockLanguages$
   )
 
-  const { editorViewRef, bindView } = useCodeMirrorRef(nodeKey, focusEmitter)
+  const { editorViewRef, bindView, boundaryKeys } = useCodeMirrorRef(nodeKey, focusEmitter)
   const canonical = codeBlockLanguages.keyMap[language] ?? language
   const providedSupport = codeBlockLanguages.supportMap[canonical]?.extension
   const latestExtensions = React.useRef(codeMirrorExtensions)
@@ -84,6 +84,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     void (async () => {
       const extensions = [
         basicSetup,
+        boundaryKeys,
         basicLight,
         lineNumbers(),
         keymap.of([indentWithTab]),
@@ -142,7 +143,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       unbind?.()
       el.removeEventListener('keydown', stopPropagationHandler)
     }
-  }, [readOnly, language, providedSupport, autoLoadLanguageSupport, t, parentEditor, bindView])
+  }, [readOnly, language, providedSupport, autoLoadLanguageSupport, t, parentEditor, bindView, boundaryKeys])
 
   return (
     <div className={styles.codeMirrorWrapper}>

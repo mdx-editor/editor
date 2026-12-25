@@ -1,5 +1,5 @@
 import { removeCodeBlock } from './codeBlockActions'
-import { EditorView } from '@codemirror/view'
+import { EditorView, keymap } from '@codemirror/view'
 import { $createParagraphNode, $getNodeByKey } from 'lexical'
 import React from 'react'
 import { VoidEmitter } from '../../utils/voidEmitter'
@@ -19,10 +19,7 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
   const editorViewRef = React.useRef<EditorView | null>(null)
   const editorRef = React.useMemo<CodeMirrorRef>(() => ({ getCodemirror: () => editorViewRef.current }), [])
 
-  // These flags allow the user to escape the editor with arrows. They are set
-  // when the cursor is at the top or bottom and cleared after the second arrow.
-  const atBottom = React.useRef(false)
-  const atTop = React.useRef(false)
+  const pendingFocus = React.useRef<Element | null>(null)
 
   const onFocusHandler = React.useCallback(() => {
     const rootNode = parentEditor.getEditorState().read(() => $getNodeByKey(nodeKey))
@@ -30,71 +27,57 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
     publishFocus(realm, parentEditor, { editorType: 'codeblock', rootNode, editorRef })
   }, [nodeKey, parentEditor, realm, editorRef])
 
-  const onKeyDownHandler = React.useCallback(
-    (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !parentEditor.isEditable() || editorViewRef.current?.state.readOnly) return
-      if (e.key === 'ArrowDown') {
-        const state = editorViewRef.current?.state
-        if (state) {
-          const docLength = state.doc.length
-          const selectionEnd = state.selection.ranges[0].to
-
-          if (docLength === selectionEnd) {
-            if (!atBottom.current) {
-              atBottom.current = true
-            } else {
-              parentEditor.update(() => {
-                const node = $getNodeByKey(nodeKey)
-                if (!node) return
-                const nextSibling = node.getNextSibling()
-                if (nextSibling) {
-                  editorViewRef.current?.contentDOM.blur()
-                  node.selectNext()
-                } else {
-                  node.insertAfter($createParagraphNode())
-                }
-              })
-              atBottom.current = false
-            }
-          }
-        }
-      } else if (e.key === 'ArrowUp') {
-        const state = editorViewRef.current?.state
-        if (state) {
-          const selectionStart = state.selection.ranges[0].from
-
-          if (selectionStart === 0) {
-            if (!atTop.current) {
-              atTop.current = true
-            } else {
-              parentEditor.update(() => {
-                const node = $getNodeByKey(nodeKey)
-                if (!node) return
-                const previousSibling = node.getPreviousSibling()
-                if (previousSibling) {
-                  editorViewRef.current?.contentDOM.blur()
-                  node.selectPrevious()
-                }
-              })
-              atTop.current = false
-            }
-          }
-        }
-      } else if (e.key === 'Enter') {
-        e.stopPropagation()
-      } else if (e.key === 'Backspace' || e.key === 'Delete') {
-        if (editorViewRef.current?.state.doc.length === 0) removeCodeBlock(parentEditor, nodeKey)
+  // CodeMirror prevents the default arrow action even when it cannot move.
+  // Run after its normal keybindings so autocomplete and cursor movement win.
+  const boundaryKeys = React.useMemo(() => {
+    let previous: 'up' | 'down' | null = null
+    function escape(view: EditorView, direction: 'up' | 'down') {
+      const cursor = view.state.selection.main
+      const down = direction === 'down'
+      if (!parentEditor.isEditable() || view.state.readOnly || !cursor.empty || cursor.head !== (down ? view.state.doc.length : 0))
+        return false
+      if (previous !== direction) {
+        previous = direction
+        return true
       }
-    },
-    [parentEditor, nodeKey]
-  )
+      previous = null
+      parentEditor.update(() => {
+        const node = $getNodeByKey(nodeKey)
+        if (!node) return
+        if (down) {
+          if (!node.getNextSibling()) node.insertAfter($createParagraphNode())
+          view.contentDOM.blur()
+          node.selectNext()
+        } else if (node.getPreviousSibling()) {
+          view.contentDOM.blur()
+          node.selectPrevious()
+        }
+      })
+      return true
+    }
+    return [
+      EditorView.updateListener.of((update) => {
+        if (update.selectionSet || update.docChanged || update.focusChanged) previous = null
+      }),
+      keymap.of([
+        { key: 'ArrowDown', run: (view) => escape(view, 'down') },
+        { key: 'ArrowUp', run: (view) => escape(view, 'up') }
+      ])
+    ]
+  }, [nodeKey, parentEditor])
 
   const bindView = React.useCallback(
     (view: EditorView) => {
       editorViewRef.current = view
-      atBottom.current = atTop.current = false
+      function onKeyDownHandler(e: KeyboardEvent) {
+        if (e.defaultPrevented || !parentEditor.isEditable() || view.state.readOnly) return
+        if ((e.key === 'Backspace' || e.key === 'Delete') && view.state.doc.length === 0) removeCodeBlock(parentEditor, nodeKey)
+      }
       view.contentDOM.addEventListener('focus', onFocusHandler)
       view.contentDOM.addEventListener('keydown', onKeyDownHandler)
+      // Never take focus back from a control the user chose during loading.
+      if (pendingFocus.current && view.contentDOM.ownerDocument.activeElement === pendingFocus.current) view.focus()
+      pendingFocus.current = null
       return () => {
         view.contentDOM.removeEventListener('focus', onFocusHandler)
         view.contentDOM.removeEventListener('keydown', onKeyDownHandler)
@@ -102,18 +85,18 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
         view.destroy()
       }
     },
-    [onFocusHandler, onKeyDownHandler]
+    [onFocusHandler, parentEditor, nodeKey]
   )
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     focusEmitter.subscribe(() => {
-      editorViewRef.current?.focus()
-      onFocusHandler()
+      if (editorViewRef.current) editorViewRef.current.focus()
+      else pendingFocus.current = parentEditor.getRootElement()?.ownerDocument.activeElement ?? null
     })
     return () => {
       focusEmitter.subscribe(() => undefined)
     }
-  }, [focusEmitter, onFocusHandler])
+  }, [focusEmitter, parentEditor])
 
   React.useEffect(
     () => () => {
@@ -122,5 +105,5 @@ export function useCodeMirrorRef(nodeKey: string, focusEmitter: VoidEmitter) {
     [editorRef, realm, setEditorInFocus]
   )
 
-  return { editorViewRef, bindView }
+  return { editorViewRef, bindView, boundaryKeys }
 }

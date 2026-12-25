@@ -1,3 +1,4 @@
+import { changeCodeBlockLanguage } from '../plugins/codemirror/codeBlockActions'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import { act, fireEvent, render } from '@testing-library/react'
 import { $getRoot, UNDO_COMMAND, REDO_COMMAND, type LexicalEditor } from 'lexical'
@@ -242,4 +243,54 @@ it('adds, replaces and removes extensions without replacing the document or sele
     expect(view.state.doc.toString()).toBe('text!')
     expect(view.state.selection.main.head).toBe(3)
   }
+})
+
+it.each([false, true])('honors a pending focus request unless focus moved elsewhere (moved=%s)', async (moved) => {
+  const first = deferredSupport()
+  loaders.first.mockReturnValue(first.promise)
+  const { editor, created, focused, container } = renderCodeBlock()
+  act(() => {
+    editor.read(() => {
+      const node = $getRoot().getFirstChildOrThrow()
+      if (!$isCodeBlockNode(node)) throw Error('Missing code block')
+      node.select()
+    })
+  })
+  expect(focused()).not.toBe('codeblock')
+  const other = container.querySelector('button')!
+  if (moved) other.focus()
+  await act(async () => {
+    first.resolve({ extension: [] })
+    await first.promise
+  })
+  expect(created[0].hasFocus).toBe(!moved)
+  if (moved) expect(other).toHaveFocus()
+  else expect(focused()).toBe('codeblock')
+})
+
+it('restores focus after changing to a language with a deferred loader', async () => {
+  loaders.first.mockResolvedValue({ extension: [] })
+  const second = deferredSupport()
+  loaders.second.mockReturnValue(second.promise)
+  const { editor, created } = renderCodeBlock()
+  await act(async () => {
+    await Promise.resolve()
+  })
+  const key = editor.read(() => $getRoot().getFirstChildOrThrow().getKey())
+  act(() => {
+    created[0].focus()
+  })
+  await act(async () => {
+    changeCodeBlockLanguage(editor, key, 'second')
+    await Promise.resolve()
+  })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(loaders.second).toHaveBeenCalledOnce()
+  await act(async () => {
+    second.resolve({ extension: [] })
+    await second.promise
+  })
+  expect(created[1].hasFocus).toBe(true)
 })

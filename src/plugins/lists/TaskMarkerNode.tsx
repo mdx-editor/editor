@@ -27,9 +27,6 @@ export class TaskMarkerNode extends DecoratorNode<React.JSX.Element> {
   isChecked() {
     return $getState(this, checked)
   }
-  getTextContent() {
-    return this.isChecked() ? '[x] ' : '[ ] '
-  }
   decorate(editor: LexicalEditor) {
     return <TaskMarker editor={editor} node={this} checkedValue={this.isChecked()} />
   }
@@ -89,6 +86,6 @@ export function $createTaskMarkerNode(value: boolean) {
 export const LexicalTaskMarkerVisitor: LexicalExportVisitor<TaskMarkerNode, Mdast.Text> = {
   testLexicalNode: (node) => node instanceof TaskMarkerNode,
   visitLexicalNode({ lexicalNode, mdastParent, actions }) {
-    actions.appendToParent(mdastParent, { type: 'text', value: lexicalNode.getTextContent() })
+    actions.appendToParent(mdastParent, { type: 'text', value: lexicalNode.isChecked() ? '[x] ' : '[ ] ' })
   }
 }

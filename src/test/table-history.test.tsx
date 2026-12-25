@@ -317,3 +317,32 @@ it('keeps every pasted line when a cell is saved and reloaded', async () => {
   expect(reloaded.cells()[2]).toHaveTextContent('c one two three')
   expect(reloaded.cells()[3]).toHaveTextContent('d')
 })
+
+it('aligns new columns across uneven rows, deletion and undo', async () => {
+  const { editor, parent, cells } = await setup('| a |\n| - |\n| b | c | d |')
+  const original = editor(3)
+  const change = (add: boolean) => {
+    act(() => {
+      parent.update(
+        () => {
+          const tableNode = $getRoot().getFirstChild()
+          if (!$isTableNode(tableNode)) throw Error('Missing table')
+          if (add) tableNode.addColumnToRight()
+          else tableNode.deleteColumnAt(3)
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+    })
+  }
+  change(true)
+  expect(cells()).toHaveLength(8)
+  expect(editor(6)).toBe(original)
+  change(false)
+  expect(cells()).toHaveLength(6)
+  expect(editor(5)).toBe(original)
+  command(parent)
+  await waitFor(() => {
+    expect(cells()).toHaveLength(8)
+  })
+  expect(editor(6)).toBe(original)
+})

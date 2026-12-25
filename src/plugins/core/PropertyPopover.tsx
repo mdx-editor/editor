@@ -46,6 +46,8 @@ export const PropertyPopover: React.FC<{
     <RadixPopover.Root
       open={open && !readOnly}
       onOpenChange={(v) => {
+        // Undo and redo can replace the properties while the form is closed.
+        if (v) reset(properties)
         setOpen(v)
       }}
     >

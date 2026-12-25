@@ -295,3 +295,98 @@ it.each([
   })
   expect(ref.current!.getMarkdown()).toBe(markdown.replace(prefix, '').replace(' title="old"', title ? ' title="' + title + '"' : ''))
 })
+
+it.each([':::note\nHello {value} end\n:::', '<Box>\nHello {value} end\n</Box>'])(
+  'commits expression edits and removal inside %s',
+  async (markdown) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    render(
+      <MDXEditor
+        ref={ref}
+        markdown={markdown}
+        plugins={[
+          jsxPlugin({ jsxComponentDescriptors: [{ name: 'Box', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }] }),
+          directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })
+        ]}
+      />
+    )
+    const input = screen.getByDisplayValue('value')
+    const before = ref.current!.getMarkdown()
+    await act(async () => {
+      input.focus()
+      fireEvent.change(input, { target: { value: 'edited' } })
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe(before.replace('{value}', '{edited}'))
+    await act(async () => {
+      fireEvent.change(input, { target: { value: '' } })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Delete' })
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe(before.replace('{value}', ''))
+  }
+)
+
+it('uses the restored JSX properties when editing another attribute after undo', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    }
+  )
+  const ref = React.createRef<MDXEditorMethods>()
+  const markdown = '<Box title="one" role="banner" />'
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        jsxPlugin({
+          jsxComponentDescriptors: [
+            {
+              name: 'Box',
+              kind: 'flow',
+              props: [
+                { name: 'title', type: 'string' },
+                { name: 'role', type: 'string' }
+              ],
+              Editor: GenericJsxEditor
+            }
+          ]
+        })
+      ]}
+    />
+  )
+  const root = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  const trigger = screen.getByRole('button', { name: 'Edit Box properties' })
+  const edit = async (old: string, value: string) => {
+    fireEvent.click(trigger)
+    fireEvent.change(await screen.findByDisplayValue(old), { target: { value } })
+    await act(async () => {
+      fireEvent.click(screen.getByText('Save'))
+      await Promise.resolve()
+    })
+  }
+  act(() => {
+    root.update(
+      () => {
+        $getRoot().selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  await edit('one', 'two')
+  expect(ref.current!.getMarkdown()).toBe(markdown.replace('one', 'two'))
+  await act(async () => {
+    root.dispatchCommand(UNDO_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe(markdown)
+  await edit('banner', 'note')
+  expect(ref.current!.getMarkdown()).toBe(markdown.replace('banner', 'note'))
+})

@@ -1,5 +1,5 @@
 import { useCellValue } from '@mdxeditor/gurx'
-import { readOnly$ } from '../core'
+import { NESTED_EDITOR_UPDATED_COMMAND, readOnly$ } from '../core'
 import React, { JSX } from 'react'
 import {
   $applyNodeReplacement,
@@ -165,6 +165,14 @@ export class LexicalMdxExpressionNode extends DecoratorNode<JSX.Element> {
 
 function ExpressionInput({ node, editor }: { node: LexicalMdxExpressionNode; editor: LexicalEditor }) {
   const readOnly = useCellValue(readOnly$)
+  function commit(change: () => void) {
+    if (!editor.isEditable()) return
+    editor.update(change, {
+      onUpdate: () => {
+        if (editor._parentEditor) editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+      }
+    })
+  }
   return (
     <>
       {'{'}
@@ -179,17 +187,16 @@ function ExpressionInput({ node, editor }: { node: LexicalMdxExpressionNode; edi
               e.stopPropagation()
               e.nativeEvent.stopImmediatePropagation()
               e.preventDefault()
-              editor.update(() => {
+              commit(() => {
                 node.selectPrevious()
                 node.remove()
               })
             }
           }}
           onChange={(e) => {
-            if (!editor.isEditable()) return
-            e.target.parentElement!.dataset.value = e.target.value
-            editor.update(() => {
-              node.getWritable().__value = e.target.value
+            const value = e.currentTarget.value
+            commit(() => {
+              node.getWritable().__value = value
             })
           }}
           type="text"
