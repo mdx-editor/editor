@@ -134,6 +134,61 @@ function isParent(node: unknown): node is Mdast.Parent {
   return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
+function resolveReferenceDefinitions(mdastRoot: Mdast.Root, hasVisitor: (node: Mdast.Nodes) => boolean): Mdast.Root {
+  const definitions = new Map<string, Mdast.Definition>()
+
+  const all: Mdast.Definition[] = []
+  const collect = (node: Mdast.Nodes) => {
+    if (node.type === 'definition') {
+      all.push(node)
+      if (!node.identifier.startsWith('^') && !definitions.has(node.identifier)) definitions.set(node.identifier, node)
+    }
+    if (isParent(node)) node.children.forEach(collect)
+  }
+
+  collect(mdastRoot)
+  if (definitions.size === 0) return mdastRoot
+
+  const used = new Set<Mdast.Definition>()
+  const markUsed = (node: Mdast.Nodes) => {
+    if ((node.type === 'linkReference' || node.type === 'imageReference') && !hasVisitor(node)) {
+      const def = definitions.get(node.identifier)
+      if (def) used.add(def)
+    }
+    if (isParent(node)) node.children.forEach(markUsed)
+  }
+
+  markUsed(mdastRoot)
+  // a definition that would be left over fails the import, so leave the whole tree as parsed
+  if (used.size === 0 || all.some((def) => !used.has(def) && !hasVisitor(def))) return mdastRoot
+
+  const rewrite = <T extends Mdast.Nodes>(node: T): T => {
+    if (!isParent(node)) return node
+    const children: Mdast.Nodes[] = []
+    for (const child of node.children) {
+      if (child.type === 'definition') {
+        if (!used.has(child) || hasVisitor(child)) children.push(child)
+        continue
+      }
+      if ((child.type === 'linkReference' || child.type === 'imageReference') && !hasVisitor(child)) {
+        const def = definitions.get(child.identifier)
+        if (def) {
+          children.push(
+            child.type === 'linkReference'
+              ? { type: 'link', url: def.url, title: def.title ?? null, position: child.position, children: rewrite(child).children }
+              : { type: 'image', url: def.url, title: def.title ?? null, alt: child.alt ?? null, position: child.position }
+          )
+          continue
+        }
+      }
+      children.push(rewrite(child))
+    }
+    return { ...node, children }
+  }
+
+  return rewrite(mdastRoot)
+}
+
 const TEXT_BLOCK_TYPES = new Set(['paragraph', 'heading', 'tableCell'])
 
 export interface ImportPoint {
@@ -249,6 +304,12 @@ export function importMarkdownToLexical({
       throw new MarkdownParseError(`Error parsing markdown: ${e}`, e)
     }
   }
+
+  mdastRoot = resolveReferenceDefinitions(mdastRoot, (node) =>
+    visitors.some((visitor) =>
+      typeof visitor.testNode === 'string' ? visitor.testNode === node.type : visitor.testNode(node, descriptors)
+    )
+  )
 
   if (mdastRoot.children.length === 0) {
     mdastRoot.children.push({ type: 'paragraph', children: [] })
