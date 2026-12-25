@@ -1,3 +1,4 @@
+import { withBlockChildren } from './withBlockChildren'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx'
 import React from 'react'
 import {
@@ -36,11 +37,7 @@ import {
 
 const GridEditor = () => (
   <div data-testid="compatibility-nested-editor" style={{ border: '1px solid #999', padding: 8 }}>
-    <NestedLexicalEditor<MdxJsxFlowElement>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as MdxJsxFlowElement['children'] })}
-    />
+    <NestedLexicalEditor<MdxJsxFlowElement> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 

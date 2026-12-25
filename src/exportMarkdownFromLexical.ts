@@ -39,7 +39,7 @@ export interface LexicalExportVisitor<LN extends LexicalNode, UN extends Mdast.N
      */
     lexicalNode: LN
     /**
-     * The mdast parent node that the result of the lexical node conversion should be appended to.
+     * The output parent. Root visitors receive the initially empty document root.
      */
     mdastParent: Mdast.Parent
     /**
@@ -123,13 +123,13 @@ export function exportLexicalTreeToMdast({
   jsxIsAvailable,
   addImportStatements = true
 }: ExportLexicalTreeOptions): Mdast.Root {
-  let unistRoot: Mdast.Root | null = null
+  let typedRoot: Mdast.Root = { type: 'root', children: [] }
   const referredComponents = new Set<string>()
   const knownImportSources = new Map<string, ImportStatement>()
 
   visitors = [...visitors].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
 
-  visit(root, null)
+  visit(root, typedRoot)
 
   function registerReferredComponent(componentName: string | null, importStatement?: ImportStatement) {
     if (
@@ -146,8 +146,8 @@ export function exportLexicalTreeToMdast({
 
   function appendToParent(parentNode: Mdast.Parent, node: Mdast.Nodes): Mdast.Nodes {
     if (node.type === 'root') {
-      unistRoot = node
-      return unistRoot
+      typedRoot = node
+      return typedRoot
     }
 
     if (!isParent(parentNode)) {
@@ -176,7 +176,7 @@ export function exportLexicalTreeToMdast({
     })
   }
 
-  function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent | null, usedVisitors: Set<number> | null = null) {
+  function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent, usedVisitors: Set<number> | null = null) {
     const visitor = visitors.find((candidate, index) => {
       if (usedVisitors?.has(index)) {
         return false
@@ -190,7 +190,7 @@ export function exportLexicalTreeToMdast({
     }
     visitor.visitLexicalNode?.({
       lexicalNode,
-      mdastParent: mdastParent!,
+      mdastParent,
       actions: {
         addAndStepInto(type: string, props = {}, hasChildren = true) {
           const newNode = {
@@ -198,9 +198,10 @@ export function exportLexicalTreeToMdast({
             ...props,
             ...(hasChildren ? { children: [] } : {})
           }
-          appendToParent(mdastParent!, newNode as Mdast.Nodes)
-          if (hasChildren && $isElementNode(lexicalNode) && isParent(newNode)) {
-            visitChildren(lexicalNode, newNode)
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Custom visitors supply the node type and its corresponding fields.
+          const appended = appendToParent(mdastParent, newNode as Mdast.Nodes)
+          if (hasChildren && $isElementNode(lexicalNode) && isParent(appended)) {
+            visitChildren(lexicalNode, appended)
           }
         },
         appendToParent,
@@ -215,12 +216,6 @@ export function exportLexicalTreeToMdast({
     })
   }
 
-  // oxlint-disable-next-line typescript/no-unnecessary-condition
-  if (unistRoot === null) {
-    throw new Error('traversal ended with no root element')
-  }
-
-  const typedRoot = unistRoot as Mdast.Root
   const preservedImports = new Set<string>()
   const collectPreservedImports = (node: Mdast.Nodes) => {
     if (node.type === 'mdxjsEsm') {
@@ -326,8 +321,19 @@ function collapseNestedHtmlTags(node: Mdast.Nodes) {
       if (
         onlyChild.type === 'mdxJsxTextElement' &&
         onlyChild.name === 'span' &&
-        [...node.attributes, ...onlyChild.attributes].every((attr) => attr.type === 'mdxJsxAttribute' && typeof attr.value === 'string')
+        [...node.attributes, ...onlyChild.attributes].every((attr) => attr.type === 'mdxJsxAttribute' && typeof attr.value === 'string') &&
+        !onlyChild.attributes.some(
+          (child) =>
+            child.type === 'mdxJsxAttribute' &&
+            child.name !== 'className' &&
+            child.name !== 'style' &&
+            node.attributes.some(
+              (parent) => parent.type === 'mdxJsxAttribute' && parent.name === child.name && parent.value !== child.value
+            )
+        )
       ) {
+        // The visitor may have passed through the Lexical node's own attributes.
+        node.attributes = node.attributes.map((attribute) => ({ ...attribute }))
         onlyChild.attributes.forEach((attribute) => {
           if (attribute.type === 'mdxJsxAttribute') {
             const parentAttribute = node.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === attribute.name)

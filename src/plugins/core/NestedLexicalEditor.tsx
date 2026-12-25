@@ -7,6 +7,8 @@ import {
   $getRoot,
   BLUR_COMMAND,
   FOCUS_COMMAND,
+  HISTORIC_TAG,
+  SKIP_DOM_SELECTION_TAG,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_EDITOR,
   COMMAND_PRIORITY_HIGH,
@@ -101,6 +103,7 @@ export const NestedEditorsContext = React.createContext<NestedEditorsContextValu
  * @group Custom Editor Primitives
  */
 export function useNestedEditorContext<T extends Mdast.RootContent>() {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Custom decorators supply the node type through a shared React context.
   const context = React.useContext(NestedEditorsContext) as NestedEditorsContextValue<T> | undefined
   if (!context) {
     throw new Error('useNestedEditor must be used within a NestedEditorsProvider')
@@ -229,6 +232,52 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     }
   }, [editor, lexicalNode, realm, setEditorInFocus])
 
+  const $loadContent = React.useCallback(() => {
+    let theContent: Mdast.PhrasingContent[] | Mdast.RootContent[] = content
+    if (block) {
+      if (theContent.length === 0) {
+        theContent = [{ type: 'paragraph', children: [] }]
+      }
+    } else {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Inline editor descriptors supply phrasing children, including custom MDX nodes.
+      theContent = [{ type: 'paragraph', children: content as Mdast.PhrasingContent[] }]
+    }
+
+    importMdastTreeToLexical({
+      root: $getRoot().clear(),
+      mdastRoot: {
+        type: 'root',
+        children: theContent
+      },
+      visitors: importVisitors,
+      directiveDescriptors,
+      codeBlockEditorDescriptors,
+      defaultCodeBlockLanguage,
+      jsxComponentDescriptors
+    })
+  }, [block, content, importVisitors, directiveDescriptors, codeBlockEditorDescriptors, defaultCodeBlockLanguage, jsxComponentDescriptors])
+
+  const $exportContent = React.useCallback(() => {
+    const mdast = exportLexicalTreeToMdast({
+      root: $getRoot(),
+      visitors: exportVisitors,
+      jsxComponentDescriptors,
+      jsxIsAvailable,
+      addImportStatements: false
+    })
+    return block ? mdast.children : inlineContent(mdast, realm.getValue(toMarkdownExtensions$))
+  }, [exportVisitors, jsxComponentDescriptors, jsxIsAvailable, block, realm])
+
+  // Undo can restore the parent without restoring the nested editor. An unrelated
+  // parent render must leave the local draft and its selection alone.
+  const persistedContent = React.useRef(content)
+  React.useLayoutEffect(() => {
+    if (!editor || isMdastEqualIgnoringPositions(persistedContent.current, content)) return
+    persistedContent.current = content
+    if (isMdastEqualIgnoringPositions(editor.getEditorState().read($exportContent), content)) return
+    editor.update($loadContent, { discrete: true, tag: [HISTORIC_TAG, SKIP_DOM_SELECTION_TAG] })
+  }, [editor, content, $exportContent, $loadContent])
+
   React.useEffect(() => {
     if (!rootEditor) {
       return undefined
@@ -241,29 +290,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       parentEditor,
       historyMode: editorHasSharedHistory(rootEditor) ? 'nested-shared' : 'nested-external',
       historyState: realm.getValue(historyState$),
-      initialEditorState: () => {
-        let theContent: Mdast.PhrasingContent[] | Mdast.RootContent[] = content
-        if (block) {
-          if (theContent.length === 0) {
-            theContent = [{ type: 'paragraph', children: [] }]
-          }
-        } else {
-          theContent = [{ type: 'paragraph', children: content as Mdast.PhrasingContent[] }]
-        }
-
-        importMdastTreeToLexical({
-          root: $getRoot(),
-          mdastRoot: {
-            type: 'root',
-            children: theContent
-          },
-          visitors: importVisitors,
-          directiveDescriptors,
-          codeBlockEditorDescriptors,
-          defaultCodeBlockLanguage,
-          jsxComponentDescriptors
-        })
-      }
+      initialEditorState: $loadContent
     })
     // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
     setEditor(nestedEditor)
@@ -297,14 +324,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     }
     function updateParentNode() {
       editor!.getEditorState().read(() => {
-        const mdast = exportLexicalTreeToMdast({
-          root: $getRoot(),
-          visitors: exportVisitors,
-          jsxComponentDescriptors,
-          jsxIsAvailable,
-          addImportStatements: false
-        })
-        const updatedContent = block ? mdast.children : inlineContent(mdast, realm.getValue(toMarkdownExtensions$))
+        const updatedContent = $exportContent()
         const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode), updatedContent)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
           return lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined
@@ -378,13 +398,9 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       )
     )
   }, [
-    block,
-    realm,
+    $exportContent,
     editor,
-    exportVisitors,
     getUpdatedMdastNode,
-    jsxComponentDescriptors,
-    jsxIsAvailable,
     lexicalNode,
     mdastNode,
     parentEditor,

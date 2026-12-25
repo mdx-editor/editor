@@ -46,7 +46,7 @@ jobs:
         run: pnpm run format:check
 
       - name: Lint
-        run: pnpm run lint --quiet
+        run: pnpm run lint --deny-warnings
 
       - name: Typecheck
         run: pnpm run typecheck

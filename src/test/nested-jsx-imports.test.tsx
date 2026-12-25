@@ -32,6 +32,7 @@ function admonition(children: Mdast.RootContent[]) {
     type: 'containerDirective',
     name: 'tip',
     attributes: {},
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- These fixtures include directive-local ESM outside the standard directive content model.
     children: children as ContainerDirective['children']
   })
 }

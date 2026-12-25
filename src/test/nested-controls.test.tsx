@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { it, expect, vi, afterEach, onTestFinished } from 'vite-plus/test'
-import { $getRoot, BLUR_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode } from 'lexical'
+import { $getRoot, BLUR_COMMAND, UNDO_COMMAND, REDO_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode } from 'lexical'
 import { Editing } from '../examples/nested-controls'
 import {
   listsPlugin,
@@ -198,4 +198,101 @@ it.each(['Backspace', 'button'])('commits task toggles and code block removal vi
   await waitFor(() => {
     expect(ref.current!.getMarkdown()).not.toContain('```')
   })
+})
+
+it.each(['<Box>\nhello\n</Box>', ':::note\nhello\n:::'])('keeps restored children after undo, blur and redo in %s', async (markdown) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        jsxPlugin({ jsxComponentDescriptors: [{ name: 'Box', kind: 'flow', props: [], hasChildren: true, Editor: GenericJsxEditor }] }),
+        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })
+      ]}
+    />
+  )
+  const root = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  const nested = getNearestEditorFromDOMNode(screen.getByText('hello'))!
+  const blur = () => {
+    nested.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+  }
+  for (const letter of ['A', 'B']) {
+    act(() => {
+      nested.update(
+        () => {
+          $getRoot().selectEnd().insertText(letter)
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+      blur()
+    })
+  }
+  expect(ref.current!.getMarkdown()).toContain('helloAB')
+  const undo = () =>
+    act(async () => {
+      root.dispatchCommand(UNDO_COMMAND, undefined)
+      await Promise.resolve()
+    })
+  await undo()
+  await undo()
+  expect(ref.current!.getMarkdown()).toContain('helloA\n')
+  expect(nested.getRootElement()?.textContent).toBe('helloA')
+  act(blur)
+  expect(ref.current!.getMarkdown()).toContain('helloA\n')
+  await act(async () => {
+    root.dispatchCommand(REDO_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(nested.getRootElement()?.textContent).toBe('helloAB')
+  act(blur)
+  expect(ref.current!.getMarkdown()).toContain('helloAB')
+})
+
+it.each([
+  ['old', ''],
+  ['new', ''],
+  ['', ''],
+  ['new', ' title="earlier"'],
+  ['', ' title="earlier"']
+])('preserves untouched JSX attributes when saving title "%s" with prefix "%s"', async (title, prefix) => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    }
+  )
+  const ref = React.createRef<MDXEditorMethods>()
+  const markdown = '<Box' + prefix + ' {...before} title="old" enabled extra="keep" value={count} {...after} />'
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        jsxPlugin({
+          jsxComponentDescriptors: [
+            {
+              name: 'Box',
+              kind: 'flow',
+              props: [
+                { name: 'title', type: 'string' },
+                { name: 'enabled', type: 'string' },
+                { name: 'value', type: 'string' }
+              ],
+              Editor: GenericJsxEditor
+            }
+          ]
+        })
+      ]}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Box properties' }))
+  fireEvent.change(await screen.findByDisplayValue('old'), { target: { value: title } })
+  await act(async () => {
+    fireEvent.click(screen.getByText('Save'))
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe(markdown.replace(prefix, '').replace(' title="old"', title ? ' title="' + title + '"' : ''))
 })

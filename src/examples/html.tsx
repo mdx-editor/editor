@@ -139,7 +139,8 @@ const HTMLToolbarComponent = () => {
         onChange={(e) => {
           activeEditor?.update(
             () => {
-              const attributesWithoutClass = currentHTMLNode?.getAttributes().filter((attr) => attr.name !== 'class') ?? []
+              const attributesWithoutClass =
+                currentHTMLNode?.getAttributes().filter((attr) => attr.type !== 'mdxJsxAttribute' || attr.name !== 'class') ?? []
               const newClassAttr: MdxJsxAttribute = { type: 'mdxJsxAttribute', name: 'class', value: e.target.value }
               currentHTMLNode?.updateAttributes([...attributesWithoutClass, newClassAttr])
             },
@@ -202,6 +203,6 @@ const HTMLToolbarComponent = () => {
 }
 
 function getCssClass(node: GenericHTMLNode | null) {
-  const value = node?.getAttributes().find((attr) => attr.name === 'class')?.value
+  const value = node?.getAttributes().find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === 'class')?.value
   return typeof value === 'string' ? value : ''
 }

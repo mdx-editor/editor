@@ -381,6 +381,7 @@ describe('jsx markdown import export', () => {
     const paragraph = parseMdx('<Block>content</Block>').children[0]
     if (paragraph.type !== 'paragraph') throw new Error('Expected a paragraph')
     const jsxNode = paragraph.children[0]
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- This fixture intentionally supplies an unknown parent to test rejection.
     const tree = {
       type: 'root',
       children: [{ type: 'customParent', children: [jsxNode] }]

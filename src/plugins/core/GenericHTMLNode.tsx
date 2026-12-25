@@ -10,8 +10,7 @@ import {
   SerializedElementNode,
   Spread
 } from 'lexical'
-import { MdxJsxAttribute } from 'mdast-util-mdx-jsx'
-import { MdxNodeType, htmlTags } from './MdastHTMLNode'
+import { type MdastHTMLNode, MdxNodeType, htmlTags } from './MdastHTMLNode'
 import { isHtmlTagRenderable, sanitizeHtmlAttributes } from './htmlSanitization'
 
 /**
@@ -32,7 +31,7 @@ export type SerializedGenericHTMLNode = Spread<
     tag: KnownHTMLTagType
     type: 'generic-html'
     mdxType: MdxNodeType
-    attributes: MdxJsxAttribute[]
+    attributes: MdastHTMLNode['attributes']
     version: 1
   },
   SerializedElementNode
@@ -49,7 +48,7 @@ export class GenericHTMLNode extends ElementNode {
   /** @internal */
   __nodeType: MdxNodeType
   /** @internal */
-  __attributes: MdxJsxAttribute[]
+  __attributes: MdastHTMLNode['attributes']
 
   /** @internal */
   static getType(): string {
@@ -64,7 +63,7 @@ export class GenericHTMLNode extends ElementNode {
   /**
    * Constructs a new {@link GenericHTMLNode} with the specified MDAST HTML node as the object to edit.
    */
-  constructor(tag: KnownHTMLTagType, type: MdxNodeType, attributes: MdxJsxAttribute[], key?: NodeKey) {
+  constructor(tag: KnownHTMLTagType, type: MdxNodeType, attributes: MdastHTMLNode['attributes'], key?: NodeKey) {
     super(key)
     this.__tag = tag
     this.__nodeType = type
@@ -79,17 +78,17 @@ export class GenericHTMLNode extends ElementNode {
     return this.__nodeType
   }
 
-  getAttributes(): MdxJsxAttribute[] {
+  getAttributes(): MdastHTMLNode['attributes'] {
     return this.__attributes
   }
 
-  updateAttributes(attributes: MdxJsxAttribute[]): void {
+  updateAttributes(attributes: MdastHTMLNode['attributes']): void {
     const self = this.getWritable()
     self.__attributes = attributes
   }
 
   getStyle(): string {
-    const value = this.__attributes.find((attribute) => attribute.name === 'style')?.value
+    const value = this.__attributes.find((attribute) => attribute.type === 'mdxJsxAttribute' && attribute.name === 'style')?.value
     return typeof value === 'string' ? value : ''
   }
 
@@ -195,7 +194,7 @@ export class GenericHTMLNode extends ElementNode {
  * Creates a new {@link GenericHTMLNode} with the specified MDAST HTML node as the object to edit.
  * @group HTML
  */
-export function $createGenericHTMLNode(tag: KnownHTMLTagType, type: MdxNodeType, attributes: MdxJsxAttribute[]): GenericHTMLNode {
+export function $createGenericHTMLNode(tag: KnownHTMLTagType, type: MdxNodeType, attributes: MdastHTMLNode['attributes']): GenericHTMLNode {
   return $applyNodeReplacement(new GenericHTMLNode(tag, type, attributes))
 }
 

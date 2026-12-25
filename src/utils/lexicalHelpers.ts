@@ -39,8 +39,10 @@ export function getSelectedNode(selection: RangeSelection): TextNode | ElementNo
     }
     const isBackward = selection.isBackward()
     if (isBackward) {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical exposes Point instances as the structural PointType.
       return $isAtNodeEnd(focus) ? anchorNode : focusNode
     } else {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical exposes Point instances as the structural PointType.
       return $isAtNodeEnd(anchor) ? anchorNode : focusNode
     }
   } catch {

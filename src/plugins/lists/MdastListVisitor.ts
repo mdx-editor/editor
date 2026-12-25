@@ -9,7 +9,7 @@ export const MdastListVisitor: MdastImportVisitor<Mdast.List> = {
     const listType = mdastNode.ordered ? 'number' : mdastNode.children.every((e) => typeof e.checked === 'boolean') ? 'check' : 'bullet'
     const lexicalNode = $createListNode(listType, mdastNode.start ?? undefined)
 
-    if ($isListItemNode(lexicalParent)) {
+    if ('getKey' in lexicalParent && $isListItemNode(lexicalParent)) {
       const dedicatedParent = $createListItemNode()
       dedicatedParent.append(lexicalNode)
       lexicalParent.insertAfter(dedicatedParent)

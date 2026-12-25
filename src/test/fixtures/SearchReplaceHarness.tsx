@@ -1,3 +1,4 @@
+import { withBlockChildren } from './withBlockChildren'
 import { useRealm } from '@mdxeditor/gurx'
 import type { ContainerDirective } from 'mdast-util-directive'
 import type { MdxJsxFlowElement } from 'mdast-util-mdx'
@@ -64,11 +65,7 @@ const preserveActiveEditor = (event: React.MouseEvent<HTMLButtonElement>) => {
 
 const SearchGridEditor = () => (
   <div data-testid="search-jsx-editor" style={{ border: '1px solid #999', padding: 8 }}>
-    <NestedLexicalEditor<MdxJsxFlowElement>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as MdxJsxFlowElement['children'] })}
-    />
+    <NestedLexicalEditor<MdxJsxFlowElement> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 
@@ -84,11 +81,7 @@ const jsxComponentDescriptors: JsxComponentDescriptor[] = [
 
 const SearchDirectiveEditor = () => (
   <div data-testid="search-directive-editor" style={{ border: '1px solid #999', padding: 8 }}>
-    <NestedLexicalEditor<ContainerDirective>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as ContainerDirective['children'] })}
-    />
+    <NestedLexicalEditor<ContainerDirective> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 

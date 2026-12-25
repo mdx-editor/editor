@@ -264,3 +264,12 @@ it.each(['u', 'code', 'sub', 'sup'])('keeps attributes on %s with and without JS
   render(<MDXEditor ref={ref} markdown={markdown} plugins={[jsxPlugin({ jsxComponentDescriptors: [] })]} />)
   expect(ref.current!.getMarkdown()).toBe(markdown)
 })
+
+it('exports the children of both adjacent spans when joining them', () => {
+  expect(renderEditor('x <span>one</span><span>two</span>').markdown).toBe('x <span>onetwo</span>')
+})
+
+it('preserves both titles when nested spans cannot be merged', () => {
+  const source = 'x <span title="first"><span title="second">text</span></span>'
+  expect(renderEditor(source).markdown).toBe(source)
+})

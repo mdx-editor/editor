@@ -1,3 +1,4 @@
+import { withBlockChildren } from './withBlockChildren'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { Cell, useCellValue } from '@mdxeditor/gurx'
 import type * as Mdast from 'mdast'
@@ -147,11 +148,7 @@ const consumerPlugin = realmPlugin({
 
 const NestedGridEditor = () => (
   <div data-testid="extension-nested-editor">
-    <NestedLexicalEditor<MdxJsxFlowElement>
-      block
-      getContent={(node) => node.children}
-      getUpdatedMdastNode={(node, children) => ({ ...node, children: children as MdxJsxFlowElement['children'] })}
-    />
+    <NestedLexicalEditor<MdxJsxFlowElement> block getContent={(node) => node.children} getUpdatedMdastNode={withBlockChildren} />
   </div>
 )
 

@@ -345,3 +345,24 @@ test('CX-7c recreates clean editor identities through Strict Mode unmount and re
     })
     .toBe(true)
 })
+
+test('parent undo updates the nested editor before a later blur can save stale text', async ({ page }) => {
+  const nested = page.locator('p').filter({ hasText: 'Nested A text.' }).first()
+  const markdown = page.getByLabel('Extension current Markdown')
+  const undo = page.getByRole('radio', { name: /Undo/ })
+  await appendText(page, nested, '1')
+  await markdown.click()
+  await expect(markdown).toContainText('Nested A text.1')
+  await appendText(page, nested, '2')
+  await markdown.click()
+  await expect(markdown).toContainText('Nested A text.12')
+
+  for (let step = 0; step < 5 && (await markdown.textContent())?.includes('Nested A text.12'); step++) {
+    await undo.click()
+  }
+  await expect(markdown).not.toContainText('Nested A text.12')
+  await expect(nested).toHaveText('Nested A text.1')
+  await placeCaret(page, nested)
+  await markdown.click()
+  expect(await readExtensionMarkdown(page)).not.toContain('Nested A text.12')
+})

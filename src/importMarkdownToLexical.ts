@@ -67,9 +67,9 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
      */
     mdastParent: Mdast.Parent | null
     /**
-     * The parent lexical node to which the results of the processing should be added.
+     * Top-level insertMarkdown visitors receive an insertion point. Check for 'getKey' before using Lexical node methods.
      */
-    lexicalParent: LexicalNode
+    lexicalParent: LexicalNode | ImportPoint
     /**
      * The descriptors for composite nodes (jsx, directives, code blocks).
      */
@@ -85,7 +85,7 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
       /**
        * Iterate the children of the node with the lexical node as the parent.
        */
-      visitChildren(node: Mdast.Parent, lexicalParent: LexicalNode): void
+      visitChildren(node: Mdast.Parent, lexicalParent: LexicalNode | ImportPoint): void
 
       /**
        * Add the given node to the lexical tree, and iterate the current mdast node's children with the newly created lexical node as a parent.
@@ -288,7 +288,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
   const styleMap = new WeakMap<Mdast.Parent, string>()
   const metaData: MetaData = gatherMetadata(mdastRoot)
 
-  function visitChildren(mdastNode: Mdast.Parent, lexicalParent: LexicalNode) {
+  function visitChildren(mdastNode: Mdast.Parent, lexicalParent: LexicalNode | ImportPoint) {
     if (!isParent(mdastNode)) {
       throw new Error('Attempting to visit children of a non-parent')
     }
@@ -311,7 +311,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
 
   function visit(
     mdastNode: Mdast.RootContent | Mdast.Root,
-    lexicalParent: LexicalNode,
+    lexicalParent: LexicalNode | ImportPoint,
     mdastParent: Mdast.Parent | null,
     skipVisitors: Set<number> | null = null
   ) {
@@ -386,5 +386,5 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
     })
   }
 
-  visit(mdastRoot, root as unknown as LexicalNode, null)
+  visit(mdastRoot, root, null)
 }
