@@ -6,7 +6,7 @@ import { useCodeBlockEditorContext } from '../codeblock/CodeBlockNode'
 import { iconComponentFor$, readOnly$, useTranslation } from '../core'
 
 import { languages } from '@codemirror/language-data'
-import { EditorState, Extension } from '@codemirror/state'
+import { EditorState, Extension, Prec } from '@codemirror/state'
 import { EditorView, lineNumbers, keymap } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
 import { basicLight } from 'cm6-theme-basic-light'
@@ -71,8 +71,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
               $setSelection(null)
             })
           }
-        }),
-        EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })
+        })
       ]
       if (readOnly) {
         extensions.push(EditorState.readOnly.of(true))
@@ -102,6 +101,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
       if (disposed) {
         return
       }
+      extensions.push(Prec.lowest(EditorView.contentAttributes.of({ 'aria-label': t('codeBlock.editor', 'Code block') })))
       el.innerHTML = ''
       editorViewRef.current = new EditorView({
         parent: el,

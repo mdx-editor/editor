@@ -1,3 +1,5 @@
+import { Prec } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import { describe, expect, it } from 'vitest'
@@ -38,6 +40,17 @@ describe('nested editor accessibility', () => {
 
     expect(await screen.findByRole('button', { name: 'Edit Callout properties' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Component content' })).toBeInTheDocument()
+  })
+
+  it.each(['extensions', 'language support'])('preserves the CodeMirror label from %s', (source) => {
+    const label = EditorView.contentAttributes.of({ 'aria-label': 'Shell commands' })
+    const plugin = codeMirrorPlugin({
+      codeBlockLanguages: [{ name: 'Shell', alias: ['sh'], support: { extension: source === 'language support' ? label : [] } }],
+      codeMirrorExtensions: source === 'extensions' ? [Prec.low(label)] : []
+    })
+    render(<MDXEditor markdown={'```sh\necho hi\n```\n'} plugins={[codeBlockPlugin(), plugin]} />)
+
+    expect(screen.getByRole('textbox', { name: 'Shell commands' })).toBeInTheDocument()
   })
 
   it('names the CodeMirror content element', async () => {
