@@ -191,3 +191,15 @@
     outline: none;
   }
 }
+
+.listitem[data-mdx-continuation] {
+  list-style: none;
+  text-decoration: none;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.listitem[data-mdx-continuation]::before,
+.listitem[data-mdx-continuation]::after {
+  display: none;
+}

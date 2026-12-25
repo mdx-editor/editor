@@ -13,6 +13,7 @@ import {
   rootEditor$
 } from '../core'
 import { TaskMarkerNode, LexicalTaskMarkerVisitor, TaskMarkerPlugin } from './TaskMarkerNode'
+import { ListContinuationPlugin } from './listContinuation'
 import { MdastListVisitor } from './MdastListVisitor'
 import { MdastListItemVisitor } from './MdastListItemVisitor'
 import { LexicalListVisitor } from './LexicalListVisitor'
@@ -104,8 +105,8 @@ export const listsPlugin = realmPlugin({
       [addLexicalNode$]: [ListItemNode, ListNode, TaskMarkerNode],
       [addExportVisitor$]: [LexicalListVisitor, LexicalListItemVisitor, LexicalTaskMarkerVisitor],
       [addToMarkdownExtension$]: gfmTaskListItemToMarkdown(),
-      [addComposerChild$]: [TabIndentationPlugin, ListPlugin, CheckListPlugin, TaskMarkerPlugin],
-      [addNestedEditorChild$]: [TabIndentationPlugin, ListPlugin, CheckListPlugin, TaskMarkerPlugin]
+      [addComposerChild$]: [TabIndentationPlugin, ListPlugin, CheckListPlugin, TaskMarkerPlugin, ListContinuationPlugin],
+      [addNestedEditorChild$]: [TabIndentationPlugin, ListPlugin, CheckListPlugin, TaskMarkerPlugin, ListContinuationPlugin]
       // Note: intentionally not registered to addTableCellEditorChild$ — lists are not supported in table cells
     })
   }

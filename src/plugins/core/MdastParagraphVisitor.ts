@@ -12,11 +12,7 @@ export const MdastParagraphVisitor: MdastImportVisitor<Mdast.Paragraph> = {
     const parentType = lexicalParent.getType()
 
     if (lexicalTypesThatShouldSkipParagraphs.has(parentType)) {
-      let previousIndex = (mdastParent?.children.indexOf(mdastNode) ?? -1) - 1
-      // MdastListVisitor moves nested lists out of the item, so look past them for the text this paragraph follows
-      if (mdastParent?.type === 'listItem') {
-        while (mdastParent.children[previousIndex]?.type === 'list') previousIndex--
-      }
+      const previousIndex = (mdastParent?.children.indexOf(mdastNode) ?? -1) - 1
       const previousMdastSibling = mdastParent?.children[previousIndex]
 
       if (parentType === 'listitem' && previousMdastSibling?.type === 'paragraph') {

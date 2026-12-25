@@ -3,7 +3,14 @@ import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
 import { act, fireEvent, render } from '@testing-library/react'
 import React from 'react'
 import { describe, expect, it } from 'vite-plus/test'
-import { INSERT_CHECK_LIST_COMMAND, $createListItemNode, $createListNode, $isListNode, $isListItemNode } from '@lexical/list'
+import {
+  REMOVE_LIST_COMMAND,
+  INSERT_CHECK_LIST_COMMAND,
+  $createListItemNode,
+  $createListNode,
+  $isListNode,
+  $isListItemNode
+} from '@lexical/list'
 import { $createTextNode, $getRoot, $isTextNode, $isElementNode, type LexicalEditor } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
@@ -15,9 +22,9 @@ function roundTrip(markdown: string) {
   return ref.current!.getMarkdown().trim()
 }
 
-function tree(markdown: string) {
+function tree(markdown: string, ignoreSpread = false) {
   const root = fromMarkdown(markdown, { extensions: [gfmTaskListItem()], mdastExtensions: [gfmTaskListItemFromMarkdown()] })
-  return JSON.stringify(root, (key, value: unknown) => (key === 'position' ? undefined : value))
+  return JSON.stringify(root, (key, value: unknown) => (key === 'position' || (ignoreSpread && key === 'spread') ? undefined : value))
 }
 
 function expectStableNestedList(markdown: string, start: number) {
@@ -220,16 +227,62 @@ it.each([
 
 describe('paragraph after a nested list', () => {
   it.each([
-    ['* Pack bags\n  * Passport\n\n  Leave by 8', '* Pack bags\n\n  Leave by 8\n  * Passport'],
-    ['1. Pack bags\n   1. Passport\n\n   Leave by 8', '1. Pack bags\n\n   Leave by 8\n   1. Passport'],
-    ['* [ ] Pack bags\n  * [x] Passport\n\n  Leave by 8', '* [ ] Pack bags\n\n  Leave by 8\n  * [x] Passport']
-  ])('is not joined to the text before the list in %j', (markdown, expected) => {
-    expect(roundTrip(markdown)).toBe(expected)
-    expect(roundTrip(expected)).toBe(expected)
+    '* Pack bags\n  * Passport\n\n  Leave by 8',
+    '1. Pack bags\n   1. Passport\n\n   Leave by 8',
+    '* [ ] Pack bags\n  * [x] Passport\n\n  Leave by 8',
+    '* * Passport\n\n  Leave by 8',
+    '* Pack bags\n  * Passport\n\n  Leave by 8\n  * Taxi\n\n  Finish\n* Next'
+  ])('keeps blocks in reading order in %j', (markdown) => {
+    const once = roundTrip(markdown)
+    expect(tree(once, true)).toEqual(tree(markdown, true))
+    expect(roundTrip(once)).toBe(once)
   })
 
-  it('does not start the item with a blank line when the list comes first', () => {
-    expect(roundTrip('* * Passport\n\n  Leave by 8')).toBe('* Leave by 8\n  * Passport')
+  it('keeps continuation text when editing it and removing list formatting', async () => {
+    let editor!: LexicalEditor
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(
+      <MDXEditor
+        ref={ref}
+        markdown={'4. Pack bags\n   1. Passport\n\n   Leave by 8\n5. Next'}
+        plugins={[
+          listsPlugin(),
+          {
+            postInit(r) {
+              editor = r.getValue(rootEditor$)!
+            }
+          }
+        ]}
+      />
+    )
+    const editable = container.querySelector('[contenteditable=true]')!
+    expect(editable.textContent).toBe('Pack bagsPassportLeave by 8Next')
+    expect(editable.querySelector('[data-mdx-continuation]')?.textContent).toBe('Leave by 8')
+    expect(editable.querySelector(':scope > ol > li:last-child')?.getAttribute('value')).toBe('5')
+    act(() => {
+      editor.update(
+        () => {
+          const text = $getRoot()
+            .getAllTextNodes()
+            .find((node) => node.getTextContent() === 'Leave by 8')!
+          text.selectEnd().insertText('!')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    expect(ref.current!.getMarkdown()).toContain('Leave by 8!\n5. Next')
+    await act(async () => {
+      editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined)
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe('Pack bags\n\nPassport\n\nLeave by 8!\n\nNext')
+  })
+
+  it('does not turn a task continuation into a new checkbox', () => {
+    const { getAllByRole } = render(
+      <MDXEditor markdown={'* [ ] Pack\n  * [x] Passport\n\n  Leave\n* [ ] Arrive'} plugins={[listsPlugin()]} />
+    )
+    expect(getAllByRole('checkbox')).toHaveLength(3)
   })
 
   it('does not add blank lines when inserting Markdown into an empty item', async () => {
