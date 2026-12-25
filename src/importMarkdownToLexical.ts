@@ -134,59 +134,76 @@ function isParent(node: unknown): node is Mdast.Parent {
   return typeof node === 'object' && node !== null && 'children' in node && Array.isArray(node.children)
 }
 
-function resolveReferenceDefinitions(mdastRoot: Mdast.Root, hasVisitor: (node: Mdast.Nodes) => boolean): Mdast.Root {
-  const definitions = new Map<string, Mdast.Definition>()
+type Reference = Mdast.LinkReference | Mdast.ImageReference
 
-  const all: Mdast.Definition[] = []
+function inlineReference(node: Reference, definition: Mdast.Definition): Mdast.Link | Mdast.Image {
+  // A shortcut like [^1] may be a footnote in a Markdown dialect without a registered parser.
+  if (node.type === 'linkReference' && node.referenceType === 'shortcut' && node.identifier.startsWith('^')) {
+    throw new UnrecognizedMarkdownConstructError(`Unsupported footnote: ${node.identifier}`)
+  }
+  const props = { url: definition.url, title: definition.title ?? null, position: node.position }
+  return node.type === 'linkReference'
+    ? { type: 'link', ...props, children: node.children }
+    : { type: 'image', ...props, alt: node.alt ?? null }
+}
+
+function resolveReferenceDefinitions(root: Mdast.Root, hasVisitor: (node: Mdast.Nodes) => boolean) {
+  const definitions = new Map<string, Mdast.Definition>()
+  const references: Reference[] = []
   const collect = (node: Mdast.Nodes) => {
     if (node.type === 'definition') {
-      all.push(node)
-      if (!node.identifier.startsWith('^') && !definitions.has(node.identifier)) definitions.set(node.identifier, node)
+      if (!definitions.has(node.identifier)) definitions.set(node.identifier, node)
+      else if (!hasVisitor(node)) throw new UnrecognizedMarkdownConstructError(`Duplicate definition: ${node.identifier}`)
+    } else if (node.type === 'linkReference' || node.type === 'imageReference') {
+      references.push(node)
     }
     if (isParent(node)) node.children.forEach(collect)
   }
-
-  collect(mdastRoot)
-  if (definitions.size === 0) return mdastRoot
-
+  collect(root)
   const used = new Set<Mdast.Definition>()
-  const markUsed = (node: Mdast.Nodes) => {
-    if ((node.type === 'linkReference' || node.type === 'imageReference') && !hasVisitor(node)) {
-      const def = definitions.get(node.identifier)
-      if (def) used.add(def)
+  const delegated = new Set<Mdast.Definition>()
+  const replacements = new Map<Reference, Mdast.Link | Mdast.Image>()
+  for (const reference of references) {
+    const def = definitions.get(reference.identifier)
+    if (!def) continue
+    if (hasVisitor(reference)) {
+      delegated.add(def)
+      continue
     }
-    if (isParent(node)) node.children.forEach(markUsed)
+    const replacement = inlineReference(reference, def)
+    // Nested editors import their children after the parent has already emitted onChange.
+    if (!hasVisitor(replacement)) throw new UnrecognizedMarkdownConstructError(`Missing visitor for ${replacement.type}`)
+    replacements.set(reference, replacement)
+    used.add(def)
   }
 
-  markUsed(mdastRoot)
-  // a definition that would be left over fails the import, so leave the whole tree as parsed
-  if (used.size === 0 || all.some((def) => !used.has(def) && !hasVisitor(def))) return mdastRoot
+  for (const def of definitions.values()) {
+    if (!used.has(def) && !delegated.has(def) && !hasVisitor(def)) {
+      throw new UnrecognizedMarkdownConstructError(`Unused definition: ${def.identifier}`)
+    }
+  }
 
-  const rewrite = <T extends Mdast.Nodes>(node: T): T => {
-    if (!isParent(node)) return node
-    const children: Mdast.Nodes[] = []
+  function rewrite(node: Mdast.Parent, remaining?: (node: Mdast.Nodes) => boolean) {
+    const children: Mdast.RootContent[] = []
     for (const child of node.children) {
-      if (child.type === 'definition') {
-        if (!used.has(child) || hasVisitor(child)) children.push(child)
-        continue
-      }
-      if ((child.type === 'linkReference' || child.type === 'imageReference') && !hasVisitor(child)) {
+      if (child.type === 'definition' && used.has(child) && !(remaining ?? hasVisitor)(child)) continue
+      let next = child
+      if (child.type === 'linkReference' || child.type === 'imageReference') {
+        next = replacements.get(child) ?? child
         const def = definitions.get(child.identifier)
-        if (def) {
-          children.push(
-            child.type === 'linkReference'
-              ? { type: 'link', url: def.url, title: def.title ?? null, position: child.position, children: rewrite(child).children }
-              : { type: 'image', url: def.url, title: def.title ?? null, alt: child.alt ?? null, position: child.position }
-          )
-          continue
+        if (remaining && def && !remaining(child)) {
+          next = inlineReference(child, def)
+          if (!remaining(next)) throw new UnrecognizedMarkdownConstructError(`Missing visitor for ${next.type}`)
+          used.add(def)
         }
       }
-      children.push(rewrite(child))
+      if (isParent(next)) rewrite(next, remaining)
+      children.push(next)
     }
-    return { ...node, children }
+    node.children = children
   }
-
-  return rewrite(mdastRoot)
+  if (replacements.size) rewrite(root)
+  return { definitions, used, rewriteNested: delegated.size ? rewrite : undefined }
 }
 
 const TEXT_BLOCK_TYPES = new Set(['paragraph', 'heading', 'tableCell'])
@@ -241,6 +258,16 @@ export class UnrecognizedMarkdownConstructError extends Error {
   }
 }
 
+function isNestedEditorParent(node: Mdast.Nodes) {
+  return (
+    node.type === 'containerDirective' ||
+    node.type === 'textDirective' ||
+    node.type === 'leafDirective' ||
+    node.type === 'table' ||
+    ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && (node.name === null || !isHtmlTagName(node.name)))
+  )
+}
+
 function gatherMetadata(mdastNode: Mdast.RootContent | Mdast.Root): MetaData {
   const importsMap = new Map<string, ComponentImport>()
   if (mdastNode.type !== 'root') {
@@ -264,13 +291,7 @@ function gatherMetadata(mdastNode: Mdast.RootContent | Mdast.Root): MetaData {
       }
     }
     if ('children' in node) {
-      const nested =
-        inherited ||
-        node.type === 'containerDirective' ||
-        node.type === 'textDirective' ||
-        node.type === 'leafDirective' ||
-        node.type === 'table' ||
-        ((node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && (node.name === null || !isHtmlTagName(node.name)))
+      const nested = inherited || isNestedEditorParent(node)
       node.children.forEach((child) => {
         carryImports(child, nested)
       })
@@ -305,7 +326,7 @@ export function importMarkdownToLexical({
     }
   }
 
-  mdastRoot = resolveReferenceDefinitions(mdastRoot, (node) =>
+  const references = resolveReferenceDefinitions(mdastRoot, (node) =>
     visitors.some((visitor) =>
       typeof visitor.testNode === 'string' ? visitor.testNode === node.type : visitor.testNode(node, descriptors)
     )
@@ -320,10 +341,18 @@ export function importMarkdownToLexical({
     mdastRoot.children.push({ type: 'paragraph', children: [] })
   }
 
-  importMdastTreeToLexical({ root, mdastRoot, visitors, ...descriptors })
+  importTree({ root, mdastRoot, visitors, ...descriptors }, references)
 }
 
-export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descriptors }: MdastTreeImportOptions): void {
+export function importMdastTreeToLexical(options: MdastTreeImportOptions): void {
+  importTree(options)
+}
+
+function importTree(
+  { root, mdastRoot, visitors, ...descriptors }: MdastTreeImportOptions,
+  references?: ReturnType<typeof resolveReferenceDefinitions>
+): void {
+  const deferredDefinitions: Mdast.Definition[] = []
   visitors = [...visitors].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
 
   function findVisitor(mdastNode: Mdast.Nodes, skipVisitors: Set<number> | null = null) {
@@ -378,6 +407,24 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
   ) {
     const visitor = findVisitor(mdastNode, skipVisitors)
     if (!visitor) {
+      // A matching visitor may delegate. Only consume its definition if a fallback actually runs.
+      if (references && mdastNode.type === 'definition') {
+        deferredDefinitions.push(mdastNode)
+        return
+      }
+      if (references && (mdastNode.type === 'linkReference' || mdastNode.type === 'imageReference')) {
+        const def = references.definitions.get(mdastNode.identifier)
+        if (def) {
+          references.used.add(def)
+          const inline = inlineReference(mdastNode, def)
+          if (inline.type === 'link' && mdastNode.type === 'linkReference') {
+            formattingMap.set(inline, formattingMap.get(mdastNode) ?? 0)
+            styleMap.set(inline, styleMap.get(mdastNode) ?? '')
+          }
+          visit(inline, lexicalParent, mdastParent)
+          return
+        }
+      }
       try {
         throw new UnrecognizedMarkdownConstructError(`Unsupported markdown syntax: ${toMarkdown(mdastNode)}`)
       } catch (_e) {
@@ -388,6 +435,12 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
           })}`
         )
       }
+    }
+
+    // These visitors store their children for a separate editor. Resolve outer
+    // definitions before that boundary, excluding middleware that delegated here.
+    if (references?.rewriteNested && skipVisitors && isParent(mdastNode) && isNestedEditorParent(mdastNode)) {
+      references.rewriteNested(mdastNode, (node) => findVisitor(node, skipVisitors) !== undefined)
     }
 
     visitor.visitNode({
@@ -448,4 +501,7 @@ export function importMdastTreeToLexical({ root, mdastRoot, visitors, ...descrip
   }
 
   visit(mdastRoot, root, null)
+  for (const def of deferredDefinitions) {
+    if (!references?.used.has(def)) throw new UnrecognizedMarkdownConstructError(`Unused definition: ${def.identifier}`)
+  }
 }

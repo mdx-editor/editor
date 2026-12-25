@@ -1,5 +1,6 @@
 import { $createTextNode } from 'lexical'
-import { Directives } from 'mdast-util-directive'
+import { toMarkdown } from 'mdast-util-to-markdown'
+import { Directives, directiveToMarkdown } from 'mdast-util-directive'
 import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 import { $createDirectiveNode } from './DirectiveNode'
@@ -28,15 +29,23 @@ export const MdastDirectiveVisitor: (escapeUnknownTextDirectives?: boolean) => M
     }
     return false
   },
-  visitNode({ lexicalParent, mdastNode, descriptors }) {
+  visitNode({ lexicalParent, mdastNode, descriptors, actions }) {
     const isKnown = !escapeUnknownTextDirectives || descriptors.directiveDescriptors.some((d) => d.testNode(mdastNode))
     if (isKnown) {
       getImportPoint(lexicalParent).append($createDirectiveNode(mdastNode))
     } else {
-      /**
-       * it is a text-directive and can only occur when `escapeUnknownTextDirectives` is true.
-       */
-      getImportPoint(lexicalParent).append($createTextNode(`:${mdastNode.name}`))
+      const parent = getImportPoint(lexicalParent)
+      const name = `:${mdastNode.name}`
+      parent.append($createTextNode(name))
+      if (mdastNode.children.length) {
+        parent.append($createTextNode('['))
+        actions.visitChildren(mdastNode, lexicalParent)
+        parent.append($createTextNode(']'))
+      }
+      if (mdastNode.attributes) {
+        const literal = toMarkdown({ ...mdastNode, children: [] }, { extensions: [directiveToMarkdown()] }).trim()
+        parent.append($createTextNode(literal.slice(name.length)))
+      }
     }
   }
 })

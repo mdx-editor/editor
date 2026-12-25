@@ -98,14 +98,62 @@ describe('CommonMark reference links and reference images', () => {
       [linkPlugin()]
     ],
     ['footnote-like shortcut reference', 'Text [^1].\n\n[^1]: bar', [linkPlugin(), imagePlugin()]],
-    ['footnote-like full reference', 'Text [ref][^1].\n\n[^1]: https://example.com', [linkPlugin()]],
-    ['footnote-like image reference', '![^1]\n\n[^1]: image.png', [imagePlugin()]],
     ['missing linkPlugin', 'See [docs][1].\n\n[1]: https://example.com', []],
     ['missing imagePlugin', '![logo][1]\n\n[1]: logo.png', [linkPlugin()]]
   ])('preserves source and reports an error for %s', (_label, markdown, plugins) => {
     const { ref, onError } = setup(markdown, plugins)
     expect(onError).toHaveBeenCalled()
     expect(ref.current!.getMarkdown()).toBe(markdown)
+  })
+
+  it('resolves explicit caret identifiers and image references without treating them as footnotes', () => {
+    const { ref, onError } = setup('Text [ref][^1] ![^2].\n\n[^1]: /docs\n[^2]: /logo.png')
+    expect(onError).not.toHaveBeenCalled()
+    expect(ref.current!.getMarkdown()).toBe('Text [ref](/docs) ![^2](/logo.png).')
+  })
+
+  it.each(['[a][id]', '![a][id]'])('rejects missing visitors before mounting nested editors for %s', (reference) => {
+    for (const body of ['| Header |\n| --- |\n| ' + reference + ' |', ':::note\n' + reference + '\n:::']) {
+      const markdown = '[id]: /a\n\n' + body
+      const { ref, onError, onChange, unmount } = setup(markdown, [
+        tablePlugin(),
+        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })
+      ])
+      expect(onError).toHaveBeenCalled()
+      expect(onChange).not.toHaveBeenCalled()
+      expect(ref.current!.getMarkdown()).toBe(markdown)
+      unmount()
+    }
+  })
+
+  it('keeps reference labels and attributes inside escaped unknown directives', () => {
+    const { ref, onError, container } = setup('Before :unknown[See [docs][id]]{#anchor} after\n\n[id]: /a', [
+      linkPlugin(),
+      directivesPlugin({ directiveDescriptors: [], escapeUnknownTextDirectives: true })
+    ])
+    expect(onError).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Before :unknown[See docs]{#anchor} after')
+    expect(ref.current!.getMarkdown()).toContain('[docs](/a)')
+  })
+
+  it('resolves references after custom visitors delegate, including definitions before the first use', () => {
+    const { ref, onError } = setup('[id]: /a\n\n**[text][id]** ![alt][id]', [
+      linkPlugin(),
+      imagePlugin(),
+      {
+        init(r) {
+          r.pub(addImportVisitor$, {
+            priority: 100,
+            testNode: () => true,
+            visitNode: ({ actions }) => {
+              actions.nextVisitor()
+            }
+          })
+        }
+      }
+    ])
+    expect(onError).not.toHaveBeenCalled()
+    expect(ref.current!.getMarkdown()).toBe('[**text**](/a) ![alt](/a)')
   })
 
   it('lets custom and catch-all import visitors take precedence without dropping definitions', () => {
@@ -170,13 +218,25 @@ describe('CommonMark reference links and reference images', () => {
     expect(ref.current!.getMarkdown()).toBe('From source [ref](https://source.example.com).')
   })
 
-  it('resolves references inside tables, directives, and JSX components against outer definitions', async () => {
+  it.each([false, true])('resolves references inside tables, directives, and JSX with delegating visitor %s', async (delegate) => {
     const markdown =
       '| H1 | H2 |\n| --- | --- |\n| [tbl][t] | ![img][i] |\n\n:::note\n[dir][d]\n:::\n\n<Callout>\n[jsx][j]\n</Callout>\n\n[t]: https://table.example.com\n[i]: cell.png "Cell"\n[d]: https://directive.example.com\n[j]: https://jsx.example.com'
     const { ref, onError, container } = setup(markdown, [
       linkPlugin(),
       imagePlugin(),
       tablePlugin(),
+      {
+        init(r) {
+          if (delegate)
+            r.pub(addImportVisitor$, {
+              priority: 100,
+              testNode: () => true,
+              visitNode: ({ actions }) => {
+                actions.nextVisitor()
+              }
+            })
+        }
+      },
       directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
       jsxPlugin({ jsxComponentDescriptors: [{ name: 'Callout', kind: 'flow', hasChildren: true, props: [], Editor: GenericJsxEditor }] })
     ])
