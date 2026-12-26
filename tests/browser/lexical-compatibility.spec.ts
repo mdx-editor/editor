@@ -353,6 +353,34 @@ async function pasteText(target: Locator, text: string) {
   }, text)
 }
 
+test.describe('IME composition at the length limit', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
+
+  for (const preedit of ['selected', 'collapsed']) {
+    test(`rejects new input with a ${preedit} range`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+      await placeCaret(page, editable.getByText('12345', { exact: true }))
+      await session.send('Input.insertText', { text: '6789' })
+
+      for (const text of ['한', '글']) {
+        await session.send('Input.imeSetComposition', { text, selectionStart: preedit === 'selected' ? 0 : 1, selectionEnd: 1 })
+        await session.send('Input.insertText', { text })
+        await expect(editable).toHaveText('123456789한')
+      }
+      await page.getByRole('button', { name: 'Get Maximum Length Markdown' }).click()
+      await expect(page.getByLabel('Maximum Length Markdown')).toHaveText('123456789한')
+
+      // Rejected composition must not leave the next insertion selected.
+      await editable.selectText()
+      await session.send('Input.insertText', { text: 'A' })
+      await session.send('Input.insertText', { text: 'B' })
+      await expect(editable).toHaveText('AB')
+      await expect(page.getByLabel('Maximum Length Markdown')).toHaveText('AB')
+    })
+  }
+})
+
 test('pasting across the length limit never leaves half of a Unicode character', async ({ page }) => {
   const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
   await editable.selectText()
