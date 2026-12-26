@@ -63,10 +63,13 @@ describe('nested editor focus state', () => {
         disconnect = vi.fn()
       }
     )
+    // jsdom can't measure text, and Lexical measures the caret when an editor gets focus.
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => new DOMRect() })
   })
 
   afterAll(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
   })
 
   it('keeps the admonition toolbar when focus leaves the editor (#469)', async () => {
