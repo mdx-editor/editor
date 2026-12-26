@@ -270,6 +270,16 @@ export const importVisitors$ = Cell<MdastImportVisitor<Mdast.Nodes>[]>([])
  * @group Core
  */
 export const usedLexicalNodes$ = Cell<Klass<LexicalNode>[]>([])
+/**
+ * The nodes the root editor is created with, including `additionalLexicalNodes`.
+ * @internal
+ */
+export const rootEditorNodes$ = Cell<AdditionalLexicalNode[]>([])
+/**
+ * The maxLength plugin publishes its limit here.
+ * @internal
+ */
+export const maxLength$ = Cell(Infinity)
 export const syntaxExtensions$ = Cell<MarkdownParseOptions['syntaxExtensions']>([])
 /** @internal */
 export const mdastExtensions$ = Cell<MdastExtension[]>([])
@@ -1041,11 +1051,13 @@ export const corePlugin = realmPlugin<{
   },
 
   postInit(r, params) {
+    const nodes = [...r.getValue(usedLexicalNodes$), ...(params?.additionalLexicalNodes ?? [])]
+    r.pub(rootEditorNodes$, nodes)
     const newEditor = createExtensionEditor({
       name: '@mdxeditor/root',
       editable: params?.readOnly !== true,
       namespace: params?.lexicalEditorNamespace ?? 'MDXEditor',
-      nodes: [...r.getValue(usedLexicalNodes$), ...(params?.additionalLexicalNodes ?? [])],
+      nodes,
       theme: r.getValue(lexicalTheme$),
       historyMode: params?.suppressSharedHistory ? 'none' : 'root-shared',
       historyState: r.getValue(historyState$),

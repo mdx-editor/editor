@@ -5,6 +5,7 @@ import { ViewMode, addEditorWrapper$, insertMarkdownHandler$, markdownSourceEdit
 import { DiffSourceWrapper } from './DiffSourceWrapper'
 import { Cell, type Realm } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
+import { maxLengthExtension } from './maxLengthExtension'
 
 /** @internal */
 export const diffMarkdown$ = Cell('')
@@ -27,7 +28,7 @@ function getSourceEditorState(realm: Realm): EditorState {
   if (outgoingState?.doc.toString() === doc) return outgoingState
   const pendingState = realm.getValue(pendingSourceEditorState$)
   if (pendingState?.doc.toString() === doc) return pendingState
-  return EditorState.create({ doc, extensions: [...realm.getValue(cmExtensions$), history()] })
+  return EditorState.create({ doc, extensions: [...realm.getValue(cmExtensions$), history(), ...maxLengthExtension(realm)] })
 }
 
 /** @internal */
