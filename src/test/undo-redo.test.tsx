@@ -16,6 +16,8 @@ import { describe, expect, it } from 'vite-plus/test'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { GenericJsxEditor } from '../jsx-editors/GenericJsxEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
+import { codeBlockPlugin } from '../plugins/codeblock'
+import { $createCodeBlockNode } from '../plugins/codeblock/CodeBlockNode'
 import { activeEditor$, editorInFocus$, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
 import { createExtensionEditor } from '../plugins/core/lexicalExtensions'
 import { directivesPlugin } from '../plugins/directives'
@@ -145,6 +147,58 @@ describe('UndoRedo lifecycle', () => {
       local.dispose()
       noHistory.dispose()
     }
+  })
+})
+
+describe('block at the end of the document', () => {
+  it('can be undone and redone', async () => {
+    let editor!: LexicalEditor
+    const ref = React.createRef<MDXEditorMethods>()
+    render(
+      <MDXEditor
+        ref={ref}
+        markdown="Initial"
+        plugins={[
+          {
+            postInit: (realm) => {
+              editor = realm.getValue(rootEditor$)!
+            }
+          },
+          codeBlockPlugin({ codeBlockEditorDescriptors: [{ priority: 0, match: () => true, Editor: () => null }] }),
+          toolbarPlugin({ toolbarContents: () => <UndoRedo /> })
+        ]}
+      />
+    )
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+      editor.update(
+        () => {
+          $getRoot().append($createCodeBlockNode({ code: 'a', language: 'js', meta: '' }))
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+    })
+    const lastType = () => editor.read(() => $getRoot().getLastChild()?.getType())
+    expect(ref.current!.getMarkdown()).toBe('Initial\n\n```js\na\n```')
+    expect(lastType()).toBe('paragraph')
+
+    fireEvent.click(undo())
+    await waitFor(() => {
+      expect(ref.current!.getMarkdown()).toBe('Initial')
+    })
+    expect(undo()).toBeDisabled()
+
+    fireEvent.click(redo())
+    await waitFor(() => {
+      expect(ref.current!.getMarkdown()).toBe('Initial\n\n```js\na\n```')
+    })
+    expect(lastType()).toBe('paragraph')
+    expect(redo()).toBeDisabled()
   })
 })
 
