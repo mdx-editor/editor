@@ -7,7 +7,10 @@ import {
   $createTextNode,
   $getRoot,
   $isParagraphNode,
+  BLUR_COMMAND,
   HISTORY_PUSH_TAG,
+  REDO_COMMAND,
+  UNDO_COMMAND,
   getNearestEditorFromDOMNode,
   type LexicalEditor
 } from 'lexical'
@@ -214,9 +217,170 @@ describe('nested editor saves', () => {
         { discrete: true }
       )
     })
-    const editedDepth = history.undoStack.length
+    const rootUndoDepth = history.undoStack.filter((entry) => entry.editor === rootEditor).length
     saveNested()
-    expect(history.undoStack).toHaveLength(editedDepth + 1)
+    expect(history.undoStack).toHaveLength(undoDepth + 1)
+    expect(history.undoStack.filter((entry) => entry.editor === rootEditor)).toHaveLength(rootUndoDepth + 1)
     expect(ref.current!.getMarkdown()).toContain('hellox')
+  })
+
+  it('keeps admonition screen content and Markdown in sync across repeated undo and redo after blur', async () => {
+    let rootEditor!: LexicalEditor
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(
+      <MDXEditor
+        ref={ref}
+        markdown={':::note\nin\n:::\n\nend'}
+        plugins={[
+          {
+            postInit: (realm) => {
+              rootEditor = realm.getValue(rootEditor$)!
+            }
+          },
+          directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })
+        ]}
+      />
+    )
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(2)
+    })
+    const rootElement = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[0]
+    const nestedElement = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[1]
+    const nestedEditor = getNearestEditorFromDOMNode(nestedElement)!
+    const history = getPeerDependencyFromEditor<typeof HistoryExtension>(rootEditor, HistoryExtension.name)!.output.historyState.value
+
+    act(() => {
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' one')
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+    })
+
+    act(() => {
+      nestedEditor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: rootElement }))
+      rootEditor.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+    })
+
+    expect(history.undoStack).toHaveLength(1)
+    expect(nestedElement.textContent).toBe('in one')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin one\n:::\n\nend')
+
+    const dispatchAndFlush = async (command: typeof UNDO_COMMAND) => {
+      await act(async () => {
+        rootEditor.dispatchCommand(command, undefined)
+        await Promise.resolve()
+      })
+    }
+
+    await dispatchAndFlush(UNDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin\n:::\n\nend')
+
+    await dispatchAndFlush(UNDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin\n:::\n\nend')
+
+    await dispatchAndFlush(REDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in one')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin one\n:::\n\nend')
+
+    await dispatchAndFlush(REDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in one')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin one\n:::\n\nend')
+  })
+
+  it('does not oscillate through uncommitted nested edits when undoing after blur', async () => {
+    let rootEditor!: LexicalEditor
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(
+      <MDXEditor
+        ref={ref}
+        markdown={':::note\nin\n:::\n\nend'}
+        plugins={[
+          {
+            postInit: (realm) => {
+              rootEditor = realm.getValue(rootEditor$)!
+            }
+          },
+          directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })
+        ]}
+      />
+    )
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(2)
+    })
+    const rootElement = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[0]
+    const nestedElement = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[1]
+    const nestedEditor = getNearestEditorFromDOMNode(nestedElement)!
+
+    act(() => {
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' one')
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' two')
+        },
+        { discrete: true, tag: HISTORY_PUSH_TAG }
+      )
+    })
+
+    act(() => {
+      nestedEditor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: rootElement }))
+      rootEditor.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+    })
+
+    expect(nestedElement.textContent).toBe('in one two')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin one two\n:::\n\nend')
+
+    const dispatchAndFlush = async (command: typeof UNDO_COMMAND) => {
+      await act(async () => {
+        rootEditor.dispatchCommand(command, undefined)
+        await Promise.resolve()
+      })
+    }
+
+    await dispatchAndFlush(UNDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin\n:::\n\nend')
+
+    await dispatchAndFlush(UNDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin\n:::\n\nend')
+
+    await dispatchAndFlush(UNDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin\n:::\n\nend')
+
+    await dispatchAndFlush(REDO_COMMAND)
+    expect(nestedElement.textContent).toBe('in one two')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nin one two\n:::\n\nend')
   })
 })
