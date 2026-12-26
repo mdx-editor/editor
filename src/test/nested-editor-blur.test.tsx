@@ -125,6 +125,23 @@ describe('nested editor focus state', () => {
     expect(insertAdmonitionButton(container)).not.toBeNull()
   })
 
+  it('focuses the nested editor that has the caret only after a click in the node around it', async () => {
+    const { container } = renderAdmonitionEditor('| hello |\n| --- |\n| cell |')
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(3)
+    })
+    const [root, , cell] = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')
+    act(() => {
+      root.focus()
+    })
+    document.getSelection()!.collapse(cell.querySelector('p')!, 0)
+    // Pressing the resize handle of an image and releasing it elsewhere is a click on the root.
+    fireEvent.click(root)
+    expect(document.activeElement).toBe(root)
+    fireEvent.click(cell.closest('td')!)
+    expect(document.activeElement).toBe(cell)
+  })
+
   it('clears the focus state when focus moves elsewhere inside the editor', async () => {
     const { container, realm } = renderAdmonitionEditor(':::note\nhello\n:::\n\nafter')
     const { rootElement, nestedEditor } = await focusAdmonition(container)

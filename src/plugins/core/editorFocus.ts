@@ -4,9 +4,12 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   FOCUS_COMMAND,
+  getDOMSelection,
   getNearestEditorFromDOMNode,
+  isDOMNode,
   LexicalEditor,
   LexicalNode,
   SKIP_DOM_SELECTION_TAG
@@ -60,6 +63,24 @@ export function registerEditorFocus(realm: Realm, editor: LexicalEditor, nestedN
           // A plugin can host a Lexical child without MDXEditor's nested editor component.
           publishFocus(realm, source, null)
         }
+        return false
+      },
+      COMMAND_PRIORITY_CRITICAL
+    ),
+    editor.registerCommand(
+      CLICK_COMMAND,
+      ({ target }) => {
+        // A click in the padding around a nested editor makes Firefox put the caret in that editor but focus this one.
+        // Typing then changes the text on screen, and the nested editor never saves it.
+        const root = editor.getRootElement()
+        if (!root || root.ownerDocument.activeElement !== root) return false
+        const caret = getDOMSelection(root.ownerDocument.defaultView)?.anchorNode ?? null
+        const nestedRoot = getNearestEditorFromDOMNode(caret)?.getRootElement()
+        if (!nestedRoot || nestedRoot === root || !isDOMNode(target)) return false
+        // The caret can also be left over from before a click on an image, or before dragging its resize handle.
+        // Only a click inside the node that hosts the nested editor is a click beside its text.
+        const host = nestedRoot.closest('[data-lexical-decorator]')
+        if (host?.contains(target) && target.contains(nestedRoot)) nestedRoot.focus({ preventScroll: true })
         return false
       },
       COMMAND_PRIORITY_CRITICAL
