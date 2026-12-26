@@ -53,7 +53,7 @@ import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import { captureFocus, registerEditorFocus } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
-import { createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
+import { collapseNestedEditorHistory, createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
 
 /**
  * The value of the {@link NestedEditorsContext} React context.
@@ -328,10 +328,19 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
           return lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined
         })
         // Blur and view mode switches save unconditionally. Rewriting an
-        // unchanged node would push an extra root Undo step.
-        if (isMdastEqualIgnoringPositions(currentMdastNode, updatedMdastNode)) {
+        // unchanged node would push an extra root Undo step. Also skip saving
+        // if a parent undo/redo already changed the persisted node before
+        // React reconciled this nested editor.
+        if (
+          currentMdastNode &&
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lexicalNode.getMdastNode returns the MDAST node matching T.
+          (!isMdastEqualIgnoringPositions(getContent(currentMdastNode as T), persistedContent.current) ||
+            isMdastEqualIgnoringPositions(currentMdastNode, updatedMdastNode))
+        ) {
           return
         }
+        persistedContent.current = updatedContent
+        collapseNestedEditorHistory(editor!, parentEditor)
         updateMdastNode(updatedMdastNode)
       })
     }
@@ -381,6 +390,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   }, [
     $exportContent,
     editor,
+    getContent,
     getUpdatedMdastNode,
     lexicalNode,
     mdastNode,

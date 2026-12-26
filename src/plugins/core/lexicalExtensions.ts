@@ -223,3 +223,17 @@ export function editorHasSharedHistory(editor: LexicalEditor): boolean {
 export function editorUsesHistoryState(editor: LexicalEditor, historyState: HistoryState): boolean {
   return editorHistoryStates.get(editor) === historyState
 }
+
+/**
+ * Removes uncommitted history entries belonging to a nested editor from a
+ * shared HistoryState right before committing that nested editor's content to
+ * its parent editor, so the same edit is not recorded twice in Undo/Redo.
+ * @internal
+ */
+export function collapseNestedEditorHistory(nestedEditor: LexicalEditor, parentEditor: LexicalEditor): void {
+  const historyState = editorHistoryStates.get(nestedEditor)
+  if (!historyState || historyState !== editorHistoryStates.get(parentEditor)) {
+    return
+  }
+  historyState.undoStack = historyState.undoStack.filter((entry) => entry.editor !== nestedEditor)
+}
