@@ -51,7 +51,7 @@ import { mergeRegister } from '@lexical/utils'
 import { VoidEmitter } from '../../utils/voidEmitter'
 import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
-import { captureFocus, registerEditorFocus } from './editorFocus'
+import { captureFocus, registerEditorFocus, saveAfterEditorUI } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
 
@@ -343,6 +343,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         (payload) => {
           const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
           if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
+            saveAfterEditorUI(editor, rootEditor!.getRootElement()!)
             return false
           }
           updateParentNode()

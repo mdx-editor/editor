@@ -64,7 +64,7 @@ import {
   useTranslation,
   usedLexicalNodes$
 } from '../core'
-import { registerEditorFocus } from '../core/editorFocus'
+import { registerEditorFocus, saveAfterEditorUI } from '../core/editorFocus'
 import { useCellValues, useRealm } from '@mdxeditor/gurx'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
 
@@ -623,6 +623,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
           const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
 
           if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
+            saveAfterEditorUI(editor, rootEditor!.getRootElement()!)
             return false
           }
           saveAndFocus(null)
