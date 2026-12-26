@@ -1,8 +1,8 @@
+import { nestedMarkdownEditors } from './utils/nestedMarkdownEditors'
 import { getImportPoint } from './utils/getImportPoint'
 import type { LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { fromMarkdown, type Extension as FromMarkdownExtension } from 'mdast-util-from-markdown'
-import { toMarkdown } from 'mdast-util-to-markdown'
 import { ParseOptions } from 'micromark-util-types'
 import { FORMAT } from './FormatConstants'
 import { CodeBlockEditorDescriptor } from './plugins/codeblock'
@@ -128,6 +128,8 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
   priority?: number
   /** @internal Marks the visitor that owns descriptor-based JSX kind reconciliation. */
   jsxKindReconciliationOwner?: boolean
+  /** @internal Only traverse children that the visitor passes to this or a nested editor. */
+  importChildren?: 'direct' | 'nested'
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
@@ -256,6 +258,13 @@ export class UnrecognizedMarkdownConstructError extends Error {
     super(message)
     this.name = 'UnrecognizedMarkdownConstructError'
   }
+}
+
+function unsupportedNode(node: Mdast.Nodes) {
+  const name = 'name' in node ? node.name : 'N/A'
+  return new UnrecognizedMarkdownConstructError(
+    `Parsing of the following markdown structure failed: ${JSON.stringify({ type: node.type, name })}`
+  )
 }
 
 function isNestedEditorParent(node: Mdast.Nodes) {
@@ -399,6 +408,28 @@ function importTree(
     })
   }
 
+  // Check deferred imports before the parent can export normalized Markdown or mount a broken editor.
+  function checkChildren(node: Mdast.Parents, nested = false) {
+    if (node.type === 'table') {
+      for (const row of node.children) for (const cell of row.children) checkChildren(cell)
+      return
+    }
+    if (nested && (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement')) {
+      const components = descriptors.jsxComponentDescriptors
+      const descriptor = components.find((d) => d.name === node.name) ?? components.find((d) => d.name === '*')
+      if (!descriptor?.hasChildren || !nestedMarkdownEditors.has(descriptor.Editor)) return
+    }
+    if (node.type === 'containerDirective' || node.type === 'leafDirective' || node.type === 'textDirective') {
+      const descriptor = descriptors.directiveDescriptors.find((d) => d.testNode(node))
+      if (descriptor && (!descriptor.hasChildren || !nestedMarkdownEditors.has(descriptor.Editor))) return
+    }
+    for (const child of node.children) {
+      const visitor = findVisitor(child)
+      if (!visitor) throw unsupportedNode(child)
+      if (visitor.importChildren && 'children' in child) checkChildren(child, visitor.importChildren === 'nested')
+    }
+  }
+
   function visit(
     mdastNode: Mdast.RootContent | Mdast.Root,
     lexicalParent: LexicalNode | ImportPoint,
@@ -425,16 +456,7 @@ function importTree(
           return
         }
       }
-      try {
-        throw new UnrecognizedMarkdownConstructError(`Unsupported markdown syntax: ${toMarkdown(mdastNode)}`)
-      } catch (_e) {
-        throw new UnrecognizedMarkdownConstructError(
-          `Parsing of the following markdown structure failed: ${JSON.stringify({
-            type: mdastNode.type,
-            name: 'name' in mdastNode ? mdastNode.name : 'N/A'
-          })}`
-        )
-      }
+      throw unsupportedNode(mdastNode)
     }
 
     // These visitors store their children for a separate editor. Resolve outer
@@ -442,6 +464,8 @@ function importTree(
     if (references?.rewriteNested && skipVisitors && isParent(mdastNode) && isNestedEditorParent(mdastNode)) {
       references.rewriteNested(mdastNode, (node) => findVisitor(node, skipVisitors) !== undefined)
     }
+
+    if (visitor.importChildren === 'nested' && 'children' in mdastNode) checkChildren(mdastNode, true)
 
     visitor.visitNode({
       mdastNode,

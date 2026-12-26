@@ -19,6 +19,7 @@ export function isMdastDirectivesNode(node: Mdast.Nodes): node is Directives {
 export const MdastDirectiveVisitor: (escapeUnknownTextDirectives?: boolean) => MdastImportVisitor<Directives> = (
   escapeUnknownTextDirectives
 ) => ({
+  importChildren: 'nested',
   testNode: (node, { directiveDescriptors }) => {
     if (isMdastDirectivesNode(node)) {
       const descriptor = directiveDescriptors.find((candidate) => candidate.testNode(node))

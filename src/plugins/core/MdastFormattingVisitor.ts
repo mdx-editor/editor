@@ -17,6 +17,7 @@ import { $createTextNode } from 'lexical'
 function buildFormattingVisitors(tag: string, format: FORMAT): MdastImportVisitor<MdxJsxTextElement | Mdast.Html>[] {
   return [
     {
+      importChildren: 'direct',
       testNode: (node) => node.type === 'mdxJsxTextElement' && node.name === tag && node.attributes.length === 0,
       visitNode({ actions, mdastNode, lexicalParent }) {
         if (mdastNode.type !== 'mdxJsxTextElement') return
@@ -40,6 +41,7 @@ function buildFormattingVisitors(tag: string, format: FORMAT): MdastImportVisito
 }
 
 const StrikeThroughVisitor: MdastImportVisitor<Mdast.Delete> = {
+  importChildren: 'direct',
   testNode: 'delete',
   visitNode({ mdastNode, actions, lexicalParent }) {
     actions.addFormatting(IS_STRIKETHROUGH)
@@ -48,6 +50,7 @@ const StrikeThroughVisitor: MdastImportVisitor<Mdast.Delete> = {
 }
 
 const HighlightVisitor: MdastImportVisitor<Mdast.Highlight> = {
+  importChildren: 'direct',
   testNode: 'highlight',
   visitNode({ mdastNode, actions, lexicalParent }) {
     actions.addFormatting(IS_HIGHLIGHT)
@@ -63,6 +66,7 @@ const MdCodeVisitor: MdastImportVisitor<Mdast.InlineCode> = {
 }
 
 const MdEmphasisVisitor: MdastImportVisitor<Mdast.Emphasis> = {
+  importChildren: 'direct',
   testNode: 'emphasis',
   visitNode({ mdastNode, actions, lexicalParent }) {
     actions.addFormatting(IS_ITALIC)
@@ -71,6 +75,7 @@ const MdEmphasisVisitor: MdastImportVisitor<Mdast.Emphasis> = {
 }
 
 const MdStrongVisitor: MdastImportVisitor<Mdast.Strong> = {
+  importChildren: 'direct',
   testNode: 'strong',
   visitNode({ mdastNode, actions, lexicalParent }) {
     actions.addFormatting(IS_BOLD)

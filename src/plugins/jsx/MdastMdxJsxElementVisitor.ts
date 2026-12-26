@@ -6,6 +6,7 @@ import { MdxJsxFlowElement } from 'mdast-util-mdx-jsx'
 import { getComponentImport } from './imports'
 
 export const MdastMdxJsxElementVisitor: MdastImportVisitor<MdxJsxTextElement | MdxJsxFlowElement> = {
+  importChildren: 'nested',
   testNode: (node, { jsxComponentDescriptors }) => {
     if (node.type === 'mdxJsxTextElement' || node.type === 'mdxJsxFlowElement') {
       const descriptor =
