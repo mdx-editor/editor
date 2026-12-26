@@ -4,6 +4,7 @@ import { isMdastHTMLNode, MdastHTMLNode } from './MdastHTMLNode'
 import { sanitizeStyle } from './htmlSanitization'
 
 export const MdastHTMLVisitor: MdastImportVisitor<MdastHTMLNode> = {
+  importChildren: 'direct',
   testNode: isMdastHTMLNode,
   visitNode: function ({ mdastNode, actions, lexicalParent }): void {
     // style only span - we will just use it as a style carrier.

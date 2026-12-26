@@ -1,3 +1,4 @@
+import { nestedMarkdownEditors } from '../utils/nestedMarkdownEditors'
 /* oxlint-disable typescript/no-unsafe-assignment */
 import React from 'react'
 import { NestedLexicalEditor, useNestedEditorContext } from '../plugins/core/NestedLexicalEditor'
@@ -43,3 +44,5 @@ export const AdmonitionDirectiveDescriptor: DirectiveDescriptor = {
     )
   }
 }
+
+nestedMarkdownEditors.add(AdmonitionDirectiveDescriptor.Editor)
