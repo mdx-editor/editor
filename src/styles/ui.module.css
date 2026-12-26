@@ -976,6 +976,13 @@
   width: max-content;
 }
 
+/* Align the text with the image instead of the controls below it. */
+.imageWrapper:has(> .editImageToolbar[data-below]) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 .editImageToolbar[data-below] {
   position: static;
   margin-top: var(--spacing-2);

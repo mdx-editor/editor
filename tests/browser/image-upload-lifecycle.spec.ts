@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 test('announces upload progress, preserves failed input and retries', async ({ page }) => {
   const errors: string[] = []
@@ -114,3 +114,18 @@ for (const [width, height] of [
     await expect(image).toHaveCount(0)
   })
 }
+
+test('text lines up with a small image instead of its controls', async ({ page }) => {
+  await page.route('https://example.com/icon.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>' })
+  )
+  await page.goto('/?story=image-upload-lifecycle--upload-lifecycle&mode=preview')
+  await expect(page.getByRole('textbox')).toBeVisible()
+  await page.evaluate(() => window.replaceImageDialogDocument!('Click ![Icon](https://example.com/icon.svg) to start'))
+  const bottom = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!
+    return box.y + box.height
+  }
+  const image = page.getByRole('img', { name: 'Icon' })
+  await expect.poll(async () => Math.abs((await bottom(image)) - (await bottom(page.getByText('Click', { exact: true }))))).toBeLessThan(10)
+})
