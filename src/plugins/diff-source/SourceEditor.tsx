@@ -7,6 +7,7 @@ import React from 'react'
 import { cmExtensions$, getSourceEditorConfig, sourceEditorView$ } from '.'
 import { markdownSourceEditorValue$, onBlur$, readOnly$ } from '../core'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
+import { maxLengthExtension } from './maxLengthExtension'
 
 export const COMMON_STATE_CONFIG_EXTENSIONS: Extension[] = [
   basicSetup,
@@ -27,6 +28,7 @@ export const SourceEditor = () => {
     (el: HTMLDivElement | null) => {
       if (el !== null) {
         const extensions = [
+          ...maxLengthExtension(realm),
           // custom extensions should come first so that you can override the default extensions
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,

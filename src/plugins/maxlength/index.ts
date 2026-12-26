@@ -2,7 +2,7 @@ import { $trimTextContentFromAnchor } from '@lexical/selection'
 import { $restoreEditorState } from '@lexical/utils'
 import { $getSelection, $isRangeSelection, EditorState, RootNode } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
-import { createRootEditorSubscription$ } from '../core'
+import { createRootEditorSubscription$, maxLength$ } from '../core'
 
 // Unicode mode matches only unpaired surrogates, leaving intact pairs alone.
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
@@ -10,6 +10,8 @@ const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
 /**
  * A plugin that limits the maximum length of the text content of the editor.
  * Adapted from the Lexical plugin. https://github.com/facebook/lexical/blob/main/packages/lexical-playground/src/plugins/MaxLengthPlugin/index.tsx
+ *
+ * In source and diff mode, the limit counts the visible text of the parsed Markdown.
  * @example
  * ```tsx
  *    <MDXEditor plugins={[maxLengthPlugin(100)]} markdown={'hello world'} />
@@ -18,6 +20,7 @@ const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
  */
 export const maxLengthPlugin = realmPlugin<number>({
   init: (realm, maxLength = Infinity) => {
+    realm.pub(maxLength$, maxLength)
     realm.pub(createRootEditorSubscription$, (editor) => {
       let lastRestoredEditorState: EditorState | null = null
 
