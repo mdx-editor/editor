@@ -4,6 +4,7 @@ import { type Options as MdastToMarkdownOptions, toMarkdown } from 'mdast-util-t
 import { ImportStatement } from './importMarkdownToLexical'
 import { isMdastHTMLNode } from './plugins/core/MdastHTMLNode'
 import type { JsxComponentDescriptor } from './plugins/jsx'
+import type { UnsavedNode } from './plugins/core/unsavedNode'
 import { mergeStyleAttributes } from './utils/mergeStyleAttributes'
 import {
   type ComponentImport,
@@ -110,6 +111,8 @@ export interface ExportLexicalTreeOptions {
   jsxComponentDescriptors: JsxComponentDescriptor[]
   jsxIsAvailable: boolean
   addImportStatements?: boolean
+  /** @internal */
+  unsavedNode?: UnsavedNode | null
 }
 
 function isParent(node: unknown): node is Mdast.Parent {
@@ -121,7 +124,8 @@ export function exportLexicalTreeToMdast({
   visitors,
   jsxComponentDescriptors,
   jsxIsAvailable,
-  addImportStatements = true
+  addImportStatements = true,
+  unsavedNode
 }: ExportLexicalTreeOptions): Mdast.Root {
   let typedRoot: Mdast.Root = { type: 'root', children: [] }
   const referredComponents = new Set<string>()
@@ -177,6 +181,10 @@ export function exportLexicalTreeToMdast({
   }
 
   function visit(lexicalNode: LexicalNode, mdastParent: Mdast.Parent, usedVisitors: Set<number> | null = null) {
+    if (unsavedNode?.key === lexicalNode.getKey()) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Inherits everything else from the original node.
+      lexicalNode = Object.create(lexicalNode, { getMdastNode: { value: () => unsavedNode.mdastNode } }) as LexicalNode
+    }
     const visitor = visitors.find((candidate, index) => {
       if (usedVisitors?.has(index)) {
         return false
@@ -510,10 +518,11 @@ export function exportMarkdownFromLexical({
   toMarkdownExtensions,
   visitors,
   jsxComponentDescriptors,
-  jsxIsAvailable
+  jsxIsAvailable,
+  unsavedNode
 }: ExportMarkdownFromLexicalOptions): string {
   return (
-    toMarkdown(exportLexicalTreeToMdast({ root, visitors, jsxComponentDescriptors, jsxIsAvailable }), {
+    toMarkdown(exportLexicalTreeToMdast({ root, visitors, jsxComponentDescriptors, jsxIsAvailable, unsavedNode }), {
       extensions: toMarkdownExtensions,
       ...toMarkdownOptions
     }) + '\n'

@@ -54,6 +54,7 @@ import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import { captureFocus, registerEditorFocus } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
+import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from './unsavedNode'
 
 /**
  * The value of the {@link NestedEditorsContext} React context.
@@ -254,16 +255,20 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     })
   }, [block, content, importVisitors, directiveDescriptors, codeBlockEditorDescriptors, defaultCodeBlockLanguage, jsxComponentDescriptors])
 
-  const $exportContent = React.useCallback(() => {
-    const mdast = exportLexicalTreeToMdast({
-      root: $getRoot(),
-      visitors: exportVisitors,
-      jsxComponentDescriptors,
-      jsxIsAvailable,
-      addImportStatements: false
-    })
-    return block ? mdast.children : inlineContent(mdast, realm.getValue(toMarkdownExtensions$))
-  }, [exportVisitors, jsxComponentDescriptors, jsxIsAvailable, block, realm])
+  const $exportContent = React.useCallback(
+    (unsavedNode: UnsavedNode | null = null) => {
+      const mdast = exportLexicalTreeToMdast({
+        root: $getRoot(),
+        visitors: exportVisitors,
+        jsxComponentDescriptors,
+        jsxIsAvailable,
+        addImportStatements: false,
+        unsavedNode
+      })
+      return block ? mdast.children : inlineContent(mdast, realm.getValue(toMarkdownExtensions$))
+    },
+    [exportVisitors, jsxComponentDescriptors, jsxIsAvailable, block, realm]
+  )
 
   // Undo can restore the parent without restoring the nested editor. An unrelated
   // parent render must leave the local draft and its selection alone.
@@ -271,8 +276,16 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   React.useLayoutEffect(() => {
     if (!editor || isMdastEqualIgnoringPositions(persistedContent.current, content)) return
     persistedContent.current = content
-    if (isMdastEqualIgnoringPositions(editor.getEditorState().read($exportContent), content)) return
+    markAsSaved(editor)
+    if (
+      isMdastEqualIgnoringPositions(
+        editor.getEditorState().read(() => $exportContent()),
+        content
+      )
+    )
+      return
     editor.update($loadContent, { discrete: true, tag: [HISTORIC_TAG, SKIP_DOM_SELECTION_TAG] })
+    markAsSaved(editor)
   }, [editor, content, $exportContent, $loadContent])
 
   React.useEffect(() => {
@@ -338,6 +351,19 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
 
     return mergeRegister(
       registerEditorFocus(realm, editor, lexicalNode),
+      registerUnsavedNodeReader(editor, (unsavedChild) => {
+        const current = parentEditor.getEditorState().read(() => {
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The decorator supplies this node type through the context.
+          return (lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined) as T | undefined
+        })
+        // The parent can replace the content before React passes it to this editor.
+        if (!current || !isMdastEqualIgnoringPositions(getContent(current), persistedContent.current)) return null
+        if (!unsavedChild && !hasUnsavedEdits(editor, () => $exportContent())) return null
+        return editor.getEditorState().read(() => {
+          const updated = { ...current, ...getUpdatedMdastNode(structuredClone(current), $exportContent(unsavedChild)) }
+          return isMdastEqualIgnoringPositions(current, updated) ? null : { key: lexicalNode.getKey(), mdastNode: updated }
+        })
+      }),
       editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
@@ -381,6 +407,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   }, [
     $exportContent,
     editor,
+    getContent,
     getUpdatedMdastNode,
     lexicalNode,
     mdastNode,

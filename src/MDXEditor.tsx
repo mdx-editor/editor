@@ -16,7 +16,6 @@ import {
   insertMarkdown$,
   jsxComponentDescriptors$,
   jsxIsAvailable$,
-  markdown$,
   markdownSourceEditorValue$,
   placeholder$,
   rootEditor$,
@@ -30,7 +29,8 @@ import {
   UnsafeHTMLTag,
   useTranslation,
   viewMode$,
-  editorWrapperElementRef$
+  editorWrapperElementRef$,
+  getCurrentMarkdown
 } from './plugins/core'
 import { RealmPlugin, RealmWithPlugins } from './RealmWithPlugins'
 
@@ -139,7 +139,8 @@ function defaultTranslation(key: string, defaultValue: string, interpolations = 
  */
 export interface MDXEditorMethods {
   /**
-   * Gets the current markdown value.
+   * Gets the current markdown value, including text the user is still typing in a table cell or another nested editor.
+   * `onChange` reports that text once the user leaves the nested editor.
    */
   getMarkdown: () => string
 
@@ -272,7 +273,7 @@ function createMethods(realm: Realm): MDXEditorMethods {
         return realm.getValue(markdownSourceEditorValue$)
       }
 
-      return realm.getValue(markdown$)
+      return getCurrentMarkdown(realm)
     },
     setMarkdown: (markdown) => {
       realm.pub(setMarkdown$, markdown)
