@@ -65,6 +65,7 @@ import {
   usedLexicalNodes$
 } from '../core'
 import { registerEditorFocus } from '../core/editorFocus'
+import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from '../core/unsavedNode'
 import { useCellValues, useRealm } from '@mdxeditor/gurx'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
 
@@ -460,24 +461,30 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- Recreating the editor on configuration changes would discard local edits and history.
   }, [])
 
-  // Only a changed persisted source (e.g. parent Undo) replaces local content.
-  // Rerenders and saves of other cells must not discard uncommitted typing.
-  const persistedContents = React.useRef(contents)
-  React.useEffect(() => {
-    if (!editor || isMdastEqualIgnoringPositions(persistedContents.current, contents)) return
-    persistedContents.current = contents
-    const currentContents = editor.getEditorState().read(() =>
+  const $exportContents = React.useCallback(
+    (unsavedNode: UnsavedNode | null = null) =>
       inlineContent(
         exportLexicalTreeToMdast({
           root: $getRoot(),
           jsxComponentDescriptors,
           visitors: exportVisitors,
           jsxIsAvailable,
-          addImportStatements: false
+          addImportStatements: false,
+          unsavedNode
         }),
         extensions
-      )
-    )
+      ),
+    [extensions, exportVisitors, jsxComponentDescriptors, jsxIsAvailable]
+  )
+
+  // Only a changed persisted source (e.g. parent Undo) replaces local content.
+  // Rerenders and saves of other cells must not discard uncommitted typing.
+  const persistedContents = React.useRef(contents)
+  React.useEffect(() => {
+    if (!editor || isMdastEqualIgnoringPositions(persistedContents.current, contents)) return
+    persistedContents.current = contents
+    markAsSaved(editor)
+    const currentContents = editor.getEditorState().read(() => $exportContents())
     if (isMdastEqualIgnoringPositions(currentContents, contents)) return
     editor.update(
       () => {
@@ -493,6 +500,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
       },
       { discrete: true, tag: [HISTORIC_TAG, SKIP_DOM_SELECTION_TAG] }
     )
+    markAsSaved(editor)
     // The authoritative source replaced this cell, not its siblings. Its old
     // local Undo/Redo states are no longer a valid baseline for subsequent edits.
     // Clearing this cell must not publish its availability to an active parent.
@@ -508,61 +516,59 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
       stopAvailabilityPropagation()
     }
   }, [
+    $exportContents,
     editor,
     contents,
-    extensions,
-    exportVisitors,
     importVisitors,
     jsxComponentDescriptors,
-    jsxIsAvailable,
     directiveDescriptors,
     codeBlockEditorDescriptors,
     defaultCodeBlockLanguage
   ])
 
-  const save = React.useCallback(() => {
-    if (!editor) {
-      return
-    }
-    editor.getEditorState().read(() => {
-      const mdast = exportLexicalTreeToMdast({
-        root: $getRoot(),
-        jsxComponentDescriptors,
-        visitors: exportVisitors,
-        jsxIsAvailable,
-        addImportStatements: false
-      })
-      const nextContents = inlineContent(mdast, extensions)
+  // Runs in the parent editor. Returns null when there is nothing to save.
+  const $getUnsavedCell = React.useCallback(
+    (unsavedChild: UnsavedNode | null = null) => {
+      const table = $getTableNodeByKey(tableKey)
+      if (!editor || !table) return null
+      const nextContents = editor.getEditorState().read(() => $exportContents(unsavedChild))
       // A blur may run after a row shift or parent undo but before React reconciles this cell.
-      let changed = false
-      parentEditor.update(
-        () => {
-          const table = $getTableNodeByKey(tableKey)
-          if (!table) return
-          const row = table.__rowKeys.indexOf(rowKey)
-          const column = table.__columnKeys.indexOf(columnKey)
-          if (row < 0 || column < 0) return
-          const source = table.getMdastNode().children[row].children.at(column)?.children
-          if (
-            !source ||
-            !isMdastEqualIgnoringPositions(source, persistedContents.current) ||
-            isMdastEqualIgnoringPositions(source, nextContents)
-          )
-            return
-          table.updateCellContents(column, row, nextContents)
-          persistedContents.current = nextContents
-          changed = true
-        },
-        {
-          discrete: true,
-          tag: SKIP_DOM_SELECTION_TAG,
-          onUpdate: () => {
-            if (changed) parentEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
-          }
-        }
+      const row = table.__rowKeys.indexOf(rowKey)
+      const column = table.__columnKeys.indexOf(columnKey)
+      if (row < 0 || column < 0) return null
+      const source = table.getMdastNode().children[row].children.at(column)?.children
+      if (
+        !source ||
+        !isMdastEqualIgnoringPositions(source, persistedContents.current) ||
+        isMdastEqualIgnoringPositions(source, nextContents)
       )
-    })
-  }, [columnKey, editor, extensions, exportVisitors, jsxComponentDescriptors, jsxIsAvailable, parentEditor, rowKey, tableKey])
+        return null
+      return { table, row, column, nextContents }
+    },
+    [$exportContents, columnKey, editor, rowKey, tableKey]
+  )
+
+  const save = React.useCallback(() => {
+    let changed = false
+    parentEditor.update(
+      () => {
+        const unsavedCell = $getUnsavedCell()
+        if (!unsavedCell) return
+        const { table, row, column, nextContents } = unsavedCell
+        table.updateCellContents(column, row, nextContents)
+        persistedContents.current = nextContents
+        if (editor) markAsSaved(editor)
+        changed = true
+      },
+      {
+        discrete: true,
+        tag: SKIP_DOM_SELECTION_TAG,
+        onUpdate: () => {
+          if (changed) parentEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+        }
+      }
+    )
+  }, [$getUnsavedCell, editor, parentEditor])
 
   const saveAndFocus = React.useCallback(
     (nextCell: [number, number] | null) => {
@@ -593,6 +599,16 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
       ),
 
       registerEditorFocus(realm, editor),
+      registerUnsavedNodeReader(editor, (unsavedChild) =>
+        parentEditor.getEditorState().read(() => {
+          const unsavedCell = unsavedChild || hasUnsavedEdits(editor, () => $exportContents()) ? $getUnsavedCell(unsavedChild) : null
+          if (!unsavedCell) return null
+          const { table, row, column, nextContents } = unsavedCell
+          const mdastNode = structuredClone(table.getMdastNode())
+          mdastNode.children[row].children[column].children = nextContents
+          return { key: tableKey, mdastNode }
+        })
+      ),
       editor.registerCommand(
         FOCUS_COMMAND,
         () => {
@@ -646,7 +662,22 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         COMMAND_PRIORITY_EDITOR
       )
     )
-  }, [colIndex, editor, focus, rootEditor, rowIndex, rowLength, save, saveAndFocus, setActiveCell, realm])
+  }, [
+    $exportContents,
+    $getUnsavedCell,
+    colIndex,
+    editor,
+    focus,
+    parentEditor,
+    rootEditor,
+    rowIndex,
+    rowLength,
+    save,
+    saveAndFocus,
+    setActiveCell,
+    realm,
+    tableKey
+  ])
 
   const CellElement = rowIndex === 0 ? 'th' : 'td'
   React.useEffect(() => {

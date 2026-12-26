@@ -59,6 +59,7 @@ import {
   UnrecognizedMarkdownConstructError,
   importMarkdownToLexical
 } from '../../importMarkdownToLexical'
+import { type UnsavedNode, readUnsavedNode } from './unsavedNode'
 import { JsxKindMismatchError, type JsxKindMismatchPolicy } from '../jsx/reconcileJsxKind'
 import { noop } from '../../utils/fp'
 import type { JsxComponentDescriptor } from '../jsx'
@@ -394,6 +395,31 @@ export const addExportVisitor$ = Appender(exportVisitors$)
 export const addToMarkdownExtension$: NodeRef<ToMarkdownExtension | ToMarkdownExtension[]> = Appender(toMarkdownExtensions$)
 
 export const muteChange$ = Cell(false)
+
+function $exportRootMarkdown(r: Realm, unsavedNode?: UnsavedNode) {
+  return exportMarkdownFromLexical({
+    root: $getRoot(),
+    visitors: r.getValue(exportVisitors$),
+    jsxComponentDescriptors: r.getValue(jsxComponentDescriptors$),
+    toMarkdownExtensions: r.getValue(toMarkdownExtensions$),
+    toMarkdownOptions: r.getValue(toMarkdownOptions$),
+    jsxIsAvailable: r.getValue(jsxIsAvailable$),
+    unsavedNode
+  })
+}
+
+/**
+ * Table cells and other nested editors save on blur. Returns the markdown with the text the user is still typing in them,
+ * without saving it, so that reading the value does not affect undo, focus or `onChange`.
+ * @internal
+ */
+export function getCurrentMarkdown(r: Realm): string {
+  const rootEditor = r.getValue(rootEditor$)
+  const unsavedNode = r.getValue(markdownProcessingError$) === null ? readUnsavedNode(r.getValue(activeEditor$)) : null
+  if (!rootEditor || !unsavedNode) return r.getValue(markdown$)
+  return rootEditor.getEditorState().read(() => $exportRootMarkdown(r, unsavedNode).trim())
+}
+
 /**
  * Sets a new markdown value for the editor, replacing the current one.
  * @group Core
@@ -415,6 +441,8 @@ export const setMarkdown$ = Signal<string>((r) => {
     }
     // Lexical can batch multiple replacements. onError can also retry the same input before the commit.
     if (!editor || theNewMarkdownValue.trim() === (pending?.markdown ?? oldMarkdown).trim()) return
+    // An app can pass the result of getMarkdown back while the user is typing in a nested editor.
+    if (!pending && theNewMarkdownValue.trim() === getCurrentMarkdown(r)) return
     const request = { markdown: theNewMarkdownValue }
     pending = request
     r.pub(muteChange$, true)
@@ -583,14 +611,7 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
               { discrete: true }
             )
           }
-          theNewMarkdownValue = exportMarkdownFromLexical({
-            root: $getRoot(),
-            visitors: r.getValue(exportVisitors$),
-            jsxComponentDescriptors: r.getValue(jsxComponentDescriptors$),
-            toMarkdownExtensions: r.getValue(toMarkdownExtensions$),
-            toMarkdownOptions: r.getValue(toMarkdownOptions$),
-            jsxIsAvailable: r.getValue(jsxIsAvailable$)
-          })
+          theNewMarkdownValue = $exportRootMarkdown(r)
         })
 
         r.pub(markdown$, theNewMarkdownValue.trim())

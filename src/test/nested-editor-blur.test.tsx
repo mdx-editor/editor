@@ -1,15 +1,34 @@
 import { Realm } from '@mdxeditor/gurx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { $getRoot, BLUR_COMMAND, FOCUS_COMMAND, SELECTION_CHANGE_COMMAND, getNearestEditorFromDOMNode, type LexicalEditor } from 'lexical'
+import {
+  $getRoot,
+  BLUR_COMMAND,
+  FOCUS_COMMAND,
+  SELECTION_CHANGE_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
+  getNearestEditorFromDOMNode,
+  type LexicalEditor
+} from 'lexical'
+import type { ContainerDirective } from 'mdast-util-directive'
 import React from 'react'
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
+import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { activeEditor$, editorInFocus$, rootEditor$ } from '../plugins/core'
-import { directivesPlugin } from '../plugins/directives'
+import { $isDirectiveNode, type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
 import { KitchenSinkToolbar } from '../plugins/toolbar/components/KitchenSinkToolbar'
+
+const insertDirectiveDescriptor: DirectiveDescriptor = {
+  name: 'ins',
+  type: 'textDirective',
+  testNode: (node) => node.name === 'ins',
+  attributes: [],
+  hasChildren: true,
+  Editor: GenericDirectiveEditor
+}
 
 function renderAdmonitionEditor(markdown: string) {
   let realm!: Realm
@@ -24,7 +43,7 @@ function renderAdmonitionEditor(markdown: string) {
             realm = r
           }
         },
-        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
+        directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor, insertDirectiveDescriptor] }),
         tablePlugin(),
         toolbarPlugin({ toolbarContents: () => <KitchenSinkToolbar /> })
       ]}
@@ -82,6 +101,96 @@ describe('nested editor focus state', () => {
     expect(realm.getValue(activeEditor$)).toBe(nestedEditor)
     expect(realm.getValue(editorInFocus$)?.editorRef).toBe(nestedEditor)
     expect(insertAdmonitionButton(container)).toBeNull()
+  })
+
+  it.each([
+    ['an admonition', ':::note\nhello\n:::', 1, ':::note\nhello world\n:::'],
+    ['a table cell', '| hello |\n| ----- |\n| cell  |', 2, '| hello      |\n| ---------- |\n| cell world |'],
+    [
+      'a table cell in an admonition',
+      ':::note\n| hello |\n| ----- |\n| cell  |\n:::',
+      3,
+      ':::note\n| hello      |\n| ---------- |\n| cell world |\n:::'
+    ],
+    [
+      'a directive in a table cell',
+      '| hello |\n| --- |\n| a :ins[cell] b |',
+      3,
+      '| hello                |\n| -------------------- |\n| a :ins[cell world] b |'
+    ]
+  ])('returns text that is still being typed in %s from getMarkdown (#107)', async (_, markdown, index, expected) => {
+    const { container, ref } = renderAdmonitionEditor(markdown)
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(index + 1)
+    })
+    const element = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[index]
+    const editor = getNearestEditorFromDOMNode(element)!
+    act(() => {
+      element.focus()
+    })
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' world')
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+    })
+    const rootEditor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable="true"]'))!
+    const rootState = rootEditor.getEditorState()
+
+    expect(ref.current!.getMarkdown()).toBe(expected)
+    // An app may pass the value it has just read back to the editor.
+    act(() => {
+      ref.current!.setMarkdown(ref.current!.getMarkdown())
+    })
+    // Saving here would add an Undo step in the middle of the user's typing.
+    expect(rootEditor.getEditorState()).toBe(rootState)
+    expect(document.activeElement).toBe(element)
+
+    act(() => {
+      editor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur'))
+    })
+    expect(rootEditor.getEditorState()).not.toBe(rootState)
+    expect(ref.current!.getMarkdown()).toBe(expected)
+  })
+
+  it('returns the document unchanged from getMarkdown when a nested editor has focus but no edits', async () => {
+    const markdown = ':::note\nline one\\\nline two\n:::'
+    const { container, realm, ref } = renderAdmonitionEditor(markdown)
+    const { nestedEditor } = await focusAdmonition(container)
+    expect(realm.getValue(activeEditor$)).toBe(nestedEditor)
+    expect(ref.current!.getMarkdown()).toBe(markdown)
+  })
+
+  it('returns the current node from getMarkdown before its nested editor renders again', async () => {
+    const { container, ref } = renderAdmonitionEditor(':::note\nhello\n:::')
+    const { rootElement, nestedEditor } = await focusAdmonition(container)
+    act(() => {
+      nestedEditor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' world')
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+    })
+    const setNode = (update: Partial<ContainerDirective>) => {
+      getNearestEditorFromDOMNode(rootElement)!.update(
+        () => {
+          const node = $getRoot().getFirstChild()
+          const mdastNode = $isDirectiveNode(node) && node.getMdastNode()
+          if (mdastNode && mdastNode.type === 'containerDirective') node.setMdastNode({ ...mdastNode, ...update })
+        },
+        { discrete: true }
+      )
+      return ref.current!.getMarkdown()
+    }
+    const results: string[] = []
+    act(() => {
+      results.push(setNode({ name: 'tip' }))
+      results.push(setNode({ children: [{ type: 'paragraph', children: [{ type: 'text', value: 'new' }] }] }))
+    })
+    expect(results).toEqual([':::tip\nhello world\n:::', ':::tip\nnew\n:::'])
   })
 
   it('keeps saved edits when changing the admonition type after an outside blur', async () => {
