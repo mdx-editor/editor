@@ -1,7 +1,10 @@
 import React from 'react'
 import { act, render } from '@testing-library/react'
-import { undo } from '@codemirror/commands'
+import { isolateHistory, undo } from '@codemirror/commands'
+import { deleteMarkupBackward } from '@codemirror/lang-markdown'
+import { EditorState, type Extension, Prec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { type Realm } from '@mdxeditor/gurx'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import {
   diffSourcePlugin,
@@ -14,6 +17,8 @@ import {
   type RealmPlugin,
   type ViewMode
 } from '../'
+import { realmPlugin } from '../RealmWithPlugins'
+import { viewMode$ } from '../plugins/core'
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
 beforeAll(() => {
@@ -27,6 +32,11 @@ afterAll(() => {
 function setup(viewMode: ViewMode, markdown: string, plugins: RealmPlugin[]) {
   const ref = React.createRef<MDXEditorMethods>()
   const { container } = render(<MDXEditor ref={ref} markdown={markdown} plugins={plugins} />)
+  return { ref, container, ...drive(container) }
+}
+
+/** Finds the CodeMirror view that is mounted now and puts the caret at its end. */
+function drive(container: HTMLElement) {
   const view = EditorView.findFromDOM(
     container.querySelector<HTMLElement>('.mdxeditor-source-editor .cm-content, .cm-merge-b .cm-content')!
   )!
@@ -59,8 +69,17 @@ function setup(viewMode: ViewMode, markdown: string, plugins: RealmPlugin[]) {
   }
   moveToEnd()
 
-  return { ref, view, source, type, paste, backspace, moveToEnd }
+  return { view, source, type, paste, backspace, moveToEnd }
 }
+
+/** Turns an inserted ellipsis into three dots, like a typography extension of the host. */
+const expandEllipsis = EditorState.transactionFilter.of((transaction) => {
+  const changes: { from: number; to: number; insert: string }[] = []
+  transaction.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    if (inserted.toString() === '…') changes.push({ from, to, insert: '...' })
+  })
+  return changes.length > 0 ? { changes } : transaction
+})
 
 describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLengthPlugin in %s mode', (viewMode) => {
   const limited = (max: number, markdown: string, extra: RealmPlugin[] = []) =>
@@ -151,6 +170,213 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     const { source, type } = setup(viewMode, 'Hello', [diffSourcePlugin({ viewMode }), maxLengthPlugin(10)])
     type('worldagain')
     expect(source()).toBe('Helloworld')
+  })
+
+  describe.each(['before', 'after'] as const)('when listed %s diffSourcePlugin', (order) => {
+    /** Inserts from a parent layout effect. In diff mode, this runs before the CodeMirror view exists. */
+    const insertBeforeMount = (
+      max: number,
+      markdown: string,
+      inserted: string,
+      extra: RealmPlugin[] = [],
+      codeMirrorExtensions: Extension[] = []
+    ) => {
+      const limit = maxLengthPlugin(max)
+      const diffSource = diffSourcePlugin({ viewMode, codeMirrorExtensions })
+      const plugins = [...(order === 'before' ? [limit, diffSource] : [diffSource, limit]), ...extra]
+      const ref = React.createRef<MDXEditorMethods>()
+      const Parent = () => {
+        React.useLayoutEffect(() => {
+          ref.current!.insertMarkdown(inserted)
+        }, [])
+        return <MDXEditor ref={ref} markdown={markdown} plugins={plugins} />
+      }
+      render(<Parent />)
+      return ref.current!.getMarkdown()
+    }
+
+    it('refuses an insertion over the limit from a parent layout effect', () => {
+      expect(insertBeforeMount(10, '**abcdefghij**', 'x')).toBe('**abcdefghij**')
+    })
+
+    it('measures a document that needs plugins that are initialized later', () => {
+      // The raw length is over the limit, the visible one is not.
+      expect(insertBeforeMount(9, 'ab\n\n## c\n\nd', '<', [headingsPlugin()])).toBe('<ab\n\n## c\n\nd')
+    })
+
+    it('accepts an insertion within the limit from a parent layout effect', () => {
+      expect(insertBeforeMount(10, '**abcdefgh**', '<')).toBe('<**abcdefgh**')
+    })
+
+    it('counts what a custom filter makes of an insertion', () => {
+      expect(insertBeforeMount(10, 'abcdefghi', '…', [], [expandEllipsis])).toBe('abcdefghi')
+    })
+  })
+
+  it('gives no room back for text removed while the Markdown cannot be parsed', () => {
+    const url = `[a](https://example.com/${'x'.repeat(100)})`
+    const { view, source, type, paste, moveToEnd } = limited(10, url, [linkPlugin()])
+    type('<f')
+    const from = url.indexOf('x'.repeat(100))
+    act(() => {
+      view.dispatch({ changes: { from, to: from + 100 }, userEvent: 'delete.selection' })
+    })
+    moveToEnd()
+    paste('y'.repeat(8))
+    expect(source()).toBe('[a](https://example.com/)<f')
+    paste('y'.repeat(7))
+    expect(source()).toBe('[a](https://example.com/)<fyyyyyyy')
+  })
+
+  /** Leaves the Markdown unparsable, then switches between source and diff mode. */
+  const typeAndSwitchMode = (max: number) => {
+    let realm!: Realm
+    const captureRealm = realmPlugin({
+      init(r) {
+        realm = r
+      }
+    })
+    const editor = limited(max, '**abcdefgh**', [captureRealm()])
+    editor.type('<f')
+    act(() => {
+      realm.pub(viewMode$, viewMode === 'source' ? 'diff' : 'source')
+    })
+    const switched = drive(editor.container)
+    expect(switched.view).not.toBe(editor.view)
+    return switched
+  }
+
+  it('refuses a replacement over the limit after a mode switch', () => {
+    const { view, source } = typeAndSwitchMode(10)
+    act(() => {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'abcdefghijk' }, userEvent: 'input.paste' })
+    })
+    expect(source()).toBe('**abcdefgh**<f')
+  })
+
+  it('carries the count over a mode switch', () => {
+    const { source, type } = typeAndSwitchMode(11)
+    type('op')
+    expect(source()).toBe('**abcdefgh**<fo')
+  })
+
+  it.each([
+    ['a custom filter', expandEllipsis],
+    ['a custom filter with the highest precedence', Prec.highest(expandEllipsis)]
+  ])('counts what %s makes of an edit', (_, filter) => {
+    const { source, type } = setup(viewMode, 'abcdefghi', [
+      maxLengthPlugin(10),
+      diffSourcePlugin({ viewMode, codeMirrorExtensions: [filter] })
+    ])
+    type('…')
+    expect(source()).toBe('abcdefghi')
+  })
+
+  it('gives room back for text typed and removed while the Markdown cannot be parsed', () => {
+    const { source, type, backspace } = limited(10, '**abcdefg**')
+    type('<fo')
+    backspace()
+    type('xy')
+    expect(source()).toBe('**abcdefg**<fx')
+  })
+
+  it('refuses to add to a document that exceeds the limit after removing markup', () => {
+    const { view, source, type, backspace } = limited(10, '[a](https://example.com/long)', [linkPlugin()])
+    backspace()
+    act(() => {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'abcdefghijk' }, userEvent: 'input.paste' })
+    })
+    expect(source()).toBe('[a](https://example.com/long')
+    type(')')
+    expect(source()).toBe('[a](https://example.com/long)')
+  })
+
+  it('lets a list marker be removed from over-limit content', () => {
+    const { view, source } = limited(5, '* a\n* abcdefghij', [listsPlugin()])
+    act(() => {
+      view.dispatch({ selection: { anchor: '* a\n* '.length } })
+    })
+    act(() => {
+      expect(deleteMarkupBackward(view)).toBe(true)
+    })
+    expect(source()).toBe('* a\n  abcdefghij')
+  })
+
+  it('counts the raw length of unparsable content set from outside', async () => {
+    const { ref, source, type, moveToEnd } = limited(10, 'Hello')
+    await act(async () => {
+      ref.current!.setMarkdown('abc <f')
+      await Promise.resolve()
+    })
+    moveToEnd()
+    type('ghijk')
+    expect(source()).toBe('abc <fghij')
+  })
+
+  const longUrl = `[a](https://example.com/${'x'.repeat(40)})`
+
+  it('does not count text that undo puts back while the Markdown cannot be parsed', () => {
+    const { view, source, type, moveToEnd } = limited(10, longUrl, [linkPlugin()])
+    type('<u')
+    const from = longUrl.indexOf('x'.repeat(40))
+    act(() => {
+      view.dispatch({ changes: { from, to: from + 40 }, userEvent: 'delete.selection' })
+    })
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe(`${longUrl}<u`)
+    moveToEnd()
+    type('>b</u>')
+    expect(source()).toBe(`${longUrl}<u>b</u>`)
+  })
+
+  it('does not count text that undo puts back behind unfinished syntax', () => {
+    const { view, source, type } = limited(10, longUrl, [linkPlugin()])
+    act(() => {
+      view.dispatch({ selection: { anchor: 0 } })
+    })
+    type('<u')
+    act(() => {
+      view.dispatch({ changes: { from: 2, to: view.state.doc.length }, annotations: isolateHistory.of('full') })
+    })
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe(`<u${longUrl}`)
+    act(() => {
+      view.dispatch({ selection: { anchor: 2 } })
+    })
+    type('>b</u>')
+    expect(source()).toBe(`<u>b</u>${longUrl}`)
+  })
+
+  it('lets removed text be typed again while the Markdown cannot be parsed', () => {
+    const { source, type, backspace } = limited(4, 'ab<u>cd</u>')
+    backspace()
+    backspace()
+    backspace()
+    type('/u>')
+    expect(source()).toBe('ab<u>cd</u>')
+    type('e')
+    expect(source()).toBe('ab<u>cd</u>')
+  })
+
+  it('counts the raw length of content that could never be parsed', () => {
+    const { source, type, backspace } = limited(10, '**abc**<fg')
+    type('h')
+    expect(source()).toBe('**abc**<fg')
+    backspace()
+    type('ij')
+    expect(source()).toBe('**abc**<fi')
+  })
+
+  it('refuses pasted blanks over the limit', () => {
+    const { view, source } = limited(10, `${longUrl}b`, [linkPlugin()])
+    act(() => {
+      view.dispatch({ changes: { from: 2, to: longUrl.length, insert: ' '.repeat(20) }, userEvent: 'input.paste' })
+    })
+    expect(source()).toBe(`${longUrl}b`)
   })
 
   it('does not limit anything without maxLengthPlugin', () => {

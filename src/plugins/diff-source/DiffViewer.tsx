@@ -57,10 +57,10 @@ export const DiffViewer: React.FC = () => {
       b: {
         ...stateConfig,
         extensions: [
+          ...maxLengthExtension(realm),
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
           readOnlyConfig.of(locked ? lockedExtension : unlockedExtension),
-          ...maxLengthExtension(realm),
           pendingHistory,
           EditorView.updateListener.of(({ state }) => {
             const md = state.doc.toString()

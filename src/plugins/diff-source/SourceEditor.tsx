@@ -28,10 +28,10 @@ export const SourceEditor = () => {
     (el: HTMLDivElement | null) => {
       if (el !== null) {
         const extensions = [
+          ...maxLengthExtension(realm),
           // custom extensions should come first so that you can override the default extensions
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
-          ...maxLengthExtension(realm),
           EditorView.updateListener.of(({ state }) => {
             updateMarkdown(state.doc.toString())
           }),

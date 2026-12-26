@@ -1,4 +1,4 @@
-import { EditorState, type Extension, StateField, type Transaction } from '@codemirror/state'
+import { ChangeSet, EditorState, type Extension, Facet, Prec, StateField, type Text, type Transaction } from '@codemirror/state'
 import type { Realm } from '@mdxeditor/gurx'
 import { $getRoot, createEditor } from 'lexical'
 import { importMarkdownToLexical } from '../../importMarkdownToLexical'
@@ -52,39 +52,85 @@ function visibleTextLength(realm: Realm, markdown: string): number | null {
   return length
 }
 
-function insertsText(transaction: Transaction) {
-  let inserts = false
-  transaction.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
-    inserts ||= inserted.length > 0
-  })
-  return inserts
+const realmFacet = Facet.define<Realm, Realm>({ combine: ([realm]) => realm })
+
+interface VisibleLength {
+  /** The last document that could be imported. If there was none, the one the state was created with. */
+  doc: Text
+  /** The length of that document. Null if it cannot be imported either. */
+  imported: () => number | null
+  /** The changes since that document. */
+  since: ChangeSet
 }
+
+function startCounting(realm: Realm, doc: Text): VisibleLength {
+  let length: number | null | undefined
+  return {
+    doc,
+    // Measured on first use: a state can be created before the plugins are initialized.
+    imported: () => (length === undefined ? (length = visibleTextLength(realm, doc.toString())) : length),
+    since: ChangeSet.empty(doc.length)
+  }
+}
+
+/** @internal */
+export const visibleLength = StateField.define<VisibleLength>({
+  create: (state) => startCounting(state.facet(realmFacet), state.doc),
+  update: (previous, transaction) => {
+    if (!transaction.docChanged) return previous
+    const realm = transaction.startState.facet(realmFacet)
+    const next = startCounting(realm, transaction.newDoc)
+    if (realm.getValue(maxLength$) === Infinity || next.imported() !== null) return next
+    // Unfinished syntax cannot be imported while the user types it.
+    return { ...previous, since: previous.since.compose(transaction.changes) }
+  }
+})
+
+/** The length of the common start and end of two strings: text that was kept, or removed and then put back. */
+function unchangedLength(removed: string, inserted: string) {
+  const max = Math.min(removed.length, inserted.length)
+  let start = 0
+  while (start < max && removed[start] === inserted[start]) start++
+  let end = 0
+  while (end < max - start && removed.at(-1 - end) === inserted.at(-1 - end)) end++
+  return start + end
+}
+
+function getVisibleLength(state: EditorState) {
+  const { doc, imported, since } = state.field(visibleLength)
+  const length = imported()
+  if (length === null) return state.doc.length
+  if (since.empty) return length
+  // Removed text gives no room back here: it may have been a URL or other markup that was never counted.
+  let added = 0
+  since.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+    added += inserted.length - unchangedLength(doc.sliceString(fromA, toA), inserted.toString())
+  })
+  return Math.min(length + added, state.doc.length)
+}
+
+/** Whether no change adds anything. Blanks that a deletion leaves behind, as Backspace on a list marker does, do not count. */
+function onlyRemoves(transaction: Transaction) {
+  let removes = true
+  transaction.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
+    removes &&= inserted.length === 0 || (transaction.isUserEvent('delete') && /^[ \t]*$/.test(inserted.toString()))
+  })
+  return removes
+}
+
+const limit = EditorState.transactionFilter.of((transaction) => {
+  const maxLength = transaction.startState.facet(realmFacet).getValue(maxLength$)
+  // Removing is always allowed, even if it turns markup into visible text.
+  if (maxLength === Infinity || !transaction.docChanged || onlyRemoves(transaction)) return transaction
+  return getVisibleLength(transaction.state) <= maxLength ? transaction : []
+})
 
 /**
  * Applies the limit of maxLengthPlugin to a CodeMirror editor. Does nothing without the plugin.
+ * Must come before the custom extensions: CodeMirror runs the filter with the highest precedence last,
+ * so it sees what the custom ones made of the edit.
  * @internal
  */
 export function maxLengthExtension(realm: Realm): Extension[] {
-  // The limit is read on every use: a state can be built before maxLengthPlugin is initialized.
-  const measure = (markdown: string) => (realm.getValue(maxLength$) === Infinity ? null : visibleTextLength(realm, markdown))
-
-  const visibleLength = StateField.define<number>({
-    create: (state) => measure(state.doc.toString()) ?? state.doc.length,
-    update: (previous, transaction) => {
-      if (!transaction.docChanged) return previous
-      // Unfinished syntax cannot be imported while the user types it, so count the raw change instead.
-      return measure(transaction.newDoc.toString()) ?? previous + transaction.newDoc.length - transaction.startState.doc.length
-    }
-  })
-
-  const limit = EditorState.transactionFilter.of((transaction) => {
-    const maxLength = realm.getValue(maxLength$)
-    // Deleting is always allowed: removing markup can increase the visible length.
-    if (maxLength === Infinity || !transaction.docChanged || !insertsText(transaction)) return transaction
-    const next = transaction.state.field(visibleLength)
-    // Content that is already over the limit can be edited as long as it does not grow.
-    return next <= maxLength || next <= transaction.startState.field(visibleLength) ? transaction : []
-  })
-
-  return [visibleLength, limit]
+  return [Prec.highest(limit), visibleLength, realmFacet.of(realm)]
 }
