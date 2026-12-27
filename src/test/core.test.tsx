@@ -9,6 +9,7 @@ import {
   importVisitors$,
   codeBlockPlugin,
   codeMirrorPlugin,
+  headingsPlugin,
   linkPlugin,
   MDXEditor,
   MDXEditorMethods,
@@ -20,6 +21,7 @@ import {
   $getSelection,
   $isRangeSelection,
   getNearestEditorFromDOMNode,
+  $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
   type LexicalNode,
@@ -98,6 +100,24 @@ describe('markdown import export', () => {
     const saved = ref.current!.getMarkdown()
     expect(saved).toBe('one\\\ntwo\n\nend!')
     testIdenticalMarkdown(saved)
+  })
+
+  it('keeps a line break in a heading that cannot contain a hard break', () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown="### one" plugins={[headingsPlugin()]} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+    act(() => {
+      editor.update(
+        () => {
+          const text = $getRoot().getFirstDescendant()!
+          text.insertAfter($createTextNode('two'))
+          text.insertAfter($createLineBreakNode())
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+
+    expect(ref.current!.getMarkdown()).toBe('### one&#xA;two')
   })
 
   it('exports consecutive line breaks as a paragraph break', () => {

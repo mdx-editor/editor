@@ -2,6 +2,7 @@ import { getPeerDependencyFromEditor } from '@lexical/extension'
 import { HistoryExtension } from '@lexical/history'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
+  $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
   $getRoot,
@@ -19,6 +20,7 @@ import { corePlugin, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugi
 import { TableEditor } from '../plugins/table/TableEditor'
 import { $createTableNode, TableNode } from '../plugins/table/TableNode'
 import { tablePlugin } from '../plugins/table'
+import { inlineContent } from '../utils/inlineContent'
 
 const tableMdast: Mdast.Table = {
   type: 'table',
@@ -145,6 +147,44 @@ describe('table editor', () => {
     saveCell()
     expect(history.undoStack).toHaveLength(undoDepth + 1)
     expect(ref.current!.getMarkdown()).toContain('| cx |')
+  })
+
+  it('keeps a line break in a cell', async () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown={'| a |\n| - |\n| one |'} plugins={[tablePlugin()]} />)
+    await waitFor(() => {
+      expect(container.querySelector('tbody td [contenteditable="true"]')).not.toBeNull()
+    })
+    const cellEditor = getNearestEditorFromDOMNode(container.querySelector('tbody td [contenteditable="true"]')!)!
+    act(() => {
+      cellEditor.update(
+        () => {
+          const text = $getRoot().getFirstDescendant()!
+          text.insertAfter($createTextNode('two'))
+          text.insertAfter($createLineBreakNode())
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    act(() => {
+      cellEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+    })
+
+    expect(ref.current!.getMarkdown()).toContain('| one&#xA;two |')
+  })
+
+  it('does not leave a backslash when a block with a hard break is flattened into a cell', () => {
+    const root: Mdast.Root = {
+      type: 'root',
+      children: [
+        {
+          type: 'blockquote',
+          children: [{ type: 'paragraph', children: [{ type: 'text', value: 'one' }, { type: 'break' }, { type: 'text', value: 'two' }] }]
+        }
+      ]
+    }
+
+    expect(inlineContent(root, [])).toEqual([{ type: 'text', value: '> one > two' }])
   })
 })
 
