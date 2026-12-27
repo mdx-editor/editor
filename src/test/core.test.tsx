@@ -79,6 +79,27 @@ describe('markdown import export', () => {
     testIdenticalMarkdown(`Hello\nWorld`)
   })
 
+  it.each([
+    ['a backslash', 'one\\\ntwo'],
+    ['two spaces', 'one  \ntwo']
+  ])('preserves a hard break written with %s after editing another paragraph', (_, input) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown={input + '\n\nend'} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd().insertText('!')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+
+    const saved = ref.current!.getMarkdown()
+    expect(saved).toBe('one\\\ntwo\n\nend!')
+    testIdenticalMarkdown(saved)
+  })
+
   it('exports consecutive line breaks as a paragraph break', () => {
     const ref = React.createRef<MDXEditorMethods>()
     render(<MDXEditor ref={ref} markdown={'a\\\n\\\nb'} />)
@@ -376,6 +397,11 @@ const parseAndExportList = (markdown: string) => {
 }
 
 describe('List parsing and serialization', () => {
+  test('preserves both a hard break and a paragraph break in one list item', () => {
+    const markdown = '* one\\\n  two\n\n  three'
+    expect(parseAndExportList(markdown)).toBe(markdown)
+  })
+
   test('preserves empty lines inside unordered lists', () => {
     const markdown = `* This is the first list item.
 * Here's the second list item.
