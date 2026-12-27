@@ -173,7 +173,8 @@ const NEGATIVE_OR_COMPUTED_LENGTH = /-|\(/
 
 // The classes of the editor's own UI include a full-page overlay and fixed dialogs. Their names are
 // the same for every user of a release, so markdown could name them to put content over the page.
-const EDITOR_UI_CLASSES = new Set(Object.values(uiStyles).flatMap((classNames) => classNames.split(' ')))
+// Lowercase, because class selectors ignore case when the host page has no doctype (quirks mode).
+const EDITOR_UI_CLASSES = new Set(Object.values(uiStyles).flatMap((classNames) => classNames.toLowerCase().split(' ')))
 
 // A value that loads a resource sends a request to a server of the author's choice when the document opens.
 const RESOURCE_LOADING_CSS_VALUE = /(?:url|image|image-set|cross-fade|element|paint)\s*\(/i
@@ -297,7 +298,7 @@ export function sanitizeHtmlAttributes(
     if (name === 'class' || name === 'classname') {
       value = value
         .split(/\s+/)
-        .filter((className) => className !== '' && !EDITOR_UI_CLASSES.has(className))
+        .filter((className) => className !== '' && !EDITOR_UI_CLASSES.has(className.toLowerCase()))
         .join(' ')
       if (value === '') {
         continue
