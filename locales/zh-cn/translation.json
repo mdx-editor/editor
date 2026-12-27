@@ -4,7 +4,8 @@
     "title": "编辑前置元数据",
     "key": "键",
     "value": "值",
-    "addEntry": "添加项目"
+    "addEntry": "添加项目",
+    "dialogDescription": "添加、编辑或移除文档前置元数据的键值项。"
   },
   "dialogControls": {
     "save": "保存",
@@ -18,7 +19,10 @@
     "alt": "替代文本：",
     "title": "标题：",
     "width": "宽度：",
-    "height": "高度："
+    "height": "高度：",
+    "dialogDescription": "从网址插入图片，或从您的设备上传图片。",
+    "dialogDescriptionNoUpload": "从网址插入图片。",
+    "addViaUrlInstructionsNoUpload": "从网址添加图片："
   },
   "imageEditor": {
     "deleteImage": "删除图片",
@@ -54,7 +58,10 @@
     "rowMenu": "行菜单",
     "insertRowAbove": "在当前行上方插入一行",
     "insertRowBelow": "在当前行下方插入一行",
-    "deleteRow": "删除此行"
+    "deleteRow": "删除此行",
+    "addColumn": "添加列",
+    "addRow": "添加行",
+    "cellEditor": "表格单元格"
   },
   "toolbar": {
     "blockTypes": {
@@ -71,8 +78,8 @@
     "bold": "粗体",
     "removeItalic": "移除斜体",
     "italic": "斜体",
-    "underline": "移除下划线",
-    "removeUnderline": "下划线",
+    "underline": "下划线",
+    "removeUnderline": "移除下划线",
     "removeInlineCode": "移除内联代码样式",
     "inlineCode": "内联代码样式",
     "link": "创建链接",
@@ -111,9 +118,18 @@
   },
   "codeBlock": {
     "language": "代码块语言",
-    "selectLanguage": "选择代码块语言"
+    "selectLanguage": "选择代码块语言",
+    "inlineLanguage": "语言",
+    "editor": "代码块"
   },
-  "contentArea":{
-    "editableMarkdown": "可编辑的 Markdown"
+  "contentArea": {
+    "editableMarkdown": "可编辑的 Markdown",
+    "nestedEditor": "组件内容"
+  },
+  "dialog": {
+    "close": "关闭对话框"
+  },
+  "jsxEditor": {
+    "editProperties": "编辑 {{componentName}} 属性"
   }
 }
