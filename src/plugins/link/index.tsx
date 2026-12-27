@@ -4,6 +4,7 @@ import { LexicalLinkVisitor } from './LexicalLinkVisitor'
 import { AutoLinkNode, LinkNode } from '@lexical/link'
 import { LinkPlugin as LexicalLinkPlugin } from '@lexical/react/LexicalLinkPlugin'
 import { LexicalAutoLinkPlugin } from './AutoLinkPlugin'
+import { ampersandSafeLinkToMarkdown } from './ampersandSafeLinkToMarkdown'
 import { Cell } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
 import {
@@ -12,6 +13,7 @@ import {
   addExportVisitor$,
   addComposerChild$,
   addActivePlugin$,
+  addToMarkdownExtension$,
   addNestedEditorChild$,
   addTableCellEditorChild$
 } from '../core'
@@ -52,6 +54,7 @@ export const linkPlugin = realmPlugin<{
       [addImportVisitor$]: MdastLinkVisitor,
       [addLexicalNode$]: [LinkNode, AutoLinkNode],
       [addExportVisitor$]: LexicalLinkVisitor,
+      [addToMarkdownExtension$]: ampersandSafeLinkToMarkdown,
       [disableAutoLink$]: disableAutoLink,
       [addNestedEditorChild$]: EditorChild,
       [addTableCellEditorChild$]: EditorChild,
