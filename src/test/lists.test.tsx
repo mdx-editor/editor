@@ -11,10 +11,21 @@ import {
   $isListNode,
   $isListItemNode
 } from '@lexical/list'
-import { $createTextNode, $getRoot, $isTextNode, $isElementNode, type LexicalEditor } from 'lexical'
+import {
+  $createTextNode,
+  $getRoot,
+  $isTextNode,
+  $isElementNode,
+  FOCUS_COMMAND,
+  getNearestEditorFromDOMNode,
+  type LexicalEditor
+} from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
+import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
+import { directivesPlugin } from '../plugins/directives'
 import { listsPlugin } from '../plugins/lists'
+import { quotePlugin } from '../plugins/quote'
 
 function roundTrip(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -307,5 +318,80 @@ describe('paragraph after a nested list', () => {
       await Promise.resolve()
     })
     expect(getByText('two').parentElement!.querySelector('br')).toBeNull()
+  })
+})
+
+const tabPlugins = () => [listsPlugin(), quotePlugin(), directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })]
+
+function findText(text: string) {
+  return $getRoot()
+    .getAllTextNodes()
+    .find((node) => node.getTextContent() === text)!
+}
+
+async function pressTab(editor: LexicalEditor, anchor: string, focus: string) {
+  await act(async () => {
+    editor.update(
+      () => {
+        const selection = findText(anchor).selectStart()
+        if (focus !== anchor) selection.focus.set(findText(focus).getKey(), 1, 'text')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    for (let press = 0; press < 3; press++) fireEvent.keyDown(editor.getRootElement()!, { key: 'Tab' })
+    await Promise.resolve()
+  })
+}
+
+function indents(editor: LexicalEditor) {
+  return editor.getEditorState().read(() =>
+    $getRoot()
+      .getAllTextNodes()
+      .map((node) => node.getTextContent() + node.getParentOrThrow().getIndent())
+      .join(' ')
+  )
+}
+
+describe('Tab in a list (#303)', () => {
+  it.each([
+    ['an item', '* a\n* b', 'b', 'b', 'a0 b1'],
+    ['a checklist item', '* [ ] a\n* [x] b', 'b', 'b', 'a0 b1'],
+    ['an item in a quote', '> * a\n> * b', 'b', 'b', 'a0 b1'],
+    ['a parent and its nested items', '* a\n* b\n  * c\n    * d\n  * e', 'b', 'e', 'a0 b1 c2 d3 e2'],
+    ['a parent with bullets and numbers under it', '* a\n* b\n  * c\n  1. d', 'b', 'd', 'a0 b0 c1 d1'],
+    ['a parent and its nested item, selected backward', '* a\n* b\n  * c', 'c', 'b', 'a0 b1 c2'],
+    ['the first item', '* a\n* b', 'a', 'a', 'a0 b0'],
+    ['the first nested item', '* a\n  * b\n  * c', 'b', 'b', 'a0 b1 c1'],
+    ['a whole list', '* a\n* b\n  * c', 'a', 'c', 'a0 b0 c1'],
+    ['a paragraph and the list below it', 'p\n\n* a\n* b', 'p', 'b', 'p0 a0 b0'],
+    ['a list and the paragraph above it, selected backward', 'p\n\n* a\n* b', 'b', 'p', 'p0 a0 b0'],
+    ['the end of one list and the start of the next', '* a\n* b\n\n1. c', 'b', 'c', 'a0 b0 c0'],
+    ['the end of one nested list and the start of the next', '* a\n  1. b\n  2. c\n  * d', 'c', 'd', 'a0 b1 c1 d1']
+  ])('shows only the indent that is saved for %s', async (_, markdown, anchor, focus, expected) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown={markdown} plugins={tabPlugins()} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]'))!
+    await pressTab(editor, anchor, focus)
+    expect(indents(editor)).toBe(expected)
+    await act(async () => {
+      const saved = ref.current!.getMarkdown()
+      ref.current!.setMarkdown('')
+      ref.current!.setMarkdown(saved)
+      await Promise.resolve()
+    })
+    expect(indents(editor)).toBe(expected)
+  })
+
+  it('shows only the indent that is saved in a nested editor', async () => {
+    const { container } = render(<MDXEditor markdown={':::note\n* a\n* b\n:::'} plugins={tabPlugins()} />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    const nested = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true] [contenteditable=true]'))!
+    act(() => {
+      nested.dispatchCommand(FOCUS_COMMAND, new FocusEvent('focus'))
+    })
+    await pressTab(nested, 'b', 'b')
+    expect(indents(nested)).toBe('a0 b1')
   })
 })
