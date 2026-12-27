@@ -7,11 +7,23 @@ import {
   COMMAND_PRIORITY_CRITICAL,
   FOCUS_COMMAND,
   getNearestEditorFromDOMNode,
+  isDOMNode,
+  isHTMLElement,
   LexicalEditor,
   LexicalNode,
   SKIP_DOM_SELECTION_TAG
 } from 'lexical'
-import { activeEditor$, currentFormat$, currentSelection$, EditorInFocus, editorInFocus$, inFocus$, rootEditor$ } from '.'
+import {
+  activeEditor$,
+  currentFormat$,
+  currentSelection$,
+  EditorInFocus,
+  editorInFocus$,
+  inFocus$,
+  NESTED_EDITOR_UPDATED_COMMAND,
+  rootEditor$
+} from '.'
+import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 
 // A click in another paragraph can move the selection without changing the active element.
 export function captureFocus(editor: LexicalEditor) {
@@ -23,6 +35,25 @@ export function captureFocus(editor: LexicalEditor) {
     const current = editor.getEditorState().read($getSelection)
     return selection === null ? current === null : selection.is(current)
   }
+}
+
+/**
+ * A nested editor saves on blur, but not when focus moves to the toolbar or a dialog: their actions still target it,
+ * and saving would add an Undo step in the middle of one. It gets no other blur if the user then goes elsewhere, so save at that point.
+ */
+export function saveAfterEditorUI(editor: LexicalEditor, rootElement: HTMLElement) {
+  const { ownerDocument } = rootElement
+  function onMove(event: Event) {
+    const target = event.composedPath()[0]
+    const element = isHTMLElement(target) ? target : isDOMNode(target) ? target.parentElement : null
+    if (!element || isPartOftheEditorUI(element, rootElement)) return
+    ownerDocument.removeEventListener('pointerdown', onMove, true)
+    ownerDocument.removeEventListener('focus', onMove, true)
+    if (getNearestEditorFromDOMNode(element) !== editor) editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+  }
+  // Capture runs before the next editor becomes active.
+  ownerDocument.addEventListener('pointerdown', onMove, true)
+  ownerDocument.addEventListener('focus', onMove, true)
 }
 
 // A consumer exception must not abort Lexical's commit or prevent later update listeners from saving Markdown.

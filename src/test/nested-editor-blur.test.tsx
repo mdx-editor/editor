@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'v
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
-import { activeEditor$, editorInFocus$, rootEditor$ } from '../plugins/core'
+import { activeEditor$, editorInFocus$, markdown$, rootEditor$ } from '../plugins/core'
 import { $isDirectiveNode, type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -191,6 +191,41 @@ describe('nested editor focus state', () => {
       results.push(setNode({ children: [{ type: 'paragraph', children: [{ type: 'text', value: 'new' }] }] }))
     })
     expect(results).toEqual([':::tip\nhello world\n:::', ':::tip\nnew\n:::'])
+  })
+
+  it.each([
+    ['an admonition', ':::note\nhello\n:::', 1],
+    ['a table cell', '| hello |\n| --- |\n| cell |', 2]
+  ])('saves the text typed in %s when focus leaves the toolbar for another place', async (_, markdown, index) => {
+    const { container, realm } = renderAdmonitionEditor(markdown)
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(index + 1)
+    })
+    const element = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[index]
+    const editor = getNearestEditorFromDOMNode(element)!
+    act(() => {
+      element.focus()
+    })
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' world')
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+    })
+    const activeCells = container.querySelectorAll('[data-active="true"]').length
+    act(() => {
+      container.querySelector<HTMLElement>('[data-toolbar-item]')!.focus()
+    })
+    // Toolbar actions still target the nested editor, and saving would add an Undo step before them.
+    expect(realm.getValue(markdown$)).not.toContain(' world')
+    expect(realm.getValue(activeEditor$)).toBe(editor)
+    expect(container.querySelectorAll('[data-active="true"]')).toHaveLength(activeCells)
+    act(() => {
+      container.querySelector<HTMLElement>('[contenteditable="true"]')!.focus()
+    })
+    expect(realm.getValue(markdown$)).toContain(' world')
   })
 
   it('keeps saved edits when changing the admonition type after an outside blur', async () => {
