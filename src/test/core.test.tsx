@@ -82,11 +82,14 @@ describe('markdown import export', () => {
   })
 
   it.each([
-    ['a backslash', 'one\\\ntwo'],
-    ['two spaces', 'one  \ntwo']
-  ])('preserves a hard break written with %s after editing another paragraph', (_, input) => {
+    ['written with a backslash', 'one\\\ntwo', 'one\\\ntwo'],
+    ['written with two spaces', 'one  \ntwo', 'one\\\ntwo'],
+    ['at the end of a link', '[one\\\n](/a) two', '[one\\\n](/a) two'],
+    ['at the end of a link that ends the paragraph', '[one\\\n](/a)', '[one\\\n](/a)'],
+    ['next to another one in a link', '[one\\\n\\\ntwo](/a)', '[one\\\n\\\ntwo](/a)']
+  ])('preserves a hard break %s after editing another paragraph', (_, input, output) => {
     const ref = React.createRef<MDXEditorMethods>()
-    const { container } = render(<MDXEditor ref={ref} markdown={input + '\n\nend'} />)
+    const { container } = render(<MDXEditor ref={ref} markdown={input + '\n\nend'} plugins={[linkPlugin()]} />)
     const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
     act(() => {
       editor.update(
@@ -98,8 +101,10 @@ describe('markdown import export', () => {
     })
 
     const saved = ref.current!.getMarkdown()
-    expect(saved).toBe('one\\\ntwo\n\nend!')
-    testIdenticalMarkdown(saved)
+    expect(saved).toBe(output + '\n\nend!')
+    const reopened = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={reopened} markdown={saved} plugins={[linkPlugin()]} />)
+    expect(reopened.current!.getMarkdown()).toBe(saved)
   })
 
   it('keeps a line break in a heading that cannot contain a hard break', () => {
