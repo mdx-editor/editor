@@ -1,6 +1,6 @@
 import type { Realm } from '@mdxeditor/gurx'
 import { act, render } from '@testing-library/react'
-import { $createTextNode, $getRoot, getNearestEditorFromDOMNode } from 'lexical'
+import { $createParagraphNode, $createTextNode, $getRoot, getNearestEditorFromDOMNode } from 'lexical'
 import React from 'react'
 import { expect, it, vi } from 'vite-plus/test'
 import {
@@ -131,4 +131,44 @@ it.each(['redis:alpine', table])('rejects an invalid insertion without replacing
   expect(onChange).not.toHaveBeenCalled()
   expect(queryByText(/fix the errors in source mode/)).toBeNull()
   expect(container.querySelector('[contenteditable="true"]')?.textContent).toBe('keep me')
+})
+
+it('respects a custom visitor for the paragraph that wraps table cell content', () => {
+  const { onError, container } = setup(table, false, [
+    {
+      init(realm) {
+        realm.pub(addImportVisitor$, {
+          priority: 100,
+          testNode: 'paragraph',
+          visitNode({ lexicalParent, mdastNode, actions }) {
+            if (mdastNode.type !== 'paragraph' || !mdastNode.children.some((child) => child.type === 'textDirective')) {
+              actions.nextVisitor()
+              return
+            }
+            getImportPoint(lexicalParent).append($createParagraphNode().append($createTextNode('custom content')))
+          }
+        })
+      }
+    }
+  ])
+  expect(onError).not.toHaveBeenCalled()
+  expect(container.querySelector('table')?.textContent).toContain('custom content')
+})
+
+it('reports unsupported table content when paragraph middleware delegates to the default visitor', () => {
+  const { onError, ref } = setup(table, false, [
+    {
+      init(realm) {
+        realm.pub(addImportVisitor$, {
+          priority: 100,
+          testNode: 'paragraph',
+          visitNode({ actions }) {
+            actions.nextVisitor()
+          }
+        })
+      }
+    }
+  ])
+  expect(onError).toHaveBeenCalledOnce()
+  expect(ref.current!.getMarkdown()).toBe(table)
 })

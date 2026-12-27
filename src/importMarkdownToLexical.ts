@@ -411,7 +411,7 @@ function importTree(
   // Check deferred imports before the parent can export normalized Markdown or mount a broken editor.
   function checkChildren(node: Mdast.Parents, nested = false) {
     if (node.type === 'table') {
-      for (const row of node.children) for (const cell of row.children) checkChildren(cell)
+      for (const row of node.children) for (const cell of row.children) checkImport({ type: 'paragraph', children: cell.children })
       return
     }
     if (nested && (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement')) {
@@ -423,10 +423,28 @@ function importTree(
       const descriptor = descriptors.directiveDescriptors.find((d) => d.testNode(node))
       if (descriptor && (!descriptor.hasChildren || !nestedMarkdownEditors.has(descriptor.Editor))) return
     }
-    for (const child of node.children) {
-      const visitor = findVisitor(child)
-      if (!visitor) throw unsupportedNode(child)
-      if (visitor.importChildren && 'children' in child) checkChildren(child, visitor.importChildren === 'nested')
+    if (nested && (node.type === 'mdxJsxTextElement' || node.type === 'textDirective' || node.type === 'leafDirective')) {
+      checkImport({ type: 'paragraph', children: node.children })
+      return
+    }
+    node.children.forEach(checkImport)
+  }
+
+  function checkImport(child: Mdast.Nodes) {
+    const visitor = findVisitor(child)
+    if (!visitor) throw unsupportedNode(child)
+    if (visitor.importChildren && 'children' in child) {
+      checkChildren(child, visitor.importChildren === 'nested')
+    } else if (child.type === 'paragraph') {
+      // Only a custom visitor can tell us whether it consumes unsupported children or delegates them.
+      // Avoid running it twice for ordinary paragraphs.
+      try {
+        checkChildren(child)
+      } catch (error) {
+        if (!(error instanceof UnrecognizedMarkdownConstructError)) throw error
+        const paragraph = structuredClone(child)
+        visit(paragraph, { getType: () => 'root', append: () => undefined }, { type: 'root', children: [paragraph] })
+      }
     }
   }
 
