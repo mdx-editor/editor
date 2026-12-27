@@ -22,7 +22,9 @@
     "height": "الارتفاع:",
     "dialogDescription": "أدرج صورة من عنوان URL، أو ارفع صورة من جهازك.",
     "dialogDescriptionNoUpload": "أدرج صورة من عنوان URL.",
-    "addViaUrlInstructionsNoUpload": "أضف صورة من عنوان URL:"
+    "addViaUrlInstructionsNoUpload": "أضف صورة من عنوان URL:",
+    "uploading": "جاري رفع الصورة…",
+    "uploadError": "فشل رفع الصورة. حاول مرة أخرى."
   },
   "imageEditor": {
     "deleteImage": "حذف الصورة",
@@ -58,7 +60,10 @@
     "rowMenu": "قائمة الصف",
     "insertRowAbove": "إدراج صف فوق هذا الصف",
     "insertRowBelow": "إدراج صف أسفل هذا الصف",
-    "deleteRow": "حذف هذا الصف"
+    "deleteRow": "حذف هذا الصف",
+    "addColumn": "إضافة عمود",
+    "addRow": "إضافة صف",
+    "cellEditor": "خلية جدول"
   },
   "toolbar": {
     "blockTypes": {
@@ -116,12 +121,23 @@
   "codeBlock": {
     "language": "لغة كتلة الكود",
     "selectLanguage": "اختر لغة كتلة الكود",
-    "inlineLanguage": "اللغة"
+    "inlineLanguage": "اللغة",
+    "editor": "كتلة كود"
   },
   "contentArea": {
-    "editableMarkdown": "Markdown قابل للتحرير"
+    "editableMarkdown": "Markdown قابل للتحرير",
+    "nestedEditor": "محتوى المكوّن"
   },
   "dialog": {
     "close": "إغلاق النافذة"
+  },
+  "jsxEditor": {
+    "editProperties": "تعديل خصائص {{componentName}}"
+  },
+  "lists": {
+    "task": "مهمة"
+  },
+  "codeblock": {
+    "delete": "حذف كتلة الكود"
   }
 }

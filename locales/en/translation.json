@@ -22,7 +22,9 @@
     "height": "Height:",
     "dialogDescription": "Insert an image from a URL or upload one from your device.",
     "dialogDescriptionNoUpload": "Insert an image from a URL.",
-    "addViaUrlInstructionsNoUpload": "Add an image from an URL:"
+    "addViaUrlInstructionsNoUpload": "Add an image from an URL:",
+    "uploading": "Uploading image…",
+    "uploadError": "Image upload failed. Please try again."
   },
   "imageEditor": {
     "deleteImage": "Delete image",
@@ -131,5 +133,11 @@
   },
   "jsxEditor": {
     "editProperties": "Edit {{componentName}} properties"
+  },
+  "lists": {
+    "task": "Task"
+  },
+  "codeblock": {
+    "delete": "Delete code block"
   }
 }
