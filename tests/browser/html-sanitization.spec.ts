@@ -91,6 +91,20 @@ test('untrusted HTML cannot use the forms or the ids of the host page, or load r
 })
 
 test('untrusted HTML cannot cover a read-only page with a link', async ({ page }) => {
+  await expectNoReadOnlyOverlay(page)
+})
+
+// Without a doctype, a page renders in quirks mode, where class selectors ignore case.
+test('untrusted HTML cannot cover a read-only page in quirks mode', async ({ page }) => {
+  await page.route(/story=html-sanitization--read-only-overlays/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace(/<!doctype html>/i, '') })
+  })
+  await expectNoReadOnlyOverlay(page)
+  expect(await page.evaluate(() => document.compatMode)).toBe('BackCompat')
+})
+
+async function expectNoReadOnlyOverlay(page: Page) {
   const requests: string[] = []
   await page.route(/attacker\.invalid/, async (route) => {
     requests.push(route.request().url())
@@ -107,6 +121,24 @@ test('untrusted HTML cannot cover a read-only page with a link', async ({ page }
   await page.waitForTimeout(500)
 
   expect(requests).toEqual([])
+  expect(page.url()).toBe(url)
+}
+
+test('an image in markdown cannot cover a read-only page with a link', async ({ page }) => {
+  await page.route(/attacker\.invalid/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }))
+
+  await page.goto('/?story=html-sanitization--read-only-image-overlay&mode=preview')
+  const image = page.getByAltText('overlay image')
+  await expect(image).toBeVisible()
+  await expect(image).toHaveCSS('position', 'static')
+  await expect(image).toHaveClass('author-class')
+  const url = page.url()
+
+  // Raw mouse clicks: a locator click would wait for the overlay to go away instead of hitting it.
+  const hostContent = (await page.getByText('host content').boundingBox())!
+  await page.mouse.click(hostContent.x + 5, hostContent.y + 5)
+  await page.waitForTimeout(500)
+
   expect(page.url()).toBe(url)
 })
 

@@ -1,5 +1,5 @@
 import React from 'react'
-import { MDXEditor, MDXEditorMethods, imagePlugin, tablePlugin } from '../'
+import { MDXEditor, MDXEditorMethods, imagePlugin, linkPlugin, tablePlugin } from '../'
 import uiStyles from '../styles/ui.module.css'
 
 // Each payload sets a window flag if it runs; tests/browser/html-sanitization.spec.ts asserts that none is set.
@@ -115,6 +115,8 @@ visible text
 
 <a href="https://attacker.invalid/nav-class" class="${uiStyles.dialogOverlay}" style="background-color:transparent">class</a>
 
+<a href="https://attacker.invalid/nav-class-case" class="${uiStyles.dialogOverlay.toUpperCase()}" style="background-color:transparent">class in another case</a>
+
 <dialog open style="width:100vw;height:100vh;margin:-2000px;padding:2000px"><a href="https://attacker.invalid/nav-dialog" style="display:block;height:100vh">dialog</a></dialog>
 
 <a href="https://attacker.invalid/nav-margin" style="display:block;margin:-2000px;padding:2000px">margin</a>
@@ -125,6 +127,24 @@ export function ReadOnlyOverlays() {
     <>
       <p style={{ padding: 40 }}>host content</p>
       <MDXEditor markdown={readOnlyOverlays} readOnly />
+    </>
+  )
+}
+
+const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
+// The image plugin renders its own `<img>`, so the overlays above do not cover it.
+const readOnlyImageOverlay = `
+visible text
+
+text <a href="https://attacker.invalid/nav-image"><img src="${pixel}" alt="overlay image" class="author-class ${uiStyles.dialogOverlay}" width="4000" height="4000" /></a>
+`
+
+export function ReadOnlyImageOverlay() {
+  return (
+    <>
+      <p style={{ padding: 40 }}>host content</p>
+      <MDXEditor markdown={readOnlyImageOverlay} readOnly plugins={[linkPlugin(), imagePlugin()]} />
     </>
   )
 }
