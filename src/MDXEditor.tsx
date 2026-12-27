@@ -140,7 +140,8 @@ function defaultTranslation(key: string, defaultValue: string, interpolations = 
 export interface MDXEditorMethods {
   /**
    * Gets the current markdown value, including text the user is still typing in a table cell or another nested editor.
-   * `onChange` reports that text once the user leaves the nested editor.
+   * While a nested editor has focus, typing and insertions can stay local until the user leaves or switches views.
+   * `onChange` reports these edits when the parent editor saves them.
    */
   getMarkdown: () => string
 

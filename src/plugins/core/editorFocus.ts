@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { mergeRegister } from '@lexical/utils'
 import { NodeRef, Realm } from '@mdxeditor/gurx'
 import {
@@ -7,6 +8,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   FOCUS_COMMAND,
+  getActiveElement,
   getDOMSelection,
   getNearestEditorFromDOMNode,
   isDOMNode,
@@ -21,6 +23,8 @@ import {
   currentSelection$,
   EditorInFocus,
   editorInFocus$,
+  editorWrapperElementRef$,
+  popupContainer$,
   inFocus$,
   NESTED_EDITOR_UPDATED_COMMAND,
   rootEditor$
@@ -43,19 +47,43 @@ export function captureFocus(editor: LexicalEditor) {
  * A nested editor saves on blur, but not when focus moves to the toolbar or a dialog: their actions still target it,
  * and saving would add an Undo step in the middle of one. It gets no other blur if the user then goes elsewhere, so save at that point.
  */
-export function saveAfterEditorUI(editor: LexicalEditor, rootElement: HTMLElement) {
-  const { ownerDocument } = rootElement
-  function onMove(event: Event) {
-    const target = event.composedPath()[0]
-    const element = isHTMLElement(target) ? target : isDOMNode(target) ? target.parentElement : null
-    if (!element || isPartOftheEditorUI(element, rootElement)) return
-    ownerDocument.removeEventListener('pointerdown', onMove, true)
-    ownerDocument.removeEventListener('focus', onMove, true)
-    if (getNearestEditorFromDOMNode(element) !== editor) editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
-  }
-  // Capture runs before the next editor becomes active.
-  ownerDocument.addEventListener('pointerdown', onMove, true)
-  ownerDocument.addEventListener('focus', onMove, true)
+export function useDeferredEditorSave(realm: Realm, editor: LexicalEditor | null) {
+  const cancel = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => () => cancel.current?.(), [])
+
+  return useCallback(
+    (target: HTMLElement | null) => {
+      const root = realm.getValue(rootEditor$)?.getRootElement()
+      if (!editor || !root) return false
+      const { ownerDocument } = root
+      const wrapper = realm.getValue(editorWrapperElementRef$)?.current
+      const ownsUI = (element: HTMLElement | null) => {
+        if (!element || !isPartOftheEditorUI(element, root)) return false
+        // Custom portals can carry UI markers outside both built-in containers.
+        const owner = element.closest('.mdxeditor, .mdxeditor-popup-container')
+        return !owner || owner === wrapper || owner === realm.getValue(popupContainer$)
+      }
+      cancel.current?.()
+      if (!ownsUI(target)) return false
+      const onMove = (event: Event) => {
+        const next = event.composedPath()[0]
+        const element = isHTMLElement(next) ? next : isDOMNode(next) ? next.parentElement : null
+        if (!element || ownsUI(element)) return
+        cancel.current?.()
+        if (getNearestEditorFromDOMNode(element) !== editor) editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+      }
+      // Capture runs before the next editor becomes active.
+      ownerDocument.addEventListener('pointerdown', onMove, true)
+      ownerDocument.addEventListener('focus', onMove, true)
+      cancel.current = () => {
+        ownerDocument.removeEventListener('pointerdown', onMove, true)
+        ownerDocument.removeEventListener('focus', onMove, true)
+        cancel.current = null
+      }
+      return true
+    },
+    [editor, realm]
+  )
 }
 
 // A consumer exception must not abort Lexical's commit or prevent later update listeners from saving Markdown.
@@ -103,14 +131,15 @@ export function registerEditorFocus(realm: Realm, editor: LexicalEditor, nestedN
         // A click in the padding around a nested editor makes Firefox put the caret in that editor but focus this one.
         // Typing then changes the text on screen, and the nested editor never saves it.
         const root = editor.getRootElement()
-        if (!root || root.ownerDocument.activeElement !== root) return false
+        if (!root || getActiveElement(root) !== root) return false
         const caret = getDOMSelection(root.ownerDocument.defaultView)?.anchorNode ?? null
         const nestedRoot = getNearestEditorFromDOMNode(caret)?.getRootElement()
-        if (!nestedRoot || nestedRoot === root || !isDOMNode(target)) return false
+        if (!nestedRoot || nestedRoot === root || !isHTMLElement(target)) return false
         // The caret can also be left over from before a click on an image, or before dragging its resize handle.
         // Only a click inside the node that hosts the nested editor is a click beside its text.
-        const host = nestedRoot.closest('[data-lexical-decorator]')
-        if (host?.contains(target) && target.contains(nestedRoot)) nestedRoot.focus({ preventScroll: true })
+        // An outer admonition can surround the decorator that owns the caret.
+        const host = target.closest('[data-lexical-decorator]')
+        if (host && root.contains(host) && target.contains(nestedRoot)) nestedRoot.focus({ preventScroll: true })
         return false
       },
       COMMAND_PRIORITY_CRITICAL

@@ -41,7 +41,6 @@ import { mergeRegister } from '@lexical/utils'
 import * as RadixToolbar from '@radix-ui/react-toolbar'
 import classNames from 'classnames'
 import styles from '../../styles/ui.module.css'
-import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { inlineContent } from '../../utils/inlineContent'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
 import {
@@ -64,7 +63,7 @@ import {
   useTranslation,
   usedLexicalNodes$
 } from '../core'
-import { registerEditorFocus, saveAfterEditorUI } from '../core/editorFocus'
+import { registerEditorFocus, useDeferredEditorSave } from '../core/editorFocus'
 import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from '../core/unsavedNode'
 import { useCellValues, useRealm } from '@mdxeditor/gurx'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
@@ -432,6 +431,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
   )
 
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
+  const deferSave = useDeferredEditorSave(realm, editor)
 
   React.useEffect(() => {
     const cellEditor = createExtensionEditor({
@@ -638,10 +638,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         (payload) => {
           const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
 
-          if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
-            saveAfterEditorUI(editor, rootEditor!.getRootElement()!)
-            return false
-          }
+          if (deferSave(relatedTarget)) return true
           saveAndFocus(null)
           return true
         },
@@ -670,7 +667,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
     editor,
     focus,
     parentEditor,
-    rootEditor,
+    deferSave,
     rowIndex,
     rowLength,
     save,

@@ -1,6 +1,7 @@
 /* oxlint-disable typescript/no-unsafe-argument */
 import { renderPluginChildren } from './renderPluginChildren'
 import {
+  getActiveElement,
   isHTMLElement,
   $addUpdateTag,
   $getNodeByKey,
@@ -36,6 +37,7 @@ import {
   rootEditor$,
   toMarkdownExtensions$,
   historyState$,
+  viewMode$,
   usedLexicalNodes$,
   useTranslation
 } from '.'
@@ -49,9 +51,8 @@ import { importMdastTreeToLexical } from '../../importMarkdownToLexical'
 import styles from '../../styles/ui.module.css'
 import { mergeRegister } from '@lexical/utils'
 import { VoidEmitter } from '../../utils/voidEmitter'
-import { isPartOftheEditorUI } from '../../utils/isPartOftheEditorUI'
 import { isMdastEqualIgnoringPositions } from '../../utils/mdastEquality'
-import { captureFocus, registerEditorFocus, saveAfterEditorUI } from './editorFocus'
+import { captureFocus, registerEditorFocus, useDeferredEditorSave } from './editorFocus'
 import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from './unsavedNode'
 import { collapseNestedEditorHistory, createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
@@ -221,6 +222,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   const setEditorInFocus = usePublisher(editorInFocus$)
 
   const [editor, setEditor] = React.useState<LexicalEditorWithDispose | null>(null)
+  const deferSave = useDeferredEditorSave(realm, editor)
 
   React.useEffect(() => {
     // Parent updates replace the decorator while its nested editor stays mounted.
@@ -336,24 +338,19 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     function updateParentNode() {
       editor!.getEditorState().read(() => {
         const updatedContent = $exportContent()
-        const updatedMdastNode = getUpdatedMdastNode(structuredClone(mdastNode), updatedContent)
         const currentMdastNode = parentEditor.getEditorState().read(() => {
           return lexicalNode.isAttached() ? lexicalNode.getLatest().getMdastNode?.() : undefined
         })
-        // Blur and view mode switches save unconditionally. Rewriting an
-        // unchanged node would push an extra root Undo step. Also skip saving
-        // if a parent undo/redo already changed the persisted node before
-        // React reconciled this nested editor.
-        if (
-          currentMdastNode &&
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lexicalNode.getMdastNode returns the MDAST node matching T.
-          (!isMdastEqualIgnoringPositions(getContent(currentMdastNode as T), persistedContent.current) ||
-            isMdastEqualIgnoringPositions(currentMdastNode, updatedMdastNode))
-        ) {
-          return
-        }
+        // Parent Undo can replace the content before React reconciles this editor.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The decorator supplies this node type through the context.
+        const current = (currentMdastNode ?? mdastNode) as T
+        if (!isMdastEqualIgnoringPositions(getContent(current), persistedContent.current)) return
+        const updatedMdastNode = getUpdatedMdastNode(structuredClone(current), updatedContent)
+        const changed = !isMdastEqualIgnoringPositions(current, updatedMdastNode)
+        collapseNestedEditorHistory(editor!, parentEditor, changed)
+        if (!changed) return
         persistedContent.current = updatedContent
-        collapseNestedEditorHistory(editor!, parentEditor)
+        markAsSaved(editor!)
         updateMdastNode(updatedMdastNode)
       })
     }
@@ -377,10 +374,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         BLUR_COMMAND,
         (payload) => {
           const relatedTarget = isHTMLElement(payload.relatedTarget) ? payload.relatedTarget : null
-          if (isPartOftheEditorUI(relatedTarget, rootEditor!.getRootElement()!)) {
-            saveAfterEditorUI(editor, rootEditor!.getRootElement()!)
-            return false
-          }
+          if (deferSave(relatedTarget)) return true
           updateParentNode()
           // Toolbar actions keep targeting this editor after focus leaves the editor
           // UI, so the toolbar keeps showing its controls (#469).
@@ -391,10 +385,12 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
         },
         COMMAND_PRIORITY_EDITOR
       ),
-      // triggered by codemirror
       editor.registerCommand(
         NESTED_EDITOR_UPDATED_COMMAND,
         () => {
+          // An insertion can finish while the user is still typing. A parent save would end local Undo.
+          const root = editor.getRootElement()
+          if (root && getActiveElement(root) === root && realm.getValue(viewMode$) === 'rich-text') return true
           updateParentNode()
           return true
         },
@@ -416,6 +412,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
     )
   }, [
     $exportContent,
+    deferSave,
     editor,
     getContent,
     getUpdatedMdastNode,

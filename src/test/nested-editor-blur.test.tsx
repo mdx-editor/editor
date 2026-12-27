@@ -2,8 +2,11 @@ import { Realm } from '@mdxeditor/gurx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   $getRoot,
+  $isTextNode,
   BLUR_COMMAND,
   FOCUS_COMMAND,
+  HISTORY_PUSH_TAG,
+  UNDO_COMMAND,
   SELECTION_CHANGE_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   getNearestEditorFromDOMNode,
@@ -15,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'v
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
-import { activeEditor$, editorInFocus$, markdown$, rootEditor$ } from '../plugins/core'
+import { activeEditor$, editorInFocus$, historyState$, markdown$, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
 import { $isDirectiveNode, type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -50,6 +53,22 @@ function renderAdmonitionEditor(markdown: string) {
     />
   )
   return { ...rendered, realm, ref }
+}
+
+function changeText(editor: LexicalEditor, value: string) {
+  act(() => {
+    editor.getRootElement()!.focus()
+  })
+  act(() => {
+    editor.update(
+      () => {
+        const text = $getRoot().getFirstDescendant()
+        if (!$isTextNode(text)) throw new Error('Expected note text')
+        text.setTextContent(value)
+      },
+      { discrete: true, tag: [HISTORY_PUSH_TAG, SKIP_DOM_SELECTION_TAG] }
+    )
+  })
 }
 
 async function focusAdmonition(container: HTMLElement, editorCount = 2) {
@@ -229,6 +248,81 @@ describe('nested editor focus state', () => {
       container.querySelector<HTMLElement>('[contenteditable="true"]')!.focus()
     })
     expect(realm.getValue(markdown$)).toContain(' world')
+  })
+
+  it('includes a deletion that returns a saved note to its initial text', async () => {
+    const { container, ref } = renderAdmonitionEditor(':::note\nA\n:::')
+    const { nestedEditor, rootElement } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    act(() => {
+      rootElement.focus()
+    })
+    expect(ref.current!.getMarkdown()).toContain('AB')
+    changeText(nestedEditor, 'A')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nA\n:::')
+  })
+
+  it('discards intermediate Undo steps when the user types and deletes before leaving', async () => {
+    const { container, realm } = renderAdmonitionEditor(':::note\nA\n:::')
+    const { nestedEditor, rootElement } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    changeText(nestedEditor, 'A')
+    act(() => {
+      rootElement.focus()
+    })
+    expect(realm.getValue(historyState$).undoStack.some((entry) => entry.editor === nestedEditor)).toBe(false)
+    expect(nestedEditor.getRootElement()?.textContent).toBe('A')
+  })
+
+  it('preserves local Undo when a nested insertion finishes while typing', async () => {
+    const { container, ref } = renderAdmonitionEditor(':::note\nA\n:::')
+    const { nestedEditor } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    changeText(nestedEditor, 'ABC')
+    act(() => {
+      nestedEditor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined)
+    })
+    await act(async () => {
+      nestedEditor.dispatchCommand(UNDO_COMMAND, undefined)
+      await Promise.resolve()
+    })
+    expect(nestedEditor.getRootElement()?.textContent).toBe('AB')
+    expect(ref.current!.getMarkdown()).toContain('AB\n')
+  })
+
+  it('stops listening for focus after unmounting with an external dialog open', async () => {
+    const { container, realm, unmount } = renderAdmonitionEditor(':::note\nA\n:::')
+    const { nestedEditor } = await focusAdmonition(container)
+    const dialog = document.createElement('button')
+    dialog.dataset.editorDialog = 'true'
+    document.body.appendChild(dialog)
+    onTestFinished(() => {
+      dialog.remove()
+    })
+    changeText(nestedEditor, 'AB')
+    act(() => {
+      dialog.focus()
+    })
+    expect(realm.getValue(markdown$)).not.toContain('AB')
+    unmount()
+    const dispatch = vi.spyOn(nestedEditor, 'dispatchCommand')
+    fireEvent.pointerDown(document.body)
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('saves when leaving for a different editor toolbar', async () => {
+    const { container, realm } = renderAdmonitionEditor(':::note\nA\n:::')
+    const other = renderAdmonitionEditor('another')
+    const { nestedEditor } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    act(() => {
+      container.querySelector<HTMLElement>('[data-toolbar-item]')!.focus()
+    })
+    expect(realm.getValue(markdown$)).not.toContain('AB')
+    act(() => {
+      other.container.querySelector<HTMLElement>('[data-toolbar-item]')!.focus()
+    })
+    expect(realm.getValue(markdown$)).toContain('AB')
   })
 
   it('keeps saved edits when changing the admonition type after an outside blur', async () => {

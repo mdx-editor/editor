@@ -145,19 +145,24 @@ export function createExtensionEditor({
         }
 
         const meaningfulEntry = meaningfulHistoryEntries.get(editorHistoryState)
-        if (current?.editor === editor && meaningfulEntry && meaningfulEntry.editor !== editor) {
+        // Restoring a nested decorator can remount its editor and return focus to the parent.
+        // Selection changes during that handoff must leave Redo intact.
+        if (
+          editorHistoryState.redoStack.length === 0 &&
+          current?.editor === editor &&
+          meaningfulEntry &&
+          meaningfulEntry.editor !== editor &&
+          // Saving the child already records the previous parent state.
+          meaningfulEntry.editor !== parentEditor
+        ) {
           // registerHistory treats a selection-only focus update as a merge,
           // even when it switches editors. Preserve the previous editor's
           // current state as an explicit boundary before accepting the newly
           // focused editor's baseline; otherwise sibling Undo skips edits.
           editorHistoryState.undoStack.push({ ...meaningfulEntry })
-          editorHistoryState.redoStack = []
           editor.dispatchCommand(CAN_UNDO_COMMAND, true)
-          editor.dispatchCommand(CAN_REDO_COMMAND, false)
-          meaningfulHistoryEntries.set(editorHistoryState, current)
-        } else {
-          meaningfulHistoryEntries.set(editorHistoryState, current)
         }
+        meaningfulHistoryEntries.set(editorHistoryState, current)
       })
     : () => undefined
   const availabilityTimers = new Set<ReturnType<typeof setTimeout>>()
@@ -230,10 +235,19 @@ export function editorUsesHistoryState(editor: LexicalEditor, historyState: Hist
  * its parent editor, so the same edit is not recorded twice in Undo/Redo.
  * @internal
  */
-export function collapseNestedEditorHistory(nestedEditor: LexicalEditor, parentEditor: LexicalEditor): void {
+export function collapseNestedEditorHistory(nestedEditor: LexicalEditor, parentEditor: LexicalEditor, changed: boolean): void {
   const historyState = editorHistoryStates.get(nestedEditor)
   if (!historyState || historyState !== editorHistoryStates.get(parentEditor)) {
     return
   }
+  const previousDepth = historyState.undoStack.length
   historyState.undoStack = historyState.undoStack.filter((entry) => entry.editor !== nestedEditor)
+  if (changed) return
+
+  // With no parent write, the focus guard would put the departed editor back on the stack.
+  if (historyState.current?.editor === nestedEditor) {
+    historyState.current = { editor: parentEditor, editorState: parentEditor.getEditorState() }
+    meaningfulHistoryEntries.set(historyState, historyState.current)
+  }
+  if (previousDepth && !historyState.undoStack.length) nestedEditor.dispatchCommand(CAN_UNDO_COMMAND, false)
 }

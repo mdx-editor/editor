@@ -366,3 +366,34 @@ test('parent undo updates the nested editor before a later blur can save stale t
   await markdown.click()
   expect(await readExtensionMarkdown(page)).not.toContain('Nested A text.12')
 })
+
+test('one Undo and Redo restore both levels of a nested edit', async ({ page }) => {
+  const nested = page.locator('p').filter({ hasText: 'Deep nested text.' }).first()
+  const markdown = page.getByLabel('Extension current Markdown')
+  await appendText(page, nested, 'X')
+  await page.getByText('Root history text.', { exact: true }).click()
+  await expect(markdown).toContainText('Deep nested text.X')
+  await page.keyboard.press('Control+z')
+  await expect(nested).toHaveText('Deep nested text.')
+  await expect(markdown).not.toContainText('Deep nested text.X')
+  await page.keyboard.press('Control+Shift+z')
+  await expect(nested).toHaveText('Deep nested text.X')
+  await expect(markdown).toContainText('Deep nested text.X')
+})
+
+for (const edit of [false, true]) {
+  test(`returning from a nested editor ${edit ? 'with' : 'without'} edits leaves no empty Undo step`, async ({ page }) => {
+    const root = page.locator('p').filter({ hasText: 'Root history text.' }).first()
+    const nested = page.locator('p').filter({ hasText: 'Nested B text.' }).first()
+    await appendText(page, root, 'X')
+    if (edit) await appendText(page, nested, 'Y')
+    else await nested.click()
+    await root.click()
+    if (edit) {
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(nested).toHaveText('Nested B text.')
+    }
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(root).toHaveText('Root history text.')
+  })
+}
