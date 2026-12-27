@@ -26,6 +26,7 @@ import {
   EditorThemeClasses,
   ElementNode,
   FORMAT_TEXT_COMMAND,
+  HISTORY_MERGE_TAG,
   Klass,
   KlassConstructor,
   LexicalEditor,
@@ -608,7 +609,8 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
               () => {
                 $getRoot().append($createParagraphNode())
               },
-              { discrete: true }
+              // With a history step of its own, each undo would add the paragraph again and never get past the block.
+              { discrete: true, tag: HISTORY_MERGE_TAG }
             )
           }
           theNewMarkdownValue = $exportRootMarkdown(r)
