@@ -1,6 +1,6 @@
 import { $isElementNode, ElementNode as LexicalElementNode, LexicalNode, RootNode as LexicalRootNode } from 'lexical'
 import * as Mdast from 'mdast'
-import { type Options as MdastToMarkdownOptions, toMarkdown } from 'mdast-util-to-markdown'
+import { defaultHandlers, type Options as MdastToMarkdownOptions, toMarkdown } from 'mdast-util-to-markdown'
 import { ImportStatement } from './importMarkdownToLexical'
 import { isMdastHTMLNode } from './plugins/core/MdastHTMLNode'
 import type { JsxComponentDescriptor } from './plugins/jsx'
@@ -509,6 +509,16 @@ export interface LexicalConvertOptions {
   toMarkdownOptions?: ToMarkdownOptions
 }
 
+// Some headings and table cells cannot contain a hard break. The default handler replaces it with a space there, which loses the line break.
+const breakToMarkdownExtension: ToMarkdownExtension = {
+  handlers: {
+    break: (node: Mdast.Break, parent, state, info) => {
+      const value = defaultHandlers.break(node, parent, state, info)
+      return value === '\\\n' ? value : '&#xA;'
+    }
+  }
+}
+
 /**
  * @internal
  */
@@ -523,7 +533,7 @@ export function exportMarkdownFromLexical({
 }: ExportMarkdownFromLexicalOptions): string {
   return (
     toMarkdown(exportLexicalTreeToMdast({ root, visitors, jsxComponentDescriptors, jsxIsAvailable, unsavedNode }), {
-      extensions: toMarkdownExtensions,
+      extensions: [breakToMarkdownExtension, ...toMarkdownExtensions],
       ...toMarkdownOptions
     }) + '\n'
   )

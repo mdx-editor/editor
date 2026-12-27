@@ -9,6 +9,7 @@ import {
   importVisitors$,
   codeBlockPlugin,
   codeMirrorPlugin,
+  headingsPlugin,
   linkPlugin,
   MDXEditor,
   MDXEditorMethods,
@@ -20,6 +21,7 @@ import {
   $getSelection,
   $isRangeSelection,
   getNearestEditorFromDOMNode,
+  $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
   type LexicalNode,
@@ -77,6 +79,50 @@ describe('markdown import export', () => {
 
   it('works with a line break', () => {
     testIdenticalMarkdown(`Hello\nWorld`)
+  })
+
+  it.each([
+    ['written with a backslash', 'one\\\ntwo', 'one\\\ntwo'],
+    ['written with two spaces', 'one  \ntwo', 'one\\\ntwo'],
+    ['at the end of a link', '[one\\\n](/a) two', '[one\\\n](/a) two'],
+    ['at the end of a link that ends the paragraph', '[one\\\n](/a)', '[one\\\n](/a)'],
+    ['next to another one in a link', '[one\\\n\\\ntwo](/a)', '[one\\\n\\\ntwo](/a)']
+  ])('preserves a hard break %s after editing another paragraph', (_, input, output) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown={input + '\n\nend'} plugins={[linkPlugin()]} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd().insertText('!')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+
+    const saved = ref.current!.getMarkdown()
+    expect(saved).toBe(output + '\n\nend!')
+    const reopened = React.createRef<MDXEditorMethods>()
+    render(<MDXEditor ref={reopened} markdown={saved} plugins={[linkPlugin()]} />)
+    expect(reopened.current!.getMarkdown()).toBe(saved)
+  })
+
+  it('keeps a line break in a heading that cannot contain a hard break', () => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown="### one" plugins={[headingsPlugin()]} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+    act(() => {
+      editor.update(
+        () => {
+          const text = $getRoot().getFirstDescendant()!
+          text.insertAfter($createTextNode('two'))
+          text.insertAfter($createLineBreakNode())
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+
+    expect(ref.current!.getMarkdown()).toBe('### one&#xA;two')
   })
 
   it('exports consecutive line breaks as a paragraph break', () => {
@@ -376,6 +422,11 @@ const parseAndExportList = (markdown: string) => {
 }
 
 describe('List parsing and serialization', () => {
+  test('preserves both a hard break and a paragraph break in one list item', () => {
+    const markdown = '* one\\\n  two\n\n  three'
+    expect(parseAndExportList(markdown)).toBe(markdown)
+  })
+
   test('preserves empty lines inside unordered lists', () => {
     const markdown = `* This is the first list item.
 * Here's the second list item.
