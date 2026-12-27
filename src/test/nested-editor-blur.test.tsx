@@ -274,6 +274,67 @@ describe('nested editor focus state', () => {
     expect(nestedEditor.getRootElement()?.textContent).toBe('A')
   })
 
+  it('changes the document with every Undo after edits in a note and in a tip inside it', async () => {
+    const { container, realm, ref } = renderAdmonitionEditor('::::note\nout\n\n:::tip\nin\n:::\n::::\n\nend')
+    const { nestedEditor: note, rootElement } = await focusAdmonition(container, 3)
+    const tip = getNearestEditorFromDOMNode(container.querySelectorAll('[contenteditable="true"]')[2])!
+    const initial = ref.current!.getMarkdown()
+    changeText(note, 'outX')
+    act(() => {
+      tip.getRootElement()!.focus()
+    })
+    // Moving the caret is what makes the tip the current history entry.
+    act(() => {
+      tip.update(
+        () => {
+          $getRoot().selectEnd()
+        },
+        { discrete: true }
+      )
+    })
+    const noteSaved = ref.current!.getMarkdown()
+    expect(noteSaved).toBe(initial.replace('out', 'outX'))
+    changeText(tip, 'inY')
+    act(() => {
+      rootElement.focus()
+    })
+    expect(ref.current!.getMarkdown()).toBe(noteSaved.replace('in\n', 'inY\n'))
+
+    const undo = () =>
+      act(async () => {
+        realm.getValue(rootEditor$)!.dispatchCommand(UNDO_COMMAND, undefined)
+        await Promise.resolve()
+      })
+    await undo()
+    expect(ref.current!.getMarkdown()).toBe(noteSaved)
+    await undo()
+    expect(ref.current!.getMarkdown()).toBe(initial)
+    expect(realm.getValue(historyState$).undoStack).toHaveLength(0)
+  })
+
+  it('keeps a draft when the app sets the last saved Markdown', async () => {
+    const { container, realm, ref } = renderAdmonitionEditor(':::note\nA\n:::')
+    const { nestedEditor } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    act(() => {
+      ref.current!.setMarkdown(realm.getValue(markdown$))
+    })
+    expect(ref.current!.getMarkdown()).toBe(':::note\nAB\n:::')
+  })
+
+  it('replaces a draft when the last of two pending replacements restores the saved Markdown', async () => {
+    const saved = ':::note\nA\n:::'
+    const { container, ref } = renderAdmonitionEditor(saved)
+    const { nestedEditor } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    await act(async () => {
+      ref.current!.setMarkdown('Other')
+      ref.current!.setMarkdown(saved)
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe(saved)
+  })
+
   it('preserves local Undo when a nested insertion finishes while typing', async () => {
     const { container, ref } = renderAdmonitionEditor(':::note\nA\n:::')
     const { nestedEditor } = await focusAdmonition(container)

@@ -57,6 +57,8 @@ import { useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from './unsavedNode'
 import { collapseNestedEditorHistory, createExtensionEditor, editorHasSharedHistory } from './lexicalExtensions'
 
+const editorHistoryKeys = new WeakMap<LexicalEditor, Mdast.RootContent | Mdast.RootContent[]>()
+
 /**
  * The value of the {@link NestedEditorsContext} React context.
  * @group Custom Editor Primitives
@@ -191,6 +193,8 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   const removeNode = useLexicalNodeRemove()
   const t = useTranslation()
   const content = getContent(mdastNode)
+  // Export can replace node.children. Custom editors can also edit separate fields on the same node.
+  const historyKey = 'children' in mdastNode && mdastNode.children === content ? mdastNode : content
   const realm = useRealm()
 
   const [
@@ -276,7 +280,9 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   // parent render must leave the local draft and its selection alone.
   const persistedContent = React.useRef(content)
   React.useLayoutEffect(() => {
-    if (!editor || isMdastEqualIgnoringPositions(persistedContent.current, content)) return
+    if (!editor) return
+    editorHistoryKeys.set(editor, historyKey)
+    if (isMdastEqualIgnoringPositions(persistedContent.current, content)) return
     persistedContent.current = content
     markAsSaved(editor)
     if (
@@ -286,14 +292,22 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       )
     )
       return
+    const root = editor.getRootElement()
+    const active = root && getActiveElement(root)
+    const hadFocus = root?.contains(active)
     editor.update($loadContent, { discrete: true, tag: [HISTORIC_TAG, SKIP_DOM_SELECTION_TAG] })
     markAsSaved(editor)
-  }, [editor, content, $exportContent, $loadContent])
+    // Removing the focused child leaves keyboard Redo with no target.
+    if (hadFocus && active && !active.isConnected && root.ownerDocument.activeElement === root.ownerDocument.body) {
+      root.focus({ preventScroll: true })
+    }
+  }, [editor, historyKey, content, $exportContent, $loadContent])
 
   React.useEffect(() => {
     if (!rootEditor) {
       return undefined
     }
+    const historyState = realm.getValue(historyState$)
     const nestedEditor = createExtensionEditor({
       name: '@mdxeditor/nested',
       nodes: usedLexicalNodes,
@@ -301,9 +315,13 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       namespace: 'NestedEditor',
       parentEditor,
       historyMode: editorHasSharedHistory(rootEditor) ? 'nested-shared' : 'nested-external',
-      historyState: realm.getValue(historyState$),
+      historyState,
       initialEditorState: $loadContent
     })
+    // Undo in an ancestor can remount a child whose local Redo entries still target its disposed editor.
+    for (const entry of historyState.redoStack) {
+      if (editorHistoryKeys.get(entry.editor) === historyKey && !entry.editor.getRootElement()) entry.editor = nestedEditor
+    }
     // oxlint-disable-next-line react/set-state-in-effect -- The composer needs the editor created after commit and disposed on unmount.
     setEditor(nestedEditor)
     return () => {

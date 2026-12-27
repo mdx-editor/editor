@@ -12,15 +12,40 @@ test('saves text typed after a click in the padding of a table cell', async ({ p
   await expect(page.getByLabel('Current Markdown')).toContainText('| cx |')
 })
 
-async function openNestedNote(page: Page) {
+async function openNestedNote(page: Page, content = ':::tip\nin\n:::') {
   await page.goto('/?story=directives--admonitions&mode=preview')
   await page.getByRole('radio', { name: 'Source mode', exact: true }).click()
   await page.locator('.cm-content').first().click()
   await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.insertText('::::note\n:::tip\nin\n:::\n::::\n\nend')
+  await page.keyboard.insertText(`::::note\n${content}\n::::\n\nend`)
   await page.getByRole('radio', { name: /rich text/i }).click()
-  await expect(page.getByText('in', { exact: true })).toBeVisible()
+  await expect(page.getByText('in', { exact: true }).last()).toBeVisible()
 }
+
+test('Redo restores typing in a tip after Undo from inside the tip remounts it', async ({ page }) => {
+  await openNestedNote(page, 'out\n\n:::tip\nin\n:::\n\n:::tip\nin\n:::')
+  const note = page.getByText(/^outX?$/)
+  const tips = page.getByText(/^inY?$/)
+  const tip = tips.last()
+  await note.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('X')
+  await tip.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('Y')
+  await expect(tip).toHaveText('inY')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(tip).toHaveText('in')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(note).toHaveText('out')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(note).toHaveText('outX')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(tips).toHaveText(['in', 'inY'])
+  await page.getByText('end', { exact: true }).click()
+  await page.getByRole('radio', { name: 'Source mode', exact: true }).click()
+  await expect(page.locator('.cm-content').first()).toContainText('inY')
+})
 
 test('clicking outside a tip in a note keeps Redo available when Undo remounts the tip', async ({ page }) => {
   await openNestedNote(page)

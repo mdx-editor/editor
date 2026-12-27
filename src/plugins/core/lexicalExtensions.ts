@@ -57,6 +57,13 @@ function externalHistoryExtension(historyState: HistoryState) {
   })
 }
 
+function isAncestorEditor(candidate: LexicalEditor, editor: LexicalEditor): boolean {
+  for (let parent = editor._parentEditor; parent; parent = parent._parentEditor) {
+    if (parent === candidate) return true
+  }
+  return false
+}
+
 /** @internal */
 export function createExtensionEditor({
   name,
@@ -152,8 +159,8 @@ export function createExtensionEditor({
           current?.editor === editor &&
           meaningfulEntry &&
           meaningfulEntry.editor !== editor &&
-          // Saving the child already records the previous parent state.
-          meaningfulEntry.editor !== parentEditor
+          // Saving a nested editor also saves its ancestors, which already records their previous state.
+          !isAncestorEditor(meaningfulEntry.editor, editor)
         ) {
           // registerHistory treats a selection-only focus update as a merge,
           // even when it switches editors. Preserve the previous editor's

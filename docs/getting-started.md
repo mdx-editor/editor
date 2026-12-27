@@ -160,7 +160,9 @@ The MDXEditor component accepts its initial value through the `markdown` propert
 
 To listen for changes of the value of the editor, use the `onChange` callback property. The event is triggered continuously as the user types, so you can use it to update your state. It's not advised to plug that same state into the `markdown` property, as that will refresh the component every time the content changes, which can cause lag.
 
-Alternatively, to obtain the value of the editor, use the `getMarkdown` ref method.
+Alternatively, to obtain the value of the editor, use the `getMarkdown` ref method. The result includes text the user is still typing in a table cell or another nested editor, which `onChange` reports only when the user leaves that editor.
+
+In rich-text mode, when no replacement is pending, `setMarkdown` ignores the last saved Markdown and the current `getMarkdown` result. Passing the latest `onChange` value back preserves unsaved typing in a nested editor. If you call `setMarkdown` again before the previous call takes effect, the last value wins, even if it is the last saved Markdown.
 
 ```tsx
 // create a ref to the editor component
