@@ -491,7 +491,7 @@ export const insertMarkdown$ = Signal<string>((r) => {
           }
         }
 
-        tryImportingMarkdown(r, importPoint, markdownToInsert)
+        if (!tryImportingMarkdown(r, importPoint, markdownToInsert, 'insert')) return
         $insertNodes(importPoint.children)
       }
 
@@ -694,7 +694,7 @@ export const createActiveEditorSubscription$ = Appender(activeEditorSubscription
   ])
 })
 
-function tryImportingMarkdown(r: Realm, node: ImportPoint, markdownValue: string) {
+function tryImportingMarkdown(r: Realm, node: ImportPoint, markdownValue: string, mode: 'replace' | 'insert' = 'replace') {
   try {
     ////////////////////////
     // Import initial value
@@ -711,16 +711,18 @@ function tryImportingMarkdown(r: Realm, node: ImportPoint, markdownValue: string
       codeBlockEditorDescriptors: r.getValue(codeBlockEditorDescriptors$),
       defaultCodeBlockLanguage: r.getValue(defaultCodeBlockLanguage$)
     })
-    r.pub(markdownProcessingError$, null)
+    if (mode === 'replace') r.pub(markdownProcessingError$, null)
+    return true
   } catch (e) {
     if (e instanceof MarkdownParseError || e instanceof UnrecognizedMarkdownConstructError || e instanceof JsxKindMismatchError) {
-      r.pubIn({
-        [markdown$]: markdownValue,
-        [markdownProcessingError$]: {
-          error: e.message,
-          source: markdownValue
-        }
-      })
+      const error = { error: e.message, source: markdownValue }
+      if (mode === 'insert') {
+        // A rejected snippet leaves the current document valid and editable.
+        r.pub(markdownErrorSignal$, error)
+      } else {
+        r.pubIn({ [markdown$]: markdownValue, [markdownProcessingError$]: error })
+      }
+      return false
     } else {
       throw e
     }

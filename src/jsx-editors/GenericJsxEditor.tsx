@@ -1,3 +1,4 @@
+import { nestedMarkdownEditors } from '../utils/nestedMarkdownEditors'
 import {
   MdxJsxAttribute,
   MdxJsxAttributeValueExpression,
@@ -149,3 +150,5 @@ export const GenericJsxEditor: React.FC<GenericJsxEditorProps> = ({ mdastNode, d
     </div>
   )
 }
+
+nestedMarkdownEditors.add(GenericJsxEditor)

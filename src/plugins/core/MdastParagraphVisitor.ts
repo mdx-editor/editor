@@ -6,6 +6,7 @@ import { MdastImportVisitor } from '../../importMarkdownToLexical'
 const lexicalTypesThatShouldSkipParagraphs = new Set(['listitem', 'admonition'])
 
 export const MdastParagraphVisitor: MdastImportVisitor<Mdast.Paragraph> = {
+  importChildren: 'direct',
   testNode: 'paragraph',
   visitNode: function ({ mdastNode, mdastParent, lexicalParent, actions }): void {
     // markdown inserts paragraphs in lists. lexical does not.

@@ -6,6 +6,7 @@ import * as Mdast from 'mdast'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
 export const MdastListItemVisitor: MdastImportVisitor<Mdast.ListItem> = {
+  importChildren: 'direct',
   testNode: 'listItem',
   visitNode({ mdastNode, actions, lexicalParent }) {
     const checklist = 'getKey' in lexicalParent && $isListNode(lexicalParent) && lexicalParent.getListType() === 'check'

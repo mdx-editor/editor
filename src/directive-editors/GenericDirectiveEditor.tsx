@@ -1,3 +1,4 @@
+import { nestedMarkdownEditors } from '../utils/nestedMarkdownEditors'
 import React from 'react'
 import { NestedLexicalEditor, useMdastNodeUpdater } from '../plugins/core/NestedLexicalEditor'
 import { PropertyPopover } from '../plugins/core/PropertyPopover'
@@ -52,3 +53,5 @@ export const GenericDirectiveEditor: React.FC<DirectiveEditorProps> = ({ mdastNo
     </div>
   )
 }
+
+nestedMarkdownEditors.add(GenericDirectiveEditor)
