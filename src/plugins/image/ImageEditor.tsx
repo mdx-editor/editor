@@ -31,6 +31,7 @@ import {
 } from '.'
 import styles from '../../styles/ui.module.css'
 import { readOnly$ } from '../core'
+import { sanitizeHtmlAttributes } from '../core/htmlSanitization'
 import { $isImageNode } from './ImageNode'
 import ImageResizer from './ImageResizer'
 
@@ -291,10 +292,8 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
       return null
     }
     const className = rest.find((attr) => attr.type === 'mdxJsxAttribute' && (attr.name === 'class' || attr.name === 'className'))
-    if (typeof className?.value === 'string') {
-      return className.value
-    }
-    return null
+    // React renders this image, so the sanitizing in GenericHTMLNode does not reach it.
+    return className ? (sanitizeHtmlAttributes([className], 'img')[0]?.value ?? null) : null
   }, [rest])
 
   function displayDimension(name: 'width' | 'height', value: number | 'inherit') {
