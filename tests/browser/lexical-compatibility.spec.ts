@@ -444,6 +444,42 @@ test.describe('Android composition at the length limit', () => {
 test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
 
+  for (const boundary of ['formatting', 'paragraphs']) {
+    test(`trims a word replacing a selection across ${boundary}`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+      const markdown = page.getByLabel('Maximum Length Markdown', { exact: true })
+      await placeCaret(page, editable.getByText('12345', { exact: true }))
+      if (boundary === 'paragraphs') await page.keyboard.press('Enter')
+      await page.keyboard.type('67')
+      if (boundary === 'formatting') {
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('ArrowLeft')
+        await page.keyboard.press('Shift+ArrowLeft')
+        await page.keyboard.press('Shift+ArrowLeft')
+        await page.keyboard.press('ControlOrMeta+b')
+      }
+      const original = boundary === 'formatting' ? '123**45**67' : '12345\n\n67'
+      await expect(markdown).toHaveText(original)
+      await editable.evaluate((element) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+        const nodes: Node[] = []
+        while (walker.nextNode()) nodes.push(walker.currentNode)
+        const first = nodes.find((node) => node.textContent?.endsWith('45'))!
+        window.getSelection()!.setBaseAndExtent(first, first.textContent!.length - 2, nodes.at(-1)!, 2)
+      })
+      await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().replace(/\s/g, ''))).toBe('4567')
+      const word = 'wonderful'
+      for (let i = 1; i <= word.length; i++) {
+        await session.send('Input.imeSetComposition', { text: word.slice(0, i), selectionStart: i, selectionEnd: i })
+      }
+      await session.send('Input.insertText', { text: word })
+      await expect(markdown).toHaveText(boundary === 'formatting' ? '123**wonderf**' : '123wonderf')
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(markdown).toHaveText(original)
+    })
+  }
+
   for (const mode of ['source', 'diff', 'rich-text']) {
     test(`checks the committed word after multiple composition steps in ${mode}`, async ({ page }) => {
       const session = await page.context().newCDPSession(page)

@@ -811,6 +811,40 @@ it.each([
   expect(ref.current!.getMarkdown()).toBe(expected === 'abXYcd' ? 'abXYc' : 'abXYcd')
 })
 
+it.each([
+  ['a🙂bc', 'ab**ca🙂**f'],
+  ['👩‍💻', 'ab**cd**ef']
+])('preserves both sides of a backward IME replacement across formatting with %s', (word, expected) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="ab**cd**ef" plugins={[maxLengthPlugin(7)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    editor.update(
+      () => {
+        const [, bold, plain] = $getRoot().getAllTextNodes()
+        plain.select().setTextNodeRange(plain, 1, bold, 1)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.update(
+      () => {
+        const selection = $getSelection()
+        if (!$isRangeSelection(selection)) throw new Error('Missing replacement range')
+        $setCompositionKey(selection.focus.key)
+        selection.insertText(word)
+      },
+      { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+    editor.update(
+      () => {
+        $setCompositionKey(null)
+      },
+      { discrete: true, tag: [COMPOSITION_END_TAG, 'skip-dom-selection'] }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected)
+})
+
 it('keeps an external replacement when it interrupts composition', async () => {
   const ref = React.createRef<MDXEditorMethods>()
   const { container } = render(<MDXEditor ref={ref} markdown="abc" plugins={[maxLengthPlugin(3)]} />)

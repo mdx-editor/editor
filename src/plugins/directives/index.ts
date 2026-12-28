@@ -1,6 +1,7 @@
 import { registerProseImports } from '../core/proseImport'
 import { realmPlugin } from '../../RealmWithPlugins'
 import {
+  addActivePlugin$,
   addExportVisitor$,
   addImportVisitor$,
   addLexicalNode$,
@@ -124,6 +125,7 @@ export const directivesPlugin = realmPlugin<{
     // Older serializers consume the next letter and miss every other colon in :A:B:C.
     extension.unsafe?.push({ before: '[^:]', character: ':', after: '(?=[A-Za-z])', inConstruct: ['phrasing'] })
     realm.pubIn({
+      [addActivePlugin$]: 'directives',
       [directiveDescriptors$]: params?.directiveDescriptors ?? [],
       // import
       [addMdastExtension$]: mdast,

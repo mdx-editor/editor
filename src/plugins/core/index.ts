@@ -1110,6 +1110,8 @@ export const corePlugin = realmPlugin<{
       r.pub(canEstimateTextLength$, (markdown) => {
         const visitors = r.getValue(importVisitors$)
         return (
+          // A partial directive name may not match any descriptor yet.
+          (!/:[a-z]/i.test(markdown) || !r.getValue(activePlugins$).includes('directives')) &&
           (!/(?:^|\s)(?:[-+*]|\d{1,9}[.)])(?:\s|$)/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'list')) &&
           (!markdown.includes('>') || visitors.some((visitor) => visitor.testNode === 'blockquote')) &&
           (!/^ {0,3}(?:#|[=-]+[ \t]*$)/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'heading')) &&

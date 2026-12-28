@@ -174,6 +174,24 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     expect(invalid.field(visibleLength).blockMarkers).toBeNull()
   })
 
+  it('counts adjacent quote and list markers without counting punctuation inside words', () => {
+    const { view, paste } = limited(150, '', [listsPlugin(), quotePlugin()])
+    paste('>1. - a\n>>+ b\nword- 1234567890. text\na\t* child')
+    expect(view.state.field(visibleLength).blockMarkers).toBe(7)
+  })
+
+  it.each(['::', ':::', ':'])('keeps the previous visible count until a %s directive name is complete', (marker) => {
+    const { source, type } = limited(20, '**abcd**', [
+      directivesPlugin({
+        directiveDescriptors: [
+          { name: 'highlights', testNode: (node) => node.name === 'highlights', attributes: [], hasChildren: false, Editor: () => null }
+        ]
+      })
+    ])
+    type('\n\n' + marker + 'highlights')
+    expect(source()).toBe('**abcd**\n\n' + marker + 'highlights')
+  })
+
   it('shares an exact count between the filter and the accepted edit', () => {
     const { source, type, moveToEnd } = limited(5, '> a', [quotePlugin()])
     using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')

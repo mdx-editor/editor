@@ -11,6 +11,10 @@ using api = new API()
 for (const file of globSync('src/**/*.{ts,tsx}')) {
   using lease = api.createSourceFileFromFile(file)
   function visit(node) {
+    if (ts.isRegularExpressionLiteral(node) && /\(\?<[=!]/.test(node.text)) {
+      console.error(`${file} uses regex lookbehind, which prevents Safari before 16.4 from loading the module`)
+      process.exitCode = 1
+    }
     const specifier =
       ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
         ? node.moduleSpecifier

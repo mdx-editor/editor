@@ -103,7 +103,15 @@ export const visibleLength = StateField.define<VisibleLength>({
   }
 })
 
-const BLOCK_MARKER = />|(?:^|(?<=[ \t>]))(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/gm
+function markerCount(markdown: string) {
+  let count = 0
+  // A quote marker can also delimit the next list marker. Check the preceding
+  // character without consuming it or requiring regex lookbehind.
+  for (const match of markdown.matchAll(/>|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/gm)) {
+    if (match[0] === '>' || match.index === 0 || /[ \t>\n\r\u2028\u2029]/.test(markdown[match.index - 1])) count++
+  }
+  return count
+}
 
 function countBlockMarkers(previous: VisibleLength, transaction: Transaction, realm: Realm) {
   const doc = transaction.newDoc
@@ -123,14 +131,14 @@ function countBlockMarkers(previous: VisibleLength, transaction: Transaction, re
     })
     from = old.lineAt(from).from
     to = old.lineAt(to).to
-    markers = previous.blockMarkers - (old.sliceString(from, to).match(BLOCK_MARKER)?.length ?? 0)
+    markers = previous.blockMarkers - markerCount(old.sliceString(from, to))
     markdown = doc.sliceString(from, to + doc.length - old.length)
   }
   // Keep the last importable document while typing unfinished MDX or references.
   // Directive attributes can also expand when serialized back to literal text.
   if (/[<{]|\]:|^(?:import|export)\s/m.test(markdown)) return null
   if (!realm.getValue(canEstimateTextLength$)(markdown)) return null
-  return markers + (markdown.match(BLOCK_MARKER)?.length ?? 0)
+  return markers + markerCount(markdown)
 }
 
 /** The length of the common start and end of two strings: text that was kept, or removed and then put back. */

@@ -2,14 +2,17 @@ import { $trimTextContentFromAnchor } from '@lexical/selection'
 import { $restoreEditorState } from '@lexical/utils'
 import {
   $addUpdateTag,
+  $getRoot,
   $getSelection,
   $getNodeByKey,
+  $isElementNode,
   $isTextNode,
   $hasUpdateTag,
   $isRangeSelection,
   COMPOSITION_END_TAG,
   COMPOSITION_START_TAG,
   EditorState,
+  type LexicalNode,
   RootNode
 } from 'lexical'
 import { fittingPrefix } from './grapheme'
@@ -18,6 +21,18 @@ import { createRootEditorSubscription$, maxLength$, SET_MARKDOWN_TAG } from '../
 
 // Unicode mode matches only unpaired surrogates, leaving intact pairs alone.
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
+
+function $offsetInRoot(node: LexicalNode): number {
+  let offset = 0
+  for (let current: LexicalNode | null = node; current; current = current.getParent()) {
+    for (const sibling of current.getPreviousSiblings()) {
+      offset += sibling.getTextContentSize()
+      // Lexical's root text separates blocks with two newlines, unlike selection text.
+      if ($isElementNode(sibling) && !sibling.isInline()) offset += 2
+    }
+  }
+  return offset
+}
 
 function $trimComposition(original: EditorState, growth: number, overflow: number) {
   const selection = $getSelection()
@@ -31,6 +46,14 @@ function $trimComposition(original: EditorState, growth: number, overflow: numbe
   const key = node.getKey()
   const range = original.read(() => {
     const before = $getSelection()
+    if ($isRangeSelection(before) && before.anchor.key !== before.focus.key) {
+      const [start, finish] = before.isBackward() ? [before.focus, before.anchor] : [before.anchor, before.focus]
+      if (start.type !== 'text' || finish.type !== 'text') return null
+      const from = $offsetInRoot(start.getNode()) + start.offset
+      const to = $offsetInRoot(finish.getNode()) + finish.offset
+      const previous = $getRoot().getTextContent()
+      return { from, length: growth + to - from, prefix: previous.slice(0, from), suffix: previous.slice(to) }
+    }
     const previous = $getNodeByKey(key)?.getTextContent() ?? ''
     const sameNode = $isRangeSelection(before) && before.anchor.key === key && before.focus.key === key
     const replaced = sameNode ? before.getTextContent() : ''
@@ -41,7 +64,15 @@ function $trimComposition(original: EditorState, growth: number, overflow: numbe
     return { from, length }
   })
   if (!range) return false
-  const { from, length } = range
+  let { from } = range
+  const { length } = range
+  if (range.prefix !== undefined) {
+    // The IME can merge paragraphs or remove the original text nodes.
+    const current = $getRoot().getTextContent()
+    if (!current.startsWith(range.prefix) || !current.endsWith(range.suffix)) return false
+    from -= $offsetInRoot(node)
+    if (from < 0 || from + length > text.length) return false
+  }
   const word = text.slice(from, from + length)
   const keep = fittingPrefix(word, word.length - overflow)
   if (!keep) return false
