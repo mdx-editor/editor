@@ -16,6 +16,7 @@ The structural styling of the component is done through CSS module class names, 
 - `mdxeditor-root-contenteditable` - The root `contentEditable` element, managed by Lexical.
 - `mdxeditor-diff-source-wrapper` - If you're using the `diffSourcePlugin`, it injects an element around the editor so that you can toggle between the rich text and source / diff mode. This CSS class is assigned to that wrapper.
 - `mdxeditor-rich-text-editor`, `mdxeditor-source-editor`, `mdxeditor-diff-editor` - If you're using the `diffSourcePlugin`, these classes are assigned to the rich text, source and diff editor root elements, respectively.
+- `mdxeditor-code-block-editor` - If you're using the `codeMirrorPlugin`, this class is assigned to the element around each code block editor and its toolbar.
 - `mdxeditor-select-content` - assigned to the Radix UI `Select.Content` component - useful if you want to style the select dropdowns, for example to limit their size on smaller viewports.
 
 ## Customizing the editor colors

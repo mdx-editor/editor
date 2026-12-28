@@ -1,4 +1,5 @@
 import { useCellValues } from '@mdxeditor/gurx'
+import classNames from 'classnames'
 import React from 'react'
 import styles from '../../styles/ui.module.css'
 import { CodeBlockEditorProps } from '../codeblock'
@@ -135,7 +136,7 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
   }, [readOnly, language, providedSupport, autoLoadLanguageSupport, t, parentEditor, bindView, boundaryKeys])
 
   return (
-    <div className={styles.codeMirrorWrapper}>
+    <div className={classNames('mdxeditor-code-block-editor', styles.codeMirrorWrapper)}>
       <div className={styles.codeMirrorToolbar}>
         <Select
           disabled={readOnly}
