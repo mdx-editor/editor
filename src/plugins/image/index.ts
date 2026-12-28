@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 /* oxlint-disable typescript/no-deprecated */
 import { ImagePlaceholder } from '@/plugins/image/ImagePlaceholder'
 import { $wrapNodeInElement, mergeRegister } from '@lexical/utils'
@@ -555,6 +556,7 @@ export const imagePlugin = realmPlugin<{
   imagePlaceholder?: (() => JSX.Element) | null
 }>({
   init(realm, params) {
+    registerProseImports(ImageNode, MdastImageVisitor, MdastHtmlImageVisitor, MdastJsxImageVisitor)
     // Install lifecycle guards even when a custom dialog never reads its state.
     realm.getValue(imageDialogState$)
     realm.pubIn({

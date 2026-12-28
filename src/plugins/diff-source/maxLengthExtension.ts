@@ -58,7 +58,7 @@ const realmFacet = Facet.define<Realm, Realm>({ combine: ([realm]) => realm })
 
 interface VisibleLength {
   /** Non-null only when the prose estimate proves that the document fits. */
-  proseBullets: number | null
+  blockMarkers: number | null
   /** The last document that could be imported. If there was none, the one the state was created with. */
   doc: Text
   /** The length of that document. Null if it cannot be imported either. */
@@ -67,10 +67,10 @@ interface VisibleLength {
   since: ChangeSet
 }
 
-function startCounting(realm: Realm, doc: Text, proseBullets: number | null = null): VisibleLength {
+function startCounting(realm: Realm, doc: Text, blockMarkers: number | null = null): VisibleLength {
   let length: number | null | undefined
   return {
-    proseBullets,
+    blockMarkers,
     doc,
     // Measured on first use: a state can be created before the plugins are initialized.
     imported: () => (length === undefined ? (length = visibleTextLength(realm, doc.toString())) : length),
@@ -88,24 +88,26 @@ export const visibleLength = StateField.define<VisibleLength>({
     const doc = transaction.newDoc
     if (max === Infinity) return startCounting(realm, doc)
     if (doc.length <= max) {
-      const bullets = countProseBullets(previous, transaction)
-      // Reserve two characters per bullet for extra block boundaries.
-      if (bullets !== null && doc.length + 2 * bullets <= max && realm.getValue(canEstimateTextLength$)(bullets > 0)) {
-        return startCounting(realm, doc, bullets)
+      const markers = countBlockMarkers(previous, transaction, realm)
+      // A block can add two line breaks, including before the final empty paragraph.
+      if (markers !== null && doc.length + 2 * markers <= max) {
+        return startCounting(realm, doc, markers)
       }
     }
     const next = startCounting(realm, doc)
     if (next.imported() !== null) return next
     // Unfinished syntax cannot be imported while the user types it.
-    return { ...previous, proseBullets: null, since: previous.since.compose(transaction.changes) }
+    return { ...previous, blockMarkers: null, since: previous.since.compose(transaction.changes) }
   }
 })
 
-function countProseBullets(previous: VisibleLength, transaction: Transaction) {
+const BLOCK_MARKER = /^(?:[-*] |#|\||[-:]+\|)/gm
+
+function countBlockMarkers(previous: VisibleLength, transaction: Transaction, realm: Realm) {
   const doc = transaction.newDoc
   let markdown: string
-  let bullets = 0
-  if (previous.proseBullets === null) {
+  let markers = 0
+  if (previous.blockMarkers === null) {
     markdown = doc.toString()
   } else {
     // Eligibility depends only on complete lines. Include both sides of any
@@ -119,11 +121,15 @@ function countProseBullets(previous: VisibleLength, transaction: Transaction) {
     })
     from = old.lineAt(from).from
     to = old.lineAt(to).to
-    bullets = previous.proseBullets - (old.sliceString(from, to).match(/^[-*] /gm)?.length ?? 0)
+    markers = previous.blockMarkers - (old.sliceString(from, to).match(BLOCK_MARKER)?.length ?? 0)
     markdown = doc.sliceString(from, to + doc.length - old.length)
   }
-  if (/[^\p{L}\p{N} .,!?;:'"*()_\n-]/u.test(markdown) || /^(?![-*] \p{L})[^\p{L}\n]/mu.test(markdown)) return null
-  return bullets + (markdown.match(/^[-*] /gm)?.length ?? 0)
+  // Inline formatting and links only remove source characters. Exclude nested
+  // blocks, references and MDX, whose import can depend on surrounding lines.
+  if (/[^\p{L}\p{N} .,!?;:'"*()_\n%#[\]|/@&=+-]/u.test(markdown) || markdown.includes(']:')) return null
+  if (/^(?![-*] \p{L}|[-:]+\||!?\[|[#|])[^\p{L}\p{N}\n]/mu.test(markdown) || /^\d+[.)]/m.test(markdown)) return null
+  if (!realm.getValue(canEstimateTextLength$)(markdown)) return null
+  return markers + (markdown.match(BLOCK_MARKER)?.length ?? 0)
 }
 
 /** The length of the common start and end of two strings: text that was kept, or removed and then put back. */
@@ -159,7 +165,7 @@ function onlyRemoves(transaction: Transaction) {
 }
 
 function fitsLimit(state: EditorState, max: number) {
-  return state.field(visibleLength).proseBullets !== null || getVisibleLength(state) <= max
+  return state.field(visibleLength).blockMarkers !== null || getVisibleLength(state) <= max
 }
 
 /**
@@ -183,15 +189,15 @@ export function maxLengthExtension(realm: Realm, publish?: (markdown: string) =>
   extensions.push(
     EditorView.domEventHandlers({
       compositionstart(_, view) {
-        if (realm.getValue(maxLength$) !== Infinity) {
-          composition = { start: view.state, changes: ChangeSet.empty(view.state.doc.length) }
-        }
+        if (realm.getValue(maxLength$) === Infinity) return
+        // A new composition can start before CodeMirror has read the previous
+        // commit. Keep its rollback point and invalidate the pending callback.
+        composition = composition ? { ...composition } : { start: view.state, changes: ChangeSet.empty(view.state.doc.length) }
       },
-      compositionend(_, view) {
+      compositionend(event, view) {
         const pending = composition
         if (!pending) return
-        // CodeMirror may still have the final DOM mutation queued for delivery.
-        queueMicrotask(() => {
+        const finish = () => {
           if (composition !== pending || !view.dom.isConnected) return
           composition = null
           const { start, changes } = pending
@@ -206,7 +212,22 @@ export function maxLengthExtension(realm: Realm, publish?: (markdown: string) =>
               filter: false
             })
           }
+        }
+        // On iOS CodeMirror defers shrinking preedits until its next measurement.
+        // If the committed word is already in state, finish before the next edit.
+        let committed = !pending.changes.empty
+        pending.changes.iterChanges((_from, _to, _fromB, _toB, inserted) => {
+          committed &&= inserted.toString() === event.data
         })
+        if (committed) {
+          queueMicrotask(finish)
+        } else {
+          view.requestMeasure({
+            read: () => {
+              queueMicrotask(finish)
+            }
+          })
+        }
       }
     }),
     EditorView.updateListener.of(({ state, transactions, changes }) => {

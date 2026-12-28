@@ -1,8 +1,8 @@
 import { $trimTextContentFromAnchor } from '@lexical/selection'
 import { $restoreEditorState } from '@lexical/utils'
-import { $getSelection, $hasUpdateTag, $isRangeSelection, COMPOSITION_END_TAG, COMPOSITION_START_TAG, EditorState, RootNode } from 'lexical'
+import { $getSelection, $hasUpdateTag, $isRangeSelection, COMPOSITION_START_TAG, EditorState, RootNode } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
-import { createRootEditorSubscription$, maxLength$ } from '../core'
+import { createRootEditorSubscription$, maxLength$, SET_MARKDOWN_TAG } from '../core'
 
 // Unicode mode matches only unpaired surrogates, leaving intact pairs alone.
 const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/gu
@@ -26,6 +26,12 @@ export const maxLengthPlugin = realmPlugin<number>({
       let beforeComposition: EditorState | null = null
 
       return editor.registerNodeTransform(RootNode, (rootNode: RootNode) => {
+        // Desktop WebKit can commit without a composition-end tag. Only an
+        // explicit replacement should discard the pre-composition snapshot.
+        if ($hasUpdateTag(SET_MARKDOWN_TAG)) {
+          beforeComposition = null
+          return
+        }
         const prevEditorState = editor.getEditorState()
         if ($hasUpdateTag(COMPOSITION_START_TAG)) beforeComposition = prevEditorState
         // The preedit can be longer than the committed word. Keep the original
@@ -34,8 +40,6 @@ export const maxLengthPlugin = realmPlugin<number>({
           if (editor.isComposing()) return
           const original = beforeComposition
           beforeComposition = null
-          // An external replacement can remove the composing node without a commit.
-          if (!$hasUpdateTag(COMPOSITION_END_TAG)) return
           const size = rootNode.getTextContentSize()
           if (size > maxLength && size > original.read(() => rootNode.getTextContentSize())) {
             $restoreEditorState(editor, original)

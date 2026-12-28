@@ -11,7 +11,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   addImportVisitor$,
   addLexicalNode$,
+  codeBlockPlugin,
   diffSourcePlugin,
+  imagePlugin,
+  tablePlugin,
+  thematicBreakPlugin,
   headingsPlugin,
   linkPlugin,
   listsPlugin,
@@ -95,11 +99,21 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     setup(viewMode, markdown, [maxLengthPlugin(max), diffSourcePlugin({ viewMode }), ...extra])
 
   it.each([true, false])('avoids full imports during large edits (limit enabled: %s)', (enabled) => {
-    const plugins = [diffSourcePlugin({ viewMode }), headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()]
+    const plugins = [
+      diffSourcePlugin({ viewMode }),
+      headingsPlugin(),
+      listsPlugin(),
+      quotePlugin(),
+      linkPlugin(),
+      tablePlugin(),
+      codeBlockPlugin(),
+      imagePlugin(),
+      thematicBreakPlugin()
+    ]
     if (enabled) plugins.push(maxLengthPlugin(120000))
     const { source, paste, type, backspace, moveToEnd } = setup(viewMode, '', plugins)
     const body = 'This is (ordinary) **formatted** paragraph text.\n\n'.repeat(2000) + '- end'
-    const markdown = enabled ? body : '# Heading\n\n' + body
+    const markdown = '# Heading\n\n[Read more](https://example.com/a?b=1&c=2) at 50%\n\n| A | B |\n| --- | --- |\n| a | b |\n\n' + body
     using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
     using editors = vi.spyOn(lexical, 'createEditor')
     paste(markdown)
@@ -121,11 +135,11 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     expect(strings.mock.contexts.some((doc) => doc === state.doc)).toBe(false)
   })
 
-  it('updates the bullet count across line joins, splits and multiple edits', () => {
+  it('updates the block marker count across line joins, splits and multiple edits', () => {
     const { view, paste } = limited(100, '', [listsPlugin()])
     paste('abc\n- one\n- two')
     const joined = view.state.update({ changes: { from: 3, to: 4 } }).state
-    expect(joined.field(visibleLength).proseBullets).toBe(1)
+    expect(joined.field(visibleLength).blockMarkers).toBe(1)
     const split = joined.update({
       changes: [
         { from: 3, insert: '\n' },
@@ -134,9 +148,9 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
       ]
     }).state
     expect(split.doc.toString()).toBe('abc\n- aone\ntwo')
-    expect(split.field(visibleLength).proseBullets).toBe(1)
+    expect(split.field(visibleLength).blockMarkers).toBe(1)
     const invalid = split.update({ changes: { from: 0, insert: '>' } }).state
-    expect(invalid.field(visibleLength).proseBullets).toBeNull()
+    expect(invalid.field(visibleLength).blockMarkers).toBeNull()
   })
 
   it('shares an exact count between the filter and the accepted edit', () => {
@@ -193,10 +207,16 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   it('defers importing paragraphs and flat bullets with common plugins until an exact count is needed', () => {
     const { view, source, paste, type } = limited(20, '', [headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()])
     paste('a (b) **c**\n\n- d')
-    expect(view.state.field(visibleLength).proseBullets).toBe(1)
+    expect(view.state.field(visibleLength).blockMarkers).toBe(1)
     type('<123456789')
     // Seven visible characters, two before the list, one item, two after it.
     expect(source()).toBe('a (b) **c**\n\n- d<1234567')
+  })
+
+  it('counts block separators and the trailing paragraph after an empty heading', () => {
+    const { source, paste } = limited(4, '', [headingsPlugin()])
+    paste('a\n#')
+    expect(source()).toBe('')
   })
 
   it('counts the trailing paragraph after a quote even when the raw Markdown fits', () => {
@@ -222,7 +242,7 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
       }
     ])
     type('a')
-    expect(view.state.field(visibleLength).proseBullets).toBeNull()
+    expect(view.state.field(visibleLength).blockMarkers).toBeNull()
   })
 
   it('counts text added by custom text visitors even for short input', () => {

@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 /* oxlint-disable typescript/no-deprecated -- The legacy React horizontal-rule path remains the compatibility implementation; extension migration is tracked separately. */
 import { realmPlugin } from '../../RealmWithPlugins'
 import { HorizontalRuleNode, INSERT_HORIZONTAL_RULE_COMMAND } from '@lexical/react/LexicalHorizontalRuleNode.js'
@@ -23,6 +24,7 @@ export const insertThematicBreak$ = Action((r) => {
  */
 export const thematicBreakPlugin = realmPlugin({
   init(realm) {
+    registerProseImports(HorizontalRuleNode, MdastThematicBreakVisitor)
     realm.pubIn({
       [addActivePlugin$]: 'thematicBreak',
       [addImportVisitor$]: MdastThematicBreakVisitor,

@@ -285,7 +285,9 @@ export const rootEditorNodes$ = Cell<AdditionalLexicalNode[]>([])
  */
 export const maxLength$ = Cell(Infinity)
 /** @internal */
-export const canEstimateTextLength$ = Cell<(bullets: boolean) => boolean>(() => false)
+export const SET_MARKDOWN_TAG = 'mdxeditor:set-markdown'
+/** @internal */
+export const canEstimateTextLength$ = Cell<(markdown: string) => boolean>(() => false)
 export const syntaxExtensions$ = Cell<MarkdownParseOptions['syntaxExtensions']>([])
 /** @internal */
 export const mdastExtensions$ = Cell<MdastExtension[]>([])
@@ -474,6 +476,7 @@ export const setMarkdown$ = Signal<string>((r) => {
         }
       },
       {
+        tag: SET_MARKDOWN_TAG,
         onUpdate: () => {
           if (pending !== request) return
           pending = null
@@ -1102,10 +1105,14 @@ export const corePlugin = realmPlugin<{
         ...r.getValue(mdastExtensions$)
       ])
       const known = (item: object) => coreImports.has(item) || isProseImport(item)
-      r.pub(canEstimateTextLength$, (bullets) => {
+      r.pub(canEstimateTextLength$, (markdown) => {
         const visitors = r.getValue(importVisitors$)
         return (
-          (!bullets || visitors.some((visitor) => visitor.testNode === 'list')) &&
+          (!/^[-*] /m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'list')) &&
+          (!/^#/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'heading')) &&
+          (!markdown.includes('[') || visitors.some((visitor) => visitor.testNode === 'link')) &&
+          (!markdown.includes('![') || visitors.some((visitor) => visitor.testNode === 'image')) &&
+          (!markdown.includes('|') || visitors.some((visitor) => visitor.testNode === 'table')) &&
           visitors.every(known) &&
           r.getValue(usedLexicalNodes$).every(known) &&
           r.getValue(syntaxExtensions$).every(known) &&

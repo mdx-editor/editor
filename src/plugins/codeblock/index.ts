@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { CodeBlockVisitor } from './CodeBlockVisitor'
 import { MdastCodeVisitor } from './MdastCodeVisitor'
 import {
@@ -116,6 +117,7 @@ export const codeBlockPlugin = realmPlugin<{
   },
 
   init(realm, params) {
+    registerProseImports(CodeBlockNode, MdastCodeVisitor)
     realm.pubIn({
       [addActivePlugin$]: 'codeblock',
       [defaultCodeBlockLanguage$]: params?.defaultCodeBlockLanguage ?? '',

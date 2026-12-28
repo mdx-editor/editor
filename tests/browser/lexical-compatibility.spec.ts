@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { readFileSync } from 'node:fs'
 
@@ -352,6 +352,65 @@ async function pasteText(target: Locator, text: string) {
     editable.dispatchEvent(event)
   }, text)
 }
+
+test('WebKit checks the word committed through insertFromComposition', async ({ browserName, page }) => {
+  test.skip(browserName !== 'webkit', 'Desktop WebKit commits through beforeinput')
+  const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+  await placeCaret(page, editable.getByText('12345', { exact: true }))
+  await page.keyboard.insertText('67890')
+  await expect(editable).toHaveText('1234567890')
+  await editable.evaluate(async (element) => {
+    const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+    element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    await frame()
+    const text = element.querySelector('span')!.firstChild as Text
+    text.data = '1234567890hana'
+    const selection = window.getSelection()!
+    selection.collapse(text, 14)
+    element.dispatchEvent(new InputEvent('input', { inputType: 'insertCompositionText', data: 'hana', isComposing: true, bubbles: true }))
+    await frame()
+    selection.setBaseAndExtent(text, 10, text, 14)
+    document.dispatchEvent(new Event('selectionchange'))
+    await frame()
+    element.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '花' }))
+    element.dispatchEvent(
+      new InputEvent('beforeinput', { inputType: 'insertFromComposition', data: '花', bubbles: true, cancelable: true })
+    )
+    await frame()
+  })
+  await expect(editable).toHaveText('1234567890')
+  await expect(page.getByLabel('Maximum Length Markdown', { exact: true })).toHaveText('1234567890')
+})
+
+test.describe('iOS composition at the length limit', () => {
+  test.use({ userAgent: devices['iPhone 13'].userAgent })
+  test.skip(({ browserName }) => browserName !== 'webkit', 'CodeMirror defers shrinking compositions on iOS WebKit')
+  for (const mode of ['source', 'diff']) {
+    test(`keeps a shorter committed word in ${mode}`, async ({ page }) => {
+      const editable = page.getByTestId(`max-length-${mode}`).locator('.cm-content:not([aria-readonly=true])')
+      await editable.click()
+      await editable.evaluate(async (element) => {
+        const text = document.createTreeWalker(element.querySelector('.cm-line')!, NodeFilter.SHOW_TEXT).nextNode() as Text
+        const update = (word: string) => {
+          text.data = '12345678' + word
+          window.getSelection()!.collapse(text, text.length)
+        }
+        element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+        update('zhongguo')
+        await Promise.resolve()
+        if (element.textContent !== '12345678zhongguo') throw new Error('Preedit was not applied')
+        update('中国')
+        // Let the mutation observer see the shorter text before compositionend.
+        await Promise.resolve()
+        element.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '中国' }))
+        element.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Process', keyCode: 229 }))
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+      })
+      await expect(editable).toHaveText('12345678中国')
+    })
+  }
+})
 
 test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')

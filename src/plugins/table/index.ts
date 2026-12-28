@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { Signal, map } from '@mdxeditor/gurx'
 import * as Mdast from 'mdast'
@@ -81,10 +82,13 @@ export const insertTable$ = Signal<{
  */
 export const tablePlugin = realmPlugin<GfmTableOptions>({
   init(realm, params) {
+    const syntax = gfmTable()
+    const mdast = gfmTableFromMarkdown()
+    registerProseImports(syntax, mdast, MdastTableVisitor, TableNode)
     realm.pubIn({
       // import
-      [addMdastExtension$]: gfmTableFromMarkdown(),
-      [addSyntaxExtension$]: gfmTable(),
+      [addMdastExtension$]: mdast,
+      [addSyntaxExtension$]: syntax,
       [addImportVisitor$]: MdastTableVisitor,
       // export
       [addLexicalNode$]: TableNode,
