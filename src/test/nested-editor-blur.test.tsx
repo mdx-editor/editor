@@ -126,6 +126,44 @@ describe('nested editor focus state', () => {
   })
 
   it.each([
+    ['an admonition', ':::note\nhello\n:::', 1],
+    ['a table cell', '| hello |\n| ----- |\n| cell  |', 2]
+  ] as const)('resets the toolbar when clearing after leaving %s', async (_, markdown, index) => {
+    const { container, ref } = renderAdmonitionEditor(markdown)
+    const send = render(<button>Send</button>).getByText('Send')
+    await waitFor(() => {
+      expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(index + 1)
+    })
+    const element = container.querySelectorAll<HTMLElement>('[contenteditable="true"]')[index]
+    const editor = getNearestEditorFromDOMNode(element)!
+    act(() => {
+      element.focus()
+    })
+    act(() => {
+      editor.update(
+        () => {
+          const selection = $getRoot().selectEnd()
+          selection.toggleFormat('bold')
+          selection.insertText('first')
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+    })
+    expect(screen.getByLabelText('Remove bold')).toHaveAttribute('data-state', 'on')
+
+    act(() => {
+      send.focus()
+    })
+    await act(async () => {
+      ref.current!.setMarkdown('')
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe('')
+    expect(screen.getByLabelText('Bold')).toHaveAttribute('data-state', 'off')
+    expect(send).toHaveFocus()
+  })
+
+  it.each([
     ['an admonition', ':::note\nhello\n:::', 1, ':::note\nhello world\n:::'],
     ['a table cell', '| hello |\n| ----- |\n| cell  |', 2, '| hello      |\n| ---------- |\n| cell world |'],
     [

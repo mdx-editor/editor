@@ -2,6 +2,8 @@ import { runInNewContext } from 'node:vm'
 import React from 'react'
 import { expectTypeOf, describe, expect, it, test, vi } from 'vite-plus/test'
 import {
+  BoldItalicUnderlineToggles,
+  toolbarPlugin,
   addImportVisitor$,
   addExportVisitor$,
   maxLengthPlugin,
@@ -763,6 +765,58 @@ it('exposes and preserves spread attributes on generic HTML nodes', () => {
     expect(attributes.map((attr) => (attr.type === 'mdxJsxAttribute' ? attr.name : attr.value))).toEqual(['...props', 'title'])
   })
   expect(ref.current!.getMarkdown()).toBe(markdown)
+})
+
+it.each([
+  ['cleared', [''], false, 'next'],
+  ['cleared with whitespace', [' \n '], false, 'next'],
+  ['cleared after blur', [''], true, 'next'],
+  ['cleared and refilled', ['', '**first**'], false, '**nextfirst**']
+] as const)('updates the format when the editor is %s', async (_, values, blur, expected) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container, getByLabelText } = render(
+    <MDXEditor ref={ref} markdown="" plugins={[toolbarPlugin({ toolbarContents: () => <BoldItalicUnderlineToggles /> })]} />
+  )
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]'))!
+  act(() => {
+    editor.getRootElement()!.focus()
+    editor.update(
+      () => {
+        const selection = $getRoot().selectEnd()
+        selection.toggleFormat('bold')
+        selection.insertText('first')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('**first**')
+  const bold = getByLabelText('Remove bold')
+  expect(bold).toHaveAttribute('data-state', 'on')
+
+  await act(async () => {
+    if (blur) editor.getRootElement()!.blur()
+    for (const value of values) ref.current!.setMarkdown(value)
+    await Promise.resolve()
+  })
+  if (blur) {
+    expect(bold).toHaveAttribute('data-state', 'off')
+    expect(editor.getRootElement()).not.toHaveFocus()
+    await act(async () => {
+      editor.focus()
+      await Promise.resolve()
+    })
+  }
+  act(() => {
+    editor.update(
+      () => {
+        const selection = $getSelection()
+        if (!$isRangeSelection(selection)) throw new Error('Expected caret')
+        selection.insertText('next')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected)
 })
 
 describe('setMarkdown called again before the first call is applied', () => {
