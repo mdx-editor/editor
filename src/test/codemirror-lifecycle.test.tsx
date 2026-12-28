@@ -300,3 +300,13 @@ it('restores focus after changing to a language with a deferred loader', async (
   })
   expect(created[1].hasFocus).toBe(true)
 })
+
+it('has a public class around the code editor and its toolbar', () => {
+  loaders.first.mockReturnValue(deferredSupport().promise)
+  const { container } = renderCodeBlock()
+
+  const codeBlockEditor = container.querySelector('.mdxeditor-code-block-editor')
+
+  expect(codeBlockEditor?.querySelector('.cm-editor')).toHaveTextContent('original code')
+  expect(codeBlockEditor?.querySelector('[title="Delete code block"]')).toBeInTheDocument()
+})
