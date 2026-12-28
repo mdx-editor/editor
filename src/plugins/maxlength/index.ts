@@ -46,7 +46,9 @@ function $trimComposition(original: EditorState, growth: number, overflow: numbe
   const key = node.getKey()
   const range = original.read(() => {
     const before = $getSelection()
-    if ($isRangeSelection(before) && before.anchor.key !== before.focus.key) {
+    const sameNode = $isRangeSelection(before) && before.anchor.key === key && before.focus.key === key
+    // Replacing an entire text node can give the committed word a new key.
+    if ($isRangeSelection(before) && !sameNode && !before.isCollapsed()) {
       const [start, finish] = before.isBackward() ? [before.focus, before.anchor] : [before.anchor, before.focus]
       if (start.type !== 'text' || finish.type !== 'text') return null
       const from = $offsetInRoot(start.getNode()) + start.offset
@@ -55,7 +57,6 @@ function $trimComposition(original: EditorState, growth: number, overflow: numbe
       return { from, length: growth + to - from, prefix: previous.slice(0, from), suffix: previous.slice(to) }
     }
     const previous = $getNodeByKey(key)?.getTextContent() ?? ''
-    const sameNode = $isRangeSelection(before) && before.anchor.key === key && before.focus.key === key
     const replaced = sameNode ? before.getTextContent() : ''
     const length = growth + replaced.length
     const from = sameNode ? Math.min(before.anchor.offset, before.focus.offset) : end.offset - length

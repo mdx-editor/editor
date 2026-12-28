@@ -812,6 +812,41 @@ it.each([
 })
 
 it.each([
+  ['wonderful', 'ab**wond**ef'],
+  ['a🙂bc', 'ab**a🙂b**ef'],
+  ['👩‍💻', 'ab**cd**ef']
+])('limits %s when composition replaces an entire formatted node', (word, expected) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="ab**cd**ef" plugins={[maxLengthPlugin(8)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[1].select(0, 2)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.update(
+      () => {
+        // Chromium can give the committed word a different key from the selected text.
+        const replacement = $createTextNode(word).toggleFormat('bold')
+        $getRoot().getAllTextNodes()[1].replace(replacement)
+        $setCompositionKey(replacement.getKey())
+        replacement.selectEnd()
+      },
+      { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+    editor.update(
+      () => {
+        $setCompositionKey(null)
+      },
+      { discrete: true, tag: [COMPOSITION_END_TAG, 'skip-dom-selection'] }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected)
+})
+
+it.each([
   ['a🙂bc', 'ab**ca🙂**f'],
   ['👩‍💻', 'ab**cd**ef']
 ])('preserves both sides of a backward IME replacement across formatting with %s', (word, expected) => {

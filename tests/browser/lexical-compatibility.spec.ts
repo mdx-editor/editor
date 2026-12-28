@@ -444,6 +444,19 @@ test.describe('Android composition at the length limit', () => {
 test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
 
+  test('keeps the part of an IME word that fits after Select All', async ({ page }) => {
+    const session = await page.context().newCDPSession(page)
+    const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+    await editable.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    const word = 'wonderfully'
+    await session.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length })
+    await session.send('Input.insertText', { text: word })
+    await expect(editable).toHaveText('wonderfull')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(editable).toHaveText('12345')
+  })
+
   for (const boundary of ['formatting', 'paragraphs']) {
     test(`trims a word replacing a selection across ${boundary}`, async ({ page }) => {
       const session = await page.context().newCDPSession(page)
