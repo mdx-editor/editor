@@ -12,7 +12,8 @@ import {
   maxLength$,
   mdastExtensions$,
   rootEditorNodes$,
-  syntaxExtensions$
+  syntaxExtensions$,
+  usesCoreMarkdownImport$
 } from '../core'
 
 /**
@@ -55,6 +56,7 @@ function visibleTextLength(realm: Realm, markdown: string): number | null {
 const realmFacet = Facet.define<Realm, Realm>({ combine: ([realm]) => realm })
 
 interface VisibleLength {
+  fits: boolean
   /** The last document that could be imported. If there was none, the one the state was created with. */
   doc: Text
   /** The length of that document. Null if it cannot be imported either. */
@@ -63,9 +65,10 @@ interface VisibleLength {
   since: ChangeSet
 }
 
-function startCounting(realm: Realm, doc: Text): VisibleLength {
+function startCounting(realm: Realm, doc: Text, fits = false): VisibleLength {
   let length: number | null | undefined
   return {
+    fits,
     doc,
     // Measured on first use: a state can be created before the plugins are initialized.
     imported: () => (length === undefined ? (length = visibleTextLength(realm, doc.toString())) : length),
@@ -79,12 +82,23 @@ export const visibleLength = StateField.define<VisibleLength>({
   update: (previous, transaction) => {
     if (!transaction.docChanged) return previous
     const realm = transaction.startState.facet(realmFacet)
-    const next = startCounting(realm, transaction.newDoc)
-    if (realm.getValue(maxLength$) === Infinity || next.imported() !== null) return next
+    const max = realm.getValue(maxLength$)
+    const doc = transaction.newDoc
+    // For ordinary paragraphs the source length bounds the visible length.
+    // Keep the exact count lazy in case the next edit introduces unfinished syntax.
+    if (max === Infinity || (doc.length <= max && realm.getValue(usesCoreMarkdownImport$)() && isProse(doc.toString()))) {
+      return startCounting(realm, doc, true)
+    }
+    const next = startCounting(realm, doc)
+    if (next.imported() !== null) return next
     // Unfinished syntax cannot be imported while the user types it.
-    return { ...previous, since: previous.since.compose(transaction.changes) }
+    return { ...previous, fits: false, since: previous.since.compose(transaction.changes) }
   }
 })
+
+function isProse(markdown: string) {
+  return !/[^\p{L}\p{N} .,!?;:'"*_\n-]/u.test(markdown) && !/^[^\p{L}\n]/mu.test(markdown)
+}
 
 /** The length of the common start and end of two strings: text that was kept, or removed and then put back. */
 function unchangedLength(removed: string, inserted: string) {
@@ -122,7 +136,7 @@ const limit = EditorState.transactionFilter.of((transaction) => {
   const maxLength = transaction.startState.facet(realmFacet).getValue(maxLength$)
   // Removing is always allowed, even if it turns markup into visible text.
   if (maxLength === Infinity || !transaction.docChanged || onlyRemoves(transaction)) return transaction
-  return getVisibleLength(transaction.state) <= maxLength ? transaction : []
+  return transaction.state.field(visibleLength).fits || getVisibleLength(transaction.state) <= maxLength ? transaction : []
 })
 
 /**

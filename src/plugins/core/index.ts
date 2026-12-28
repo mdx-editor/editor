@@ -282,6 +282,8 @@ export const rootEditorNodes$ = Cell<AdditionalLexicalNode[]>([])
  * @internal
  */
 export const maxLength$ = Cell(Infinity)
+/** @internal */
+export const usesCoreMarkdownImport$ = Cell<() => boolean>(() => false)
 export const syntaxExtensions$ = Cell<MarkdownParseOptions['syntaxExtensions']>([])
 /** @internal */
 export const mdastExtensions$ = Cell<MdastExtension[]>([])
@@ -1085,6 +1087,19 @@ export const corePlugin = realmPlugin<{
         [addSyntaxExtension$]: [mdxJsx(), mdxMd(), comment],
         [addImportVisitor$]: MdastHTMLVisitor
       })
+    }
+    // Plugins can replace how plain paragraphs are parsed or counted.
+    if (!params?.additionalLexicalNodes?.length) {
+      const visitors = r.getValue(importVisitors$)
+      const syntax = r.getValue(syntaxExtensions$)
+      const extensions = r.getValue(mdastExtensions$)
+      r.pub(
+        usesCoreMarkdownImport$,
+        () =>
+          visitors === r.getValue(importVisitors$) &&
+          syntax === r.getValue(syntaxExtensions$) &&
+          extensions === r.getValue(mdastExtensions$)
+      )
     }
   },
 

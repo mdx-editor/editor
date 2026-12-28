@@ -7,6 +7,7 @@ import { EditorView } from '@codemirror/view'
 import { type Realm } from '@mdxeditor/gurx'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import {
+  addImportVisitor$,
   diffSourcePlugin,
   headingsPlugin,
   linkPlugin,
@@ -96,6 +97,32 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     const { source, paste } = limited(10, '')
     paste('**abcdefghij**')
     expect(source()).toBe('**abcdefghij**')
+  })
+
+  it('uses the exact count when ordinary paragraphs gain unfinished markup', () => {
+    const { source, paste, type } = limited(10, '')
+    paste('a **bc**')
+    type('<123456')
+    expect(source()).toBe('a **bc**<12345')
+  })
+
+  it('counts text added by custom text visitors even for short input', () => {
+    const { source, type } = limited(5, '', [
+      {
+        init(realm) {
+          realm.pub(addImportVisitor$, {
+            priority: 1000,
+            testNode: 'text',
+            visitNode({ mdastNode, actions }) {
+              if (mdastNode.type === 'text') mdastNode.value = mdastNode.value.repeat(2)
+              actions.nextVisitor()
+            }
+          })
+        }
+      }
+    ])
+    type('abc')
+    expect(source()).toBe('ab')
   })
 
   it.each(['**abcdefghij**', '`abcdefghij`', '[hi](https://example.com/long)'])(
