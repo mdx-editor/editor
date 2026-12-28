@@ -357,6 +357,9 @@ importers:
         specifier: ^1.0.2
         version: 1.0.4
     devDependencies:
+      '@gglint/cli':
+        specifier: ^0.8.0
+        version: 0.8.0
       '@ladle/react':
         specifier: ^5.1.1
         version: 5.1.1(@types/node@24.19.5)(@types/react@19.2.7)(acorn@8.18.0)(lightningcss@1.33.0)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)(supports-color@7.2.0)(typescript@7.1.2)(yaml@2.9.1)
@@ -414,6 +417,9 @@ importers:
       express:
         specifier: ^4.18.2
         version: 4.22.2(supports-color@7.2.0)
+      husky:
+        specifier: ^9.1.7
+        version: 9.1.7
       i18next:
         specifier: ^23.10.0
         version: 23.10.0
@@ -879,6 +885,41 @@ packages:
 
   '@gerrit0/mini-shiki@3.23.0':
     resolution: {integrity: sha512-bEMORlG0cqdjVyCEuU0cDQbORWX+kYCeo0kV1lbxF5bt4r7SID2l9bqsxJEM0zndaxpOUT7riCyIVEuqq/Ynxg==}
+
+  '@gglint/cli-darwin-arm64@0.8.0':
+    resolution: {integrity: sha512-akZ0pVyChz9qq/Y9kiya09nZ9C+8S2YEdTgSmW/O/RP8z/DoASOASSCdX2+85dfF5VLpj5GZzN0gGY5E6PI3nA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@gglint/cli-darwin-x64@0.8.0':
+    resolution: {integrity: sha512-7WbYouHsx+vYTMqKYyv4N8vuAmOAwFJ1AgneARwArMFE+rEqRhyVRx00ooz1Rp8flOYlPNZttw2u6eb+NpZvxA==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@gglint/cli-linux-arm64@0.8.0':
+    resolution: {integrity: sha512-cPOb+obX3aoDJFDJgvu+knHK4HR4htmz0CxchUGSReHh30Ggymly8cqPQQPHpFG80EMvHOyO+oEDAPCcjZIHaw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@gglint/cli-linux-x64@0.8.0':
+    resolution: {integrity: sha512-u6uCsAbCBzhD8oL26qk354cuXnNp/QlJkTY9iJxIec6B3oxYp7CR2duHqrroP7bva2HUOYLT8vXLZE624oOlSQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@gglint/cli-win32-arm64@0.8.0':
+    resolution: {integrity: sha512-ceHPRqxHGz/7+9g1KHJWXvgfD6mNvEI7SpKBArubeidsI1WmScI4nTfd7lgaY+GTzICMMuLNwaalTBRlV6snMQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@gglint/cli-win32-x64@0.8.0':
+    resolution: {integrity: sha512-ARFZsxpkAYaBtaxwKt1YeEjQCpzRWqoDbwnfPjdNNOAJYmMXZEFl9ZuzE5aPZ5qp+gUym+PMFu00Ah0NK5iGzg==}
+    cpu: [x64]
+    os: [win32]
+
+  '@gglint/cli@0.8.0':
+    resolution: {integrity: sha512-L+uFYRX8cCaIg3udHbDdIoBKVQaXtNBbfeceS9dXEKEwCV4l/QXgyk404A6C5rT8MLwcgWvrbFPZ4qXtdLh6yg==}
+    engines: {node: '>=14'}
+    hasBin: true
 
   '@inquirer/confirm@5.1.9':
     resolution: {integrity: sha512-NgQCnHqFTjF7Ys2fsqK2WtnA8X1kHyInyG+nMIuHowVTIgIuS10T4AznI/PvbqSpJqjCUqNBlKGh1v3bwLFL4w==}
@@ -4035,6 +4076,11 @@ packages:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
 
+  husky@9.1.7:
+    resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   i18next@23.10.0:
     resolution: {integrity: sha512-/TgHOqsa7/9abUKJjdPeydoyDc0oTi/7u9F8lMSj6ufg4cbC1Oj3f/Jja7zj7WRIhEQKB7Q4eN6y68I9RDxxGQ==}
 
@@ -6766,6 +6812,33 @@ snapshots:
       '@shikijs/themes': 3.23.0
       '@shikijs/types': 3.23.0
       '@shikijs/vscode-textmate': 10.1.0
+
+  '@gglint/cli-darwin-arm64@0.8.0':
+    optional: true
+
+  '@gglint/cli-darwin-x64@0.8.0':
+    optional: true
+
+  '@gglint/cli-linux-arm64@0.8.0':
+    optional: true
+
+  '@gglint/cli-linux-x64@0.8.0':
+    optional: true
+
+  '@gglint/cli-win32-arm64@0.8.0':
+    optional: true
+
+  '@gglint/cli-win32-x64@0.8.0':
+    optional: true
+
+  '@gglint/cli@0.8.0':
+    optionalDependencies:
+      '@gglint/cli-darwin-arm64': 0.8.0
+      '@gglint/cli-darwin-x64': 0.8.0
+      '@gglint/cli-linux-arm64': 0.8.0
+      '@gglint/cli-linux-x64': 0.8.0
+      '@gglint/cli-win32-arm64': 0.8.0
+      '@gglint/cli-win32-x64': 0.8.0
 
   '@inquirer/confirm@5.1.9(@types/node@24.19.5)':
     dependencies:
@@ -9925,6 +9998,8 @@ snapshots:
   human-signals@5.0.0: {}
 
   human-signals@8.0.1: {}
+
+  husky@9.1.7: {}
 
   i18next@23.10.0:
     dependencies:

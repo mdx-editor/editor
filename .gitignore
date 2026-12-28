@@ -13,3 +13,4 @@ tsdoc-metadata.json
 playwright-report/
 test-results/
 blob-report/
+.claude/settings.local.json

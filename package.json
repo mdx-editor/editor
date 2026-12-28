@@ -34,7 +34,8 @@
     "image-upload-backend": "node ./src/examples/file-backend.js",
     "export-icons": "node ./scripts/export-figma-icons.mjs",
     "format": "vp fmt --write 'src/**/*.{ts,tsx}'",
-    "format:check": "vp fmt --check 'src/**/*.{ts,tsx}'"
+    "format:check": "vp fmt --check 'src/**/*.{ts,tsx}'",
+    "prepare": "husky"
   },
   "files": [
     "dist"
@@ -111,6 +112,7 @@
     "react-dom": ">= 18 || >= 19"
   },
   "devDependencies": {
+    "@gglint/cli": "^0.8.0",
     "@ladle/react": "^5.1.1",
     "@ngneat/falso": "^6.4.0",
     "@playwright/test": "1.66.0",
@@ -130,6 +132,7 @@
     "cm6-theme-basic-dark": "^0.2.0",
     "dotenv": "^16.4.5",
     "express": "^4.18.2",
+    "husky": "^9.1.7",
     "i18next": "^23.10.0",
     "jsdom": "^23.0.1",
     "mermaid": "^10.6.1",
