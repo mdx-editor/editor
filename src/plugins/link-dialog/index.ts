@@ -189,7 +189,7 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
             withAnchorText,
             linkNodeKey: state.linkNodeKey,
             decoratorNodeKey: state.decoratorNodeKey,
-            rectangle: state.rectangle
+            rectangle: getNodeRectangle(editor, state.decoratorNodeKey ?? state.linkNodeKey) ?? state.rectangle
           } as EditLinkDialog)
         })
       })
@@ -528,7 +528,9 @@ export const openLinkEditDialog$ = Action((r) => {
       setTimeout(() => {
         editor.getEditorState().read(() => {
           const linkNode = getLinkNodeInSelection(selection)
-          const rectangle = getSelectionRectangle(editor)
+          // A selection can also start or end in the text around the link.
+          const isInLink = [selection.anchor, selection.focus].every((point) => linkNode?.isParentOf(point.getNode()))
+          const rectangle = linkNode && isInLink ? getNodeRectangle(editor, linkNode.getKey()) : getSelectionRectangle(editor)
           if (rectangle === null) {
             return
           }

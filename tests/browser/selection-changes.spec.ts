@@ -115,6 +115,24 @@ for (const length of [0, 3]) {
   })
 }
 
+test('keeps the highlight of an edited link on scroll', async ({ page }) => {
+  // The image above the link moves it once it has loaded.
+  await expect(page.getByRole('img', { name: 'dot' })).toBeVisible()
+  const link = root(page).locator('a').first()
+  await link.click()
+  await page.getByRole('button', { name: 'Edit link URL' }).click()
+  await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('https://example.com/link')
+  const anchor = page.getByTestId('link-dialog-anchor')
+  const before = (await anchor.boundingBox())!
+  await link.evaluate((el) => {
+    el.style.position = 'relative'
+    el.style.top = '12px'
+    window.dispatchEvent(new Event('scroll'))
+  })
+  await expect.poll(async () => (await anchor.boundingBox())?.y).toBe(before.y + 12)
+  expect(await anchor.boundingBox()).toEqual({ ...before, y: before.y + 12 })
+})
+
 test('positions the preview when a created link is entered again', async ({ page }) => {
   const text = page.getByText('Start', { exact: true })
   await text.selectText()
