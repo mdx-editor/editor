@@ -238,7 +238,13 @@ describe('link dialog window change handling', () => {
   it('keeps the edit dialog open on resize when creating a link from a text selection', () => {
     const { realm, element } = setupLinkDialogEditor('Hello world', 0, 5)
     const nextRect = { top: 120, left: 40, width: 50, height: 18 }
-    mockElementRect(element, nextRect)
+    mockElementRect(element, { ...nextRect, width: 110 })
+    const createRange = document.createRange.bind(document)
+    vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = createRange()
+      range.getBoundingClientRect = () => new DOMRect(nextRect.left, nextRect.top, range.toString().length * 10, nextRect.height)
+      return range
+    })
     act(() => {
       realm.pub(linkDialogState$, {
         type: 'edit',

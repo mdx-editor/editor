@@ -253,6 +253,7 @@ export const LinkDialog: React.FC = () => {
   return (
     <Popover.Root open={true}>
       <Popover.Anchor
+        data-testid="link-dialog-anchor"
         data-visible={linkDialogState.type === 'edit'}
         className={styles.linkDialogAnchor}
         style={{

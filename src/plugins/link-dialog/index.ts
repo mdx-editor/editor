@@ -24,7 +24,7 @@ import {
 } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { IS_APPLE } from '../../utils/detectMac'
-import { getNodeRectangle, getSelectedNode, getSelectionRectangle } from '../../utils/lexicalHelpers'
+import { $getSavedSelectionRectangle, getNodeRectangle, getSelectedNode, getSelectionRectangle } from '../../utils/lexicalHelpers'
 import { activeEditor$, addComposerChild$, createActiveEditorSubscription$, currentSelection$, readOnly$, viewMode$ } from '../core'
 import { LinkDialog } from './LinkDialog'
 import { $findMatchingParent } from '@lexical/utils'
@@ -432,7 +432,9 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
         const rectangle =
           (state.linkNodeKey ? getNodeRectangle(activeEditor, state.linkNodeKey) : null) ??
           getSelectionRect() ??
-          ($isRangeSelection(selection) ? getNodeRectangle(activeEditor, selection.anchor.key) : null)
+          ($isRangeSelection(selection)
+            ? activeEditor.getEditorState().read(() => $getSavedSelectionRectangle(activeEditor, selection))
+            : null)
         return rectangle === null ? state : { ...state, rectangle }
       })
     ),

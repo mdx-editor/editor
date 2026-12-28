@@ -90,6 +90,29 @@ test('enters CodeMirror from the block controls with the keyboard', async ({ pag
   await expect(picker).toHaveText('Plain text')
 })
 
+for (const length of [0, 3]) {
+  test('keeps the link draft anchored to ' + (length ? 'partial text' : 'a caret') + ' on scroll', async ({ page }) => {
+    const text = page.getByText('Start', { exact: true })
+    await text.click()
+    await page.keyboard.press(lineStart)
+    await page.keyboard.press('ArrowRight')
+    for (let i = 0; i < length; i++) await page.keyboard.press('Shift+ArrowRight')
+    await page.getByRole('button', { name: 'Create link' }).click()
+    const input = page.getByRole('dialog').getByRole('textbox').first()
+    await input.fill('https://example.com/draft')
+    const anchor = page.getByTestId('link-dialog-anchor')
+    const before = (await anchor.boundingBox())!
+    await text.evaluate((el) => {
+      el.style.position = 'relative'
+      el.style.top = '12px'
+      window.dispatchEvent(new Event('scroll'))
+    })
+    await expect.poll(async () => (await anchor.boundingBox())?.y).toBe(before.y + 12)
+    expect(await anchor.boundingBox()).toEqual({ ...before, y: before.y + 12 })
+    await expect(input).toHaveValue('https://example.com/draft')
+  })
+}
+
 test('positions the preview when a created link is entered again', async ({ page }) => {
   const text = page.getByText('Start', { exact: true })
   await text.selectText()

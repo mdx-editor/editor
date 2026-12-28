@@ -1,5 +1,6 @@
 import {
   $createParagraphNode,
+  $getNodeByKey,
   $getRoot,
   $getSelection,
   $isRangeSelection,
@@ -11,7 +12,7 @@ import {
   TextNode
 } from 'lexical'
 import { $generateJSONFromSelectedNodes, $generateNodesFromSerializedNodes } from '@lexical/clipboard'
-import { $isAtNodeEnd } from '@lexical/selection'
+import { $isAtNodeEnd, createDOMRange } from '@lexical/selection'
 import { tap } from './fp'
 import { ExportMarkdownFromLexicalOptions, exportMarkdownFromLexical } from '../exportMarkdownFromLexical'
 
@@ -80,6 +81,22 @@ export function getNodeRectangle(editor: LexicalEditor, nodeKey: string) {
     return null
   }
   return adjustedRectangle(element.getBoundingClientRect(), rootElement)
+}
+
+/** @internal */
+export function $getSavedSelectionRectangle(editor: LexicalEditor, selection: RangeSelection) {
+  const { anchor, focus } = selection
+  if (selection.isCollapsed()) {
+    const rect = getNodeRectangle(editor, anchor.key)
+    return rect && { ...rect, width: 0 }
+  }
+  // The URL input owns the native selection. Rebuild the text range without moving focus.
+  const root = editor.getRootElement()
+  const start = $getNodeByKey(anchor.key)
+  const end = $getNodeByKey(focus.key)
+  if (!root || !start || !end) return null
+  const range = createDOMRange(editor, start, anchor.offset, end, focus.offset)
+  return range ? adjustedRectangle(range.getBoundingClientRect(), root) : null
 }
 
 /**
