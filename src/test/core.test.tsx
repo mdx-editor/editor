@@ -233,6 +233,36 @@ describe('markdown import export', () => {
     expect(ref.current!.getMarkdown()).toBe(markdown)
   })
 
+  it.each([
+    ['blockquote', () => [$createQuoteNode().append($createTextNode('A')), $createQuoteNode().append($createTextNode('B'))], '> A\n>\n> B'],
+    ['paragraph', () => [$createQuoteNode().append($createParagraphNode().append($createTextNode('A')), $createTextNode('B'))], '> AB']
+  ])('keeps both texts when joining into a new %s', (type, $createQuotes, expected) => {
+    const editor = createEditor({ nodes: [QuoteNode] })
+    editor.update(() => $getRoot().append(...$createQuotes()), { discrete: true })
+
+    const markdown = editor.getEditorState().read(() =>
+      exportMarkdownFromLexical({
+        root: $getRoot(),
+        visitors: [
+          LexicalRootVisitor,
+          LexicalParagraphVisitor,
+          LexicalTextVisitor,
+          {
+            ...LexicalQuoteVisitor,
+            shouldJoin: (prev, next) => prev.type === type && next.type === type,
+            join: (prev) => ({ ...prev })
+          }
+        ],
+        toMarkdownExtensions: [],
+        toMarkdownOptions: {},
+        jsxComponentDescriptors: [],
+        jsxIsAvailable: false
+      })
+    )
+
+    expect(markdown.trim()).toBe(expected)
+  })
+
   it('works with italics', () => {
     testIdenticalMarkdown(`*Hello* World`)
   })

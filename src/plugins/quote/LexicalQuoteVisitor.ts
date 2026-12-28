@@ -5,9 +5,10 @@ import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 export const LexicalQuoteVisitor: LexicalExportVisitor<QuoteNode, Mdast.Blockquote> = {
   testLexicalNode: $isQuoteNode,
   visitLexicalNode: ({ lexicalNode, mdastParent, actions }) => {
-    const quote: Mdast.Blockquote = { type: 'blockquote', children: [] }
-    actions.appendToParent(mdastParent, quote)
-    let paragraph: Mdast.Paragraph | null = null
+    // Custom visitors can join a new node with the one before it, so the children go into the returned node.
+    const quote = actions.appendToParent(mdastParent, { type: 'blockquote', children: [] })
+    if (!('children' in quote)) return
+    let paragraph: Mdast.Nodes | null = null
     for (const child of lexicalNode.getChildren()) {
       if (!child.isInline()) {
         paragraph = null
@@ -15,11 +16,8 @@ export const LexicalQuoteVisitor: LexicalExportVisitor<QuoteNode, Mdast.Blockquo
         continue
       }
       // Imported quotes hold paragraphs, but quotes created in the editor hold their text directly.
-      if (!paragraph) {
-        paragraph = { type: 'paragraph', children: [] }
-        actions.appendToParent(quote, paragraph)
-      }
-      actions.visit(child, paragraph)
+      paragraph ??= actions.appendToParent(quote, { type: 'paragraph', children: [] })
+      if ('children' in paragraph) actions.visit(child, paragraph)
     }
   }
 }
