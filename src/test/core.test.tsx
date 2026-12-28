@@ -13,6 +13,7 @@ import {
   linkPlugin,
   MDXEditor,
   MDXEditorMethods,
+  quotePlugin,
   thematicBreakPlugin
 } from '../'
 import { act, render } from '@testing-library/react'
@@ -30,7 +31,7 @@ import {
   ParagraphNode,
   TextNode
 } from 'lexical'
-import { QuoteNode } from '@lexical/rich-text'
+import { $createQuoteNode, QuoteNode } from '@lexical/rich-text'
 import {
   importMdastTreeToLexical,
   importMarkdownToLexical,
@@ -56,7 +57,7 @@ import { MdastListVisitor } from '../plugins/lists/MdastListVisitor'
 import { MdastCodeVisitor } from '../plugins/codeblock/MdastCodeVisitor'
 import { CodeBlockVisitor } from '../plugins/codeblock/CodeBlockVisitor'
 import { CodeBlockNode } from '../plugins/codeblock/CodeBlockNode'
-import { LinkNode } from '@lexical/link'
+import { $createLinkNode, LinkNode } from '@lexical/link'
 import type * as Mdast from 'mdast'
 import { MdastLinkVisitor } from '../plugins/link/MdastLinkVisitor'
 import { IS_ITALIC, IS_UNDERLINE } from '../FormatConstants'
@@ -189,6 +190,77 @@ describe('markdown import export', () => {
 > two
 >
 > three`)
+  })
+
+  it.each([
+    ['nothing', () => [], '>'],
+    [
+      'formatted text and a link',
+      () => [
+        $createTextNode('run '),
+        $createTextNode('npm').toggleFormat('bold'),
+        $createTextNode(' or read '),
+        $createLinkNode('/docs').append($createTextNode('the docs'))
+      ],
+      '> run **npm** or read [the docs](/docs)'
+    ],
+    ['a line break', () => [$createTextNode('one'), $createLineBreakNode(), $createTextNode('two')], '> one\\\n> two'],
+    [
+      'text around a paragraph',
+      () => [
+        $createTextNode('one '),
+        $createTextNode('two').toggleFormat('bold'),
+        $createParagraphNode().append($createTextNode('three')),
+        $createTextNode('four')
+      ],
+      '> one **two**\n>\n> three\n>\n> four'
+    ]
+  ])('exports a blockquote created in the editor with %s', (_, $createChildren, markdown) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container } = render(<MDXEditor ref={ref} markdown="" plugins={[linkPlugin(), quotePlugin()]} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot()
+            .clear()
+            .append($createQuoteNode().append(...$createChildren()))
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+
+    expect(ref.current!.getMarkdown()).toBe(markdown)
+  })
+
+  it.each([
+    ['blockquote', () => [$createQuoteNode().append($createTextNode('A')), $createQuoteNode().append($createTextNode('B'))], '> A\n>\n> B'],
+    ['paragraph', () => [$createQuoteNode().append($createParagraphNode().append($createTextNode('A')), $createTextNode('B'))], '> AB']
+  ])('keeps both texts when joining into a new %s', (type, $createQuotes, expected) => {
+    const editor = createEditor({ nodes: [QuoteNode] })
+    editor.update(() => $getRoot().append(...$createQuotes()), { discrete: true })
+
+    const markdown = editor.getEditorState().read(() =>
+      exportMarkdownFromLexical({
+        root: $getRoot(),
+        visitors: [
+          LexicalRootVisitor,
+          LexicalParagraphVisitor,
+          LexicalTextVisitor,
+          {
+            ...LexicalQuoteVisitor,
+            shouldJoin: (prev, next) => prev.type === type && next.type === type,
+            join: (prev) => ({ ...prev })
+          }
+        ],
+        toMarkdownExtensions: [],
+        toMarkdownOptions: {},
+        jsxComponentDescriptors: [],
+        jsxIsAvailable: false
+      })
+    )
+
+    expect(markdown.trim()).toBe(expected)
   })
 
   it('works with italics', () => {
