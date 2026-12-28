@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { $createParagraphNode, $createTextNode, $getRoot, getNearestEditorFromDOMNode } from 'lexical'
+import { $createParagraphNode, $createTextNode, $getRoot, CLICK_COMMAND, COMMAND_PRIORITY_HIGH, getNearestEditorFromDOMNode } from 'lexical'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { toolbarPlugin } from '../plugins/toolbar'
 import { tablePlugin } from '../plugins/table'
@@ -750,4 +750,35 @@ it.each([false, true])('renders literal dimensions without passing arbitrary att
   expect(image).toHaveAttribute('width', '50%')
   expect(image).toHaveAttribute('height', 'auto')
   expect(image).not.toHaveAttribute('onerror')
+})
+
+it.each([
+  { stop: true, readOnly: false },
+  { stop: false, readOnly: false },
+  { stop: true, readOnly: true }
+])('delivers image clicks to the editor with stop=$stop and readOnly=$readOnly', async ({ stop, readOnly }) => {
+  const onPageClick = vi.fn()
+  const onEditorClick = vi.fn(() => false)
+  render(
+    <div onClick={onPageClick}>
+      <div
+        onClick={(event) => {
+          if (stop) event.stopPropagation()
+        }}
+      >
+        <MDXEditor markdown={`![photo](${url})`} plugins={[imagePlugin()]} readOnly={readOnly} />
+      </div>
+    </div>
+  )
+  const image = await screen.findByRole('img', { name: 'photo' })
+  const editor = getNearestEditorFromDOMNode(image)!
+  const unregister = editor.registerCommand(CLICK_COMMAND, onEditorClick, COMMAND_PRIORITY_HIGH)
+  await act(async () => {
+    fireEvent.click(image)
+    await Promise.resolve()
+  })
+  unregister()
+  expect(onPageClick).toHaveBeenCalledTimes(stop ? 0 : 1)
+  expect(onEditorClick).toHaveBeenCalledTimes(readOnly ? 0 : 1)
+  expect(image.parentElement).toHaveAttribute('draggable', String(!readOnly))
 })

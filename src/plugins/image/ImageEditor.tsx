@@ -204,6 +204,15 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
     }
   }, [allowSetImageDimensions, width, height])
 
+  const onImageClick = (event: React.MouseEvent) => {
+    // React bubbles portal clicks through the host app before they reach Lexical's root listener.
+    queueMicrotask(() => {
+      if (event.isPropagationStopped() && event.target === imageRef.current && editor.isEditable()) {
+        editor.dispatchCommand(CLICK_COMMAND, event.nativeEvent)
+      }
+    })
+  }
+
   React.useEffect(() => {
     let isMounted = true
     const unregister = mergeRegister(
@@ -305,7 +314,7 @@ export function ImageEditor({ src, title, alt, nodeKey, width, height, rest }: I
     <React.Suspense fallback={ImagePlaceholderComponent ? <ImagePlaceholderComponent /> : null}>
       <div className={styles.imageWrapper} data-editor-block-type="image">
         <div className={styles.imageFrame}>
-          <div draggable={draggable}>
+          <div draggable={draggable} onClick={onImageClick}>
             <LazyImage
               width={displayDimension('width', width)}
               height={displayDimension('height', height)}
