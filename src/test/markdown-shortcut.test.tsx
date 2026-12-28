@@ -2,9 +2,20 @@ import React from 'react'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { act, render } from '@testing-library/react'
 import { QUOTE, registerMarkdownShortcuts, type ElementTransformer, type Transformer } from '@lexical/markdown'
+import { $createLinkNode, LinkNode } from '@lexical/link'
 import { $isHeadingNode, HeadingNode } from '@lexical/rich-text'
-import { $createParagraphNode, $createTextNode, $getRoot, $getSelection, $isRangeSelection, createEditor } from 'lexical'
+import {
+  $createLineBreakNode,
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  createEditor
+} from 'lexical'
 import { Realm, RealmContext } from '@mdxeditor/gurx'
+import { codeBlockPlugin } from '../plugins/codeblock'
+import { $isCodeBlockNode, CodeBlockNode } from '../plugins/codeblock/CodeBlockNode'
 import { composerChildren$, tableCellEditorChildren$ } from '../plugins/core'
 import { ALL_HEADING_LEVELS, headingsPlugin, type HEADING_LEVEL } from '../plugins/headings'
 import { markdownShortcutPlugin } from '../plugins/markdown-shortcut'
@@ -175,6 +186,62 @@ describe('heading shortcut transformation', () => {
           expect(block.getType()).toBe('paragraph')
           expect(block.getTextContent()).toBe(marker + ' ')
         }
+      })
+    } finally {
+      unregister()
+    }
+  })
+})
+
+describe('code block shortcut transformation', () => {
+  it.each([
+    { line: 'an empty line', $createRest: () => [], code: '' },
+    { line: 'a line of text', $createRest: () => [$createTextNode('npm install')], code: 'npm install' },
+    {
+      line: 'lines with bold and linked text',
+      $createRest: () => [
+        $createTextNode('npm '),
+        $createTextNode('install').toggleFormat('bold'),
+        $createLineBreakNode(),
+        $createLinkNode('https://docs.npmjs.com').append($createTextNode('npm test'))
+      ],
+      code: 'npm install\nnpm test'
+    }
+  ])('creates a code block from $line', async ({ $createRest, code }) => {
+    const realm = new Realm()
+    codeBlockPlugin().init?.(realm)
+    markdownShortcutPlugin().init?.(realm)
+    const editor = createEditor({
+      namespace: 'code-block-shortcut-test',
+      nodes: [CodeBlockNode, LinkNode],
+      onError(error) {
+        throw error
+      }
+    })
+    const unregister = registerMarkdownShortcuts(editor, renderRealmShortcuts(realm).transformers())
+    try {
+      editor.update(
+        () => {
+          const fence = $createTextNode('```js')
+          $getRoot().append($createParagraphNode().append(fence, ...$createRest()))
+          fence.selectEnd()
+        },
+        { discrete: true }
+      )
+      editor.update(
+        () => {
+          const selection = $getSelection()
+          if ($isRangeSelection(selection)) {
+            selection.insertText(' ')
+          }
+        },
+        { discrete: true }
+      )
+      await Promise.resolve()
+
+      editor.getEditorState().read(() => {
+        const blocks = $getRoot().getChildren()
+        expect(blocks.map((block) => $isCodeBlockNode(block) && [block.getLanguage(), block.getCode()])).toEqual([['js', code]])
       })
     } finally {
       unregister()
