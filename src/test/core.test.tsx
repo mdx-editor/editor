@@ -1,5 +1,8 @@
 import { runInNewContext } from 'node:vm'
 import React from 'react'
+import * as markdownImport from '../importMarkdownToLexical'
+import * as markdownExport from '../exportMarkdownFromLexical'
+import { listsPlugin } from '../plugins/lists'
 import { expectTypeOf, describe, expect, it, test, vi } from 'vite-plus/test'
 import {
   BoldItalicUnderlineToggles,
@@ -710,6 +713,31 @@ it('allows deleting one character at a time from over-limit content without losi
   expect(edit('')).toBe('abcde')
   expect(edit('x')).toBe('abcde')
   expect(edit('')).toBe('abcd')
+})
+
+it('exports once and does not reimport Markdown on a rich-text edit with common plugins', () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(
+    <MDXEditor
+      ref={ref}
+      markdown={'> **quote**\n\n1. item\n\n[link](https://example.com?a=1&b=2)\n\nend'}
+      plugins={[headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin(), maxLengthPlugin(1000)]}
+    />
+  )
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
+  using exports = vi.spyOn(markdownExport, 'exportMarkdownFromLexical')
+  act(() => {
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes().at(-1)!.selectEnd().insertText('ing')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown().trim()).toMatch(/ending$/)
+  expect(imports).not.toHaveBeenCalled()
+  expect(exports).toHaveBeenCalledTimes(1)
 })
 
 it('keeps an external replacement when it interrupts composition', async () => {

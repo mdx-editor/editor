@@ -1,12 +1,13 @@
 import React from 'react'
-import { TextNode } from 'lexical'
+import * as lexical from 'lexical'
+import * as markdownImport from '../importMarkdownToLexical'
 import { act, render } from '@testing-library/react'
 import { isolateHistory, undo } from '@codemirror/commands'
 import { deleteMarkupBackward } from '@codemirror/lang-markdown'
-import { EditorState, type Extension, Prec } from '@codemirror/state'
+import { EditorState, type Extension, Prec, Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { type Realm } from '@mdxeditor/gurx'
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import {
   addImportVisitor$,
   addLexicalNode$,
@@ -24,6 +25,9 @@ import {
 import { realmPlugin } from '../RealmWithPlugins'
 import { visibleLength } from '../plugins/diff-source/maxLengthExtension'
 import { viewMode$ } from '../plugins/core'
+
+// Native ESM exports cannot be spied on directly. Keep the real implementations.
+vi.mock(import('lexical'), async (load) => ({ ...(await load()) }))
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
 beforeAll(() => {
@@ -90,6 +94,62 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   const limited = (max: number, markdown: string, extra: RealmPlugin[] = []) =>
     setup(viewMode, markdown, [maxLengthPlugin(max), diffSourcePlugin({ viewMode }), ...extra])
 
+  it.each([true, false])('avoids full imports during large edits (limit enabled: %s)', (enabled) => {
+    const plugins = [diffSourcePlugin({ viewMode }), headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()]
+    if (enabled) plugins.push(maxLengthPlugin(120000))
+    const { source, paste, type, backspace, moveToEnd } = setup(viewMode, '', plugins)
+    const body = 'This is (ordinary) **formatted** paragraph text.\n\n'.repeat(2000) + '- end'
+    const markdown = enabled ? body : '# Heading\n\n' + body
+    using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
+    using editors = vi.spyOn(lexical, 'createEditor')
+    paste(markdown)
+    moveToEnd()
+    type('ing')
+    backspace()
+    expect(source()).toBe(markdown + 'in')
+    expect(imports).not.toHaveBeenCalled()
+    expect(editors).not.toHaveBeenCalled()
+  })
+
+  it('checks a local edit without flattening the whole CodeMirror document again', () => {
+    const { view, paste } = limited(120000, '', [listsPlugin()])
+    paste('Paragraph\n\n- item\n\n'.repeat(5000) + 'end')
+    // Isolate the length filter from the view listener that publishes Markdown.
+    using strings = vi.spyOn(Text.prototype, 'toString')
+    const { state } = view.state.update({ changes: { from: view.state.doc.length, insert: 's' } })
+    expect(state.doc.length).toBe(view.state.doc.length + 1)
+    expect(strings.mock.contexts.some((doc) => doc === state.doc)).toBe(false)
+  })
+
+  it('updates the bullet count across line joins, splits and multiple edits', () => {
+    const { view, paste } = limited(100, '', [listsPlugin()])
+    paste('abc\n- one\n- two')
+    const joined = view.state.update({ changes: { from: 3, to: 4 } }).state
+    expect(joined.field(visibleLength).proseBullets).toBe(1)
+    const split = joined.update({
+      changes: [
+        { from: 3, insert: '\n' },
+        { from: 5, insert: 'a' },
+        { from: 9, to: 11 }
+      ]
+    }).state
+    expect(split.doc.toString()).toBe('abc\n- aone\ntwo')
+    expect(split.field(visibleLength).proseBullets).toBe(1)
+    const invalid = split.update({ changes: { from: 0, insert: '>' } }).state
+    expect(invalid.field(visibleLength).proseBullets).toBeNull()
+  })
+
+  it('shares an exact count between the filter and the accepted edit', () => {
+    const { source, type, moveToEnd } = limited(10, '> a', [quotePlugin()])
+    using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
+    using editors = vi.spyOn(lexical, 'createEditor')
+    type('b')
+    moveToEnd()
+    expect(source()).toBe('> ab')
+    expect(imports).toHaveBeenCalledTimes(1)
+    expect(editors).toHaveBeenCalledTimes(1)
+  })
+
   it('does not let typing exceed the limit', () => {
     const { ref, type } = limited(10, 'Hello')
     type('worldagain')
@@ -133,7 +193,7 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   it('defers importing paragraphs and flat bullets with common plugins until an exact count is needed', () => {
     const { view, source, paste, type } = limited(20, '', [headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()])
     paste('a (b) **c**\n\n- d')
-    expect(view.state.field(visibleLength).fits).toBe(true)
+    expect(view.state.field(visibleLength).proseBullets).toBe(1)
     type('<123456789')
     // Seven visible characters, two before the list, one item, two after it.
     expect(source()).toBe('a (b) **c**\n\n- d<1234567')
@@ -146,7 +206,7 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   })
 
   it('uses the exact count when a plugin registers a custom node', () => {
-    class CustomNode extends TextNode {
+    class CustomNode extends lexical.TextNode {
       static getType() {
         return 'custom-text'
       }
@@ -162,7 +222,7 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
       }
     ])
     type('a')
-    expect(view.state.field(visibleLength).fits).toBe(false)
+    expect(view.state.field(visibleLength).proseBullets).toBeNull()
   })
 
   it('counts text added by custom text visitors even for short input', () => {

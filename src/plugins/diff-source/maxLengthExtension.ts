@@ -57,7 +57,8 @@ function visibleTextLength(realm: Realm, markdown: string): number | null {
 const realmFacet = Facet.define<Realm, Realm>({ combine: ([realm]) => realm })
 
 interface VisibleLength {
-  fits: boolean
+  /** Non-null only when the prose estimate proves that the document fits. */
+  proseBullets: number | null
   /** The last document that could be imported. If there was none, the one the state was created with. */
   doc: Text
   /** The length of that document. Null if it cannot be imported either. */
@@ -66,10 +67,10 @@ interface VisibleLength {
   since: ChangeSet
 }
 
-function startCounting(realm: Realm, doc: Text, fits = false): VisibleLength {
+function startCounting(realm: Realm, doc: Text, proseBullets: number | null = null): VisibleLength {
   let length: number | null | undefined
   return {
-    fits,
+    proseBullets,
     doc,
     // Measured on first use: a state can be created before the plugins are initialized.
     imported: () => (length === undefined ? (length = visibleTextLength(realm, doc.toString())) : length),
@@ -85,24 +86,44 @@ export const visibleLength = StateField.define<VisibleLength>({
     const realm = transaction.startState.facet(realmFacet)
     const max = realm.getValue(maxLength$)
     const doc = transaction.newDoc
-    // For ordinary paragraphs the source length bounds the visible length.
-    // Keep the exact count lazy in case the next edit introduces unfinished syntax.
-    if (max === Infinity || (doc.length <= max && proseFits(realm, doc.toString(), max))) {
-      return startCounting(realm, doc, true)
+    if (max === Infinity) return startCounting(realm, doc)
+    if (doc.length <= max) {
+      const bullets = countProseBullets(previous, transaction)
+      // Reserve two characters per bullet for extra block boundaries.
+      if (bullets !== null && doc.length + 2 * bullets <= max && realm.getValue(canEstimateTextLength$)(bullets > 0)) {
+        return startCounting(realm, doc, bullets)
+      }
     }
     const next = startCounting(realm, doc)
     if (next.imported() !== null) return next
     // Unfinished syntax cannot be imported while the user types it.
-    return { ...previous, fits: false, since: previous.since.compose(transaction.changes) }
+    return { ...previous, proseBullets: null, since: previous.since.compose(transaction.changes) }
   }
 })
 
-function proseFits(realm: Realm, markdown: string, max: number) {
-  if (/[^\p{L}\p{N} .,!?;:'"*()_\n-]/u.test(markdown) || /^(?![-*] \p{L})[^\p{L}\n]/mu.test(markdown)) return false
-  // Each flat bullet pays for its item separator with its marker. Reserve two
-  // more characters per item for block boundaries and a trailing paragraph.
-  const bullets = markdown.match(/^[-*] /gm)?.length ?? 0
-  return markdown.length + 2 * bullets <= max && realm.getValue(canEstimateTextLength$)(bullets > 0)
+function countProseBullets(previous: VisibleLength, transaction: Transaction) {
+  const doc = transaction.newDoc
+  let markdown: string
+  let bullets = 0
+  if (previous.proseBullets === null) {
+    markdown = doc.toString()
+  } else {
+    // Eligibility depends only on complete lines. Include both sides of any
+    // inserted or deleted newline, even when several edits touch the same line.
+    const old = previous.doc
+    let from = old.length
+    let to = 0
+    transaction.changes.iterChangedRanges((start, end) => {
+      from = Math.min(from, start)
+      to = Math.max(to, end)
+    })
+    from = old.lineAt(from).from
+    to = old.lineAt(to).to
+    bullets = previous.proseBullets - (old.sliceString(from, to).match(/^[-*] /gm)?.length ?? 0)
+    markdown = doc.sliceString(from, to + doc.length - old.length)
+  }
+  if (/[^\p{L}\p{N} .,!?;:'"*()_\n-]/u.test(markdown) || /^(?![-*] \p{L})[^\p{L}\n]/mu.test(markdown)) return null
+  return bullets + (markdown.match(/^[-*] /gm)?.length ?? 0)
 }
 
 /** The length of the common start and end of two strings: text that was kept, or removed and then put back. */
@@ -138,7 +159,7 @@ function onlyRemoves(transaction: Transaction) {
 }
 
 function fitsLimit(state: EditorState, max: number) {
-  return state.field(visibleLength).fits || getVisibleLength(state) <= max
+  return state.field(visibleLength).proseBullets !== null || getVisibleLength(state) <= max
 }
 
 /**

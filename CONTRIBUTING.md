@@ -46,6 +46,10 @@ The build uses TypeScript 7 throughout. `vp build` emits JavaScript and CSS, the
 
 Tests are located in `src/test/**/*.test.{ts,tsx}`
 
+### Editing performance
+
+When changing code that runs on each edit, check how the work grows with document size. The tests in `src/test/maxlength-source-mode.test.tsx` count Markdown imports and editor creation during edits to a 100 KB document. The list tests count sibling reads to catch repeated scans. These checks run in the normal pull request suite. Prefer operation counts for CI because elapsed time varies across runners.
+
 ### Browser compatibility tests
 
 Install the Playwright-matched browsers once after installing dependencies:
