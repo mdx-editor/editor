@@ -335,7 +335,7 @@
 }
 
 .selectTrigger[data-placeholder] > span:first-child {
-  color: var(--baseBorderHover);
+  color: var(--baseText);
 }
 
 .toolbarButtonSelectTrigger {

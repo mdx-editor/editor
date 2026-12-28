@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   getCodeBlockLanguageSelectData,
   normalizeCodeBlockLanguages,
@@ -169,6 +172,26 @@ describe('getCodeBlockLanguageSelectData', () => {
         { value: 'brainfuck', label: 'brainfuck' }
       ]
     })
+  })
+
+  // The default code colors and the select placeholder clear WCAG AA
+  // 4.5:1 on white (#1011, color-contrast).
+  it('uses code and placeholder colors that clear 4.5:1 on white', () => {
+    const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+    const ratio = (hex: string) => {
+      const value = Number.parseInt(hex.slice(1), 16)
+      const lum = 0.2126 * lin(((value >> 16) & 255) / 255) + 0.7152 * lin(((value >> 8) & 255) / 255) + 0.0722 * lin((value & 255) / 255)
+      return 1.05 / (lum + 0.05)
+    }
+    const here = dirname(fileURLToPath(import.meta.url))
+    const theme = readFileSync(resolve(here, '../plugins/codemirror/contrastTheme.ts'), 'utf8')
+    const colors = [...theme.matchAll(/#[0-9a-f]{6}/g)].map((match) => match[0])
+    expect(colors.length).toBeGreaterThan(5)
+    for (const color of colors) expect(ratio(color), color).toBeGreaterThanOrEqual(4.5)
+    const css = readFileSync(resolve(here, '../styles/ui.module.css'), 'utf8')
+    const rule = css.match(/\.selectTrigger\[data-placeholder\][^{]*\{[^}]*\}/)?.[0] ?? ''
+    expect(rule).toContain('color: var(--baseText)')
+    expect(rule).not.toContain('--baseBorderHover')
   })
 
   it('keeps the empty-language sentinel intact', () => {
