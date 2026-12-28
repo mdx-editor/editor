@@ -14,7 +14,8 @@ export const MdastListVisitor: MdastImportVisitor<Mdast.List> = {
     const parent = getImportPoint(lexicalParent)
     // Lexical merges adjacent ordered lists even when the second restarts numbering.
     if (mdastNode.ordered && mdastParent) {
-      const previous = mdastParent.children[mdastParent.children.indexOf(mdastNode) - 1]
+      const index = mdastParent.children.indexOf(mdastNode)
+      const previous = index > 0 ? mdastParent.children[index - 1] : undefined
       if (previous?.type === 'list' && previous.ordered && (previous.start ?? 1) + previous.children.length !== lexicalNode.getStart()) {
         parent.append($createParagraphNode())
       }
