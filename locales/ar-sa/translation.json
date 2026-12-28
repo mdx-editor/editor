@@ -23,7 +23,7 @@
     "dialogDescription": "أدرج صورة من عنوان URL، أو ارفع صورة من جهازك.",
     "dialogDescriptionNoUpload": "أدرج صورة من عنوان URL.",
     "addViaUrlInstructionsNoUpload": "أضف صورة من عنوان URL:",
-    "uploading": "جاري رفع الصورة…",
+    "uploading": "جارٍ رفع الصورة…",
     "uploadError": "فشل رفع الصورة. حاول مرة أخرى."
   },
   "imageEditor": {
