@@ -23,6 +23,8 @@ import {
   $isRootNode,
   $getSelection,
   $isRangeSelection,
+  $setCompositionKey,
+  COMPOSITION_START_TAG,
   getNearestEditorFromDOMNode,
   $createLineBreakNode,
   $createParagraphNode,
@@ -707,6 +709,23 @@ it('allows deleting one character at a time from over-limit content without losi
   expect(edit('')).toBe('abcde')
   expect(edit('x')).toBe('abcde')
   expect(edit('')).toBe('abcd')
+})
+
+it('allows an IME replacement to shorten text that still exceeds the limit', () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="abcdef" plugins={[maxLengthPlugin(3)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    editor.update(
+      () => {
+        const text = $getRoot().getAllTextNodes()[0]
+        $setCompositionKey(text.getKey())
+        text.select(4, 6).insertText('한')
+      },
+      { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('abcd한')
 })
 
 it('provides a real output root to a custom root visitor', () => {

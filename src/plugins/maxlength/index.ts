@@ -31,8 +31,10 @@ export const maxLengthPlugin = realmPlugin<number>({
         if (!editor.isComposing()) beforeComposition = null
         // A preedit may contain selected text or a temporary placeholder. Reject the
         // entire composition instead of trimming into text that was there before it.
-        if (beforeComposition && rootNode.getTextContentSize() > maxLength) {
+        if (beforeComposition) {
           const original = beforeComposition
+          const size = rootNode.getTextContentSize()
+          if (size <= maxLength || size <= original.read(() => rootNode.getTextContentSize())) return
           beforeComposition = null
           $setCompositionKey(null)
           $restoreEditorState(editor, original)
