@@ -557,6 +557,7 @@
   align-items: stretch;
   gap: var(--spacing-2);
   padding: 0;
+  min-width: 0;
 }
 
 .linkDialogInputContainer {
@@ -625,6 +626,11 @@
   font-size: var(--text-sm);
 }
 
+.linkDialogPopoverContent {
+  box-sizing: border-box;
+  max-width: var(--radix-popover-content-available-width);
+}
+
 .largeDialogContent {
   @mixin drop-shadow-sm;
   gap: var(--spacing-0_5);
@@ -679,6 +685,7 @@
 }
 
 .linkDialogPreviewAnchor {
+  min-width: 0;
   margin-inline-end: var(--spacing-1);
   display: flex;
   align-items: center;
@@ -698,6 +705,10 @@
     overflow-x: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  & svg {
+    flex-shrink: 0;
   }
 }
 
@@ -1203,6 +1214,7 @@
 .downshiftInput {
   @mixin clear-form-element;
   width: 20rem;
+  min-width: 0;
   padding: var(--spacing-2) var(--spacing-3);
   font-size: var(--text-sm);
 
