@@ -463,6 +463,19 @@ export const setMarkdown$ = Signal<string>((r) => {
           if (pending !== request) return
           pending = null
           r.pub(muteChange$, false)
+          // A clear can be followed by another setMarkdown in the same batch.
+          if (theNewMarkdownValue.trim() !== '') return
+          if (!inFocus || r.getValue(activeEditor$) !== editor) {
+            // A removed nested editor can still publish its old selection before it unmounts.
+            r.pubIn({ [activeEditor$]: editor, [currentFormat$]: 0 })
+            return
+          }
+          editor.update(() => {
+            const selection = $getSelection()
+            if (!$isRangeSelection(selection) || $getRoot().getTextContentSize() > 0) return
+            selection.setFormat(0)
+            selection.setStyle('')
+          })
         }
       }
     )
