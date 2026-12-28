@@ -1,3 +1,4 @@
+import { $insertDataTransferForRichText } from '@lexical/clipboard'
 import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
 import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
 import { act, fireEvent, render } from '@testing-library/react'
@@ -234,6 +235,44 @@ it.each([
     )
   })
   expect(ref.current!.getMarkdown()).toBe(markdown.replace('first', 'first' + suffix))
+})
+
+function pasteHtml(html: string) {
+  const ref = React.createRef<MDXEditorMethods>()
+  let editor!: LexicalEditor
+  const captureEditor = {
+    postInit(r: Realm) {
+      editor = r.getValue(rootEditor$)!
+    }
+  }
+  render(<MDXEditor ref={ref} markdown="" plugins={[listsPlugin(), captureEditor]} />)
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- jsdom has no DataTransfer. The paste handler reads only these fields.
+  const data = { types: ['text/html'], getData: (type: string) => (type === 'text/html' ? html : '') } as unknown as DataTransfer
+  act(() => {
+    editor.update(
+      () => {
+        $insertDataTransferForRichText(data, $getRoot().selectEnd(), editor)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  return ref.current!.getMarkdown().trim()
+}
+
+describe('lists that skip a level (#178)', () => {
+  it.each([
+    ['bullets', '<ul><li>a</li><ul><ul><li>b</li></ul></ul><li>c</li></ul>', '* a\n  * b\n* c'],
+    ['numbers', '<ol><li>a</li><ol><ol><li>b</li><li>c</li></ol></ol><li>d</li></ol>', '1. a\n   1. b\n   2. c\n2. d'],
+    ['numbers under bullets', '<ul><li>a</li><ul><ol><li>b</li><li>c</li></ol></ul></ul>', '* a\n  1. b\n  2. c'],
+    ['numbers before a bullet', '<ul><li>a</li><ul><ol><li>b</li><li>c</li></ol><li>d</li></ul></ul>', '* a\n  1. b\n  2. c\n  * d'],
+    ['numbers that start at 5', '<ul><li>a</li><ul><ol start="5"><li>b</li></ol></ul></ul>', '* a\n\n  5. b'],
+    ['bullets before a number', '<ol><ul><li>a</li><li>b</li></ul><li>c</li></ol>', '* a\n* b\n\n1. c'],
+    ['numbers after another nested list', '<ul><li>a</li><ul><li>b</li></ul><ol><ol><li>c</li></ol></ol></ul>', '* a\n  * b\n  1. c'],
+    ['a deeper start', '<ul><ul><ul><li>a</li></ul><li>b</li></ul><li>c</li></ul>', '* a\n* b\n* c']
+  ])('keeps the text and markers of pasted %s', (_, html, markdown) => {
+    expect(pasteHtml(html)).toBe(markdown)
+    expect(roundTrip(markdown)).toBe(markdown)
+  })
 })
 
 describe('paragraph after a nested list', () => {

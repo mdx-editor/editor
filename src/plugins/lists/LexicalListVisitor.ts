@@ -1,15 +1,39 @@
-import { $isListNode, ListNode } from '@lexical/list'
+import { $isListItemNode, $isListNode, ListNode } from '@lexical/list'
+import type { LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 
+function $getOnlyList(item: LexicalNode | undefined) {
+  if (!$isListItemNode(item) || item.getChildrenSize() !== 1) return null
+  const child = item.getFirstChild()
+  return $isListNode(child) ? child : null
+}
+
 export const LexicalListVisitor: LexicalExportVisitor<ListNode, Mdast.List> = {
   testLexicalNode: $isListNode,
-  visitLexicalNode: ({ lexicalNode, actions }) => {
+  visitLexicalNode: ({ lexicalNode, mdastParent, actions }) => {
+    const items = lexicalNode.getChildren()
+    const { length } = mdastParent.children
+    // Markdown can't skip a list level, so a deeper list with no item above it moves up. It keeps its own type.
+    for (let list = $getOnlyList(items[0]); list; list = $getOnlyList(items[0])) {
+      actions.visit(list, mdastParent)
+      items.shift()
+    }
+    if (items.length === 0) return
+
     const ordered = lexicalNode.getListType() === 'number'
-    actions.addAndStepInto('list', {
-      ordered,
-      ...(ordered ? { start: lexicalNode.getStart() } : {}),
-      spread: false
-    })
+    const previous = mdastParent.children.at(-1)
+    const list =
+      mdastParent.children.length > length && previous?.type === 'list' && previous.ordered === ordered
+        ? previous
+        : actions.appendToParent(mdastParent, {
+            type: 'list',
+            ordered,
+            ...(ordered ? { start: lexicalNode.getStart() } : {}),
+            spread: false,
+            children: []
+          })
+    if (list.type !== 'list') throw new Error('Expected a list')
+    for (const item of items) actions.visit(item, list)
   }
 }

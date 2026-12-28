@@ -13,14 +13,9 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
 
     const marker = children.find((child) => child instanceof TaskMarkerNode)
     const previous = mdastParent.children.at(-1)
-    if ($isListNode(firstChild) && children.length === 1 && previous?.type !== 'listItem') {
-      for (const item of firstChild.getChildren()) actions.visit(item, mdastParent)
-      return
-    }
-
     const nested = $isListNode(firstChild)
     const continuation = (nested || $isContinuation(lexicalNode)) && previous?.type === 'listItem'
-    if (continuation && (!nested || (firstChild.getListType() === 'number' && firstChild.getStart() !== 1))) {
+    if (continuation && !nested) {
       previous.spread = true
     }
     const listItem = continuation
@@ -45,6 +40,10 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
         surroundingParagraph = null
         actions.visit(child, listItem)
       }
+    }
+    // Without a blank line, only a list that starts at 1 can follow text.
+    if (listItem.children.some((child, index) => index > 0 && child.type === 'list' && child.ordered && child.start !== 1)) {
+      listItem.spread = true
     }
   }
 }
