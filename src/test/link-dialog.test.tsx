@@ -1,8 +1,21 @@
 import { Realm, useRealm } from '@mdxeditor/gurx'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { $getRoot, $isElementNode, $isTextNode } from 'lexical'
 import React from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
-import { cancelLinkEdit$, MDXEditor, linkDialogPlugin, linkDialogState$, linkPlugin, toolbarPlugin } from '../'
+import { activeEditor$, cancelLinkEdit$, MDXEditor, linkDialogPlugin, linkDialogState$, linkPlugin, realmPlugin, toolbarPlugin } from '../'
+
+beforeAll(() => {
+  // Radix popper measures its content with ResizeObserver, which jsdom does not implement.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    }
+  )
+})
 
 const OpenLinkPreview = () => {
   const realm = useRealm()
@@ -43,18 +56,6 @@ function setExecCommand(execCommand: unknown, queryCommandSupported: unknown = (
 }
 
 describe('link dialog copy button', () => {
-  beforeAll(() => {
-    // Radix popper measures its content with ResizeObserver, which jsdom does not implement.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = vi.fn()
-        unobserve = vi.fn()
-        disconnect = vi.fn()
-      }
-    )
-  })
-
   afterEach(() => {
     Reflect.deleteProperty(window.navigator, 'clipboard')
     Reflect.deleteProperty(document, 'execCommand')
@@ -168,4 +169,124 @@ it('preserves the link title when cancelling an edit and returning to preview', 
   })
   realm.pub(cancelLinkEdit$)
   expect(realm.getValue(linkDialogState$)).toMatchObject({ type: 'preview', title: 'Original title' })
+})
+
+function setupLinkDialogEditor(markdown: string, selectStart = 0, selectEnd = 0) {
+  let realm!: Realm
+  const captureRealmPlugin = realmPlugin({
+    init(r) {
+      realm = r
+    }
+  })
+  render(<MDXEditor markdown={markdown} plugins={[linkPlugin(), linkDialogPlugin(), captureRealmPlugin()]} />)
+  const editor = realm.getValue(activeEditor$)!
+  let nodeKey = ''
+  act(() => {
+    editor.update(
+      () => {
+        const paragraph = $getRoot().getFirstChild()
+        const child = $isElementNode(paragraph) ? paragraph.getFirstChild() : null
+        if ($isElementNode(child) || $isTextNode(child)) {
+          nodeKey = child.getKey()
+          child.select(selectStart, selectEnd)
+        }
+      },
+      { discrete: true }
+    )
+  })
+  return { realm, nodeKey, element: editor.getElementByKey(nodeKey)! }
+}
+
+function mockElementRect(element: Element, rect: { top: number; left: number; width: number; height: number }) {
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+    ...rect,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    x: rect.left,
+    y: rect.top,
+    toJSON: () => rect
+  })
+}
+
+describe('link dialog window change handling', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.getSelection()?.removeAllRanges()
+  })
+
+  it('keeps the edit dialog open and repositions it on resize while editing an existing link', () => {
+    const { realm, nodeKey, element } = setupLinkDialogEditor('[Example](https://example.com)')
+    const nextRect = { top: 140, left: 60, width: 80, height: 20 }
+    mockElementRect(element, nextRect)
+    act(() => {
+      realm.pub(linkDialogState$, {
+        type: 'edit',
+        initialUrl: 'https://example.com',
+        url: 'https://example.com',
+        title: '',
+        text: 'Example',
+        withAnchorText: true,
+        linkNodeKey: nodeKey,
+        rectangle: { top: 100, left: 50, width: 80, height: 20 }
+      })
+    })
+    window.getSelection()?.removeAllRanges()
+    fireEvent(window, new Event('resize'))
+    expect(realm.getValue(linkDialogState$)).toMatchObject({ type: 'edit', linkNodeKey: nodeKey, rectangle: nextRect })
+  })
+
+  it('keeps the edit dialog open on resize when creating a link from a text selection', () => {
+    const { realm, element } = setupLinkDialogEditor('Hello world', 0, 5)
+    const nextRect = { top: 120, left: 40, width: 50, height: 18 }
+    mockElementRect(element, nextRect)
+    act(() => {
+      realm.pub(linkDialogState$, {
+        type: 'edit',
+        initialUrl: '',
+        url: '',
+        title: '',
+        text: '',
+        withAnchorText: false,
+        linkNodeKey: '',
+        rectangle: { top: 80, left: 40, width: 50, height: 18 }
+      })
+    })
+    window.getSelection()?.removeAllRanges()
+    fireEvent(window, new Event('resize'))
+    expect(realm.getValue(linkDialogState$)).toMatchObject({ type: 'edit', linkNodeKey: '', rectangle: nextRect })
+  })
+
+  it('keeps the preview anchored to the link on resize after the editor loses focus', () => {
+    const { realm, nodeKey, element } = setupLinkDialogEditor('[Example](https://example.com)')
+    const nextRect = { top: 200, left: 80, width: 90, height: 20 }
+    mockElementRect(element, nextRect)
+    act(() => {
+      realm.pub(linkDialogState$, {
+        type: 'preview',
+        url: 'https://example.com',
+        href: 'https://example.com',
+        title: '',
+        linkNodeKey: nodeKey,
+        rectangle: { top: 100, left: 50, width: 90, height: 20 }
+      })
+    })
+    window.getSelection()?.removeAllRanges()
+    fireEvent(window, new Event('resize'))
+    expect(realm.getValue(linkDialogState$)).toMatchObject({ type: 'preview', linkNodeKey: nodeKey, rectangle: nextRect })
+  })
+
+  it('does not reopen a dismissed link preview on window resize', () => {
+    const { realm, element } = setupLinkDialogEditor('[Example](https://example.com)')
+    const range = document.createRange()
+    range.setStart(element.firstChild?.firstChild ?? element, 0)
+    range.collapse(true)
+    const nativeSelection = window.getSelection()!
+    nativeSelection.removeAllRanges()
+    nativeSelection.addRange(range)
+    act(() => {
+      realm.pub(linkDialogState$, { type: 'inactive' })
+    })
+    fireEvent(window, new Event('resize'))
+    expect(realm.getValue(linkDialogState$)).toEqual({ type: 'inactive' })
+  })
 })

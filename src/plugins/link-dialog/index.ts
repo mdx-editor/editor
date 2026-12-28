@@ -355,9 +355,9 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
 
   r.link(
     r.pipe(
-      r.combine(currentSelection$, onWindowChange$),
+      currentSelection$,
       withLatestFrom(activeEditor$, linkDialogState$, readOnly$),
-      map(([[selection], activeEditor, state, readOnly]) => {
+      map(([selection, activeEditor, state, readOnly]) => {
         if (state.decoratorNodeKey !== undefined && activeEditor && !readOnly) {
           const selectedDecoratorKey = activeEditor.getEditorState().read(() => {
             const editorSelection = $getSelection()
@@ -400,6 +400,40 @@ export const linkDialogState$ = Cell<InactiveLinkDialog | PreviewLinkDialog | Ed
         } else {
           return { type: 'inactive' } as InactiveLinkDialog
         }
+      })
+    ),
+    linkDialogState$
+  )
+
+  r.link(
+    r.pipe(
+      onWindowChange$,
+      withLatestFrom(currentSelection$, activeEditor$, linkDialogState$, readOnly$),
+      map(([, selection, activeEditor, state, readOnly]) => {
+        if (state.type === 'inactive') {
+          return state
+        }
+        if (!activeEditor || readOnly) {
+          return { type: 'inactive' } as InactiveLinkDialog
+        }
+
+        if (state.decoratorNodeKey !== undefined) {
+          const rectangle = getNodeRectangle(activeEditor, state.decoratorNodeKey)
+          return rectangle === null ? ({ type: 'inactive' } as InactiveLinkDialog) : { ...state, rectangle }
+        }
+
+        const getSelectionRect = () => activeEditor.getEditorState().read(() => getSelectionRectangle(activeEditor))
+
+        if (state.type === 'preview') {
+          const rectangle = getSelectionRect() ?? (state.linkNodeKey ? getNodeRectangle(activeEditor, state.linkNodeKey) : null)
+          return rectangle === null ? ({ type: 'inactive' } as InactiveLinkDialog) : { ...state, rectangle }
+        }
+
+        const rectangle =
+          (state.linkNodeKey ? getNodeRectangle(activeEditor, state.linkNodeKey) : null) ??
+          getSelectionRect() ??
+          ($isRangeSelection(selection) ? getNodeRectangle(activeEditor, selection.anchor.key) : null)
+        return rectangle === null ? state : { ...state, rectangle }
       })
     ),
     linkDialogState$
