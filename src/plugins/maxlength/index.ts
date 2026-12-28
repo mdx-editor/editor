@@ -23,34 +23,36 @@ export const maxLengthPlugin = realmPlugin<number>({
     realm.pub(maxLength$, maxLength)
     realm.pub(createRootEditorSubscription$, (editor) => {
       let lastRestoredEditorState: EditorState | null = null
-      let compositionStartedAtLimit = false
+      let beforeComposition: EditorState | null = null
 
       return editor.registerNodeTransform(RootNode, (rootNode: RootNode) => {
         const prevEditorState = editor.getEditorState()
-        if ($hasUpdateTag(COMPOSITION_START_TAG)) {
-          // The IME may select its own preedit text. Only a selection that predates composition makes room for a replacement.
-          compositionStartedAtLimit = prevEditorState.read(
-            () => $getSelection()?.isCollapsed() === true && rootNode.getTextContentSize() === maxLength
-          )
+        if ($hasUpdateTag(COMPOSITION_START_TAG)) beforeComposition = prevEditorState
+        if (!editor.isComposing()) beforeComposition = null
+        // A preedit may contain selected text or a temporary placeholder. Reject the
+        // entire composition instead of trimming into text that was there before it.
+        if (beforeComposition && rootNode.getTextContentSize() > maxLength) {
+          const original = beforeComposition
+          beforeComposition = null
+          $setCompositionKey(null)
+          $restoreEditorState(editor, original)
+          return
         }
-        const rejectComposition = compositionStartedAtLimit && editor.isComposing()
         const selection = $getSelection()
-        if (!$isRangeSelection(selection) || (!selection.isCollapsed() && !rejectComposition)) {
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
           return
         }
         const prevTextContentSize = prevEditorState.read(() => rootNode.getTextContentSize())
         const textContentSize = rootNode.getTextContentSize()
-        if (prevTextContentSize !== textContentSize) {
+        if (prevTextContentSize < textContentSize) {
           const delCount = textContentSize - maxLength
           const anchor = selection.anchor
 
           if (delCount > 0) {
             // Restore the old editor state instead if the last
             // text content was already at the limit.
-            if (prevTextContentSize === maxLength && lastRestoredEditorState !== prevEditorState) {
+            if (prevTextContentSize >= maxLength && lastRestoredEditorState !== prevEditorState) {
               lastRestoredEditorState = prevEditorState
-              // Removing the entire preedit can cancel the browser's composition without a compositionend event.
-              if (rejectComposition) $setCompositionKey(null)
               $restoreEditorState(editor, prevEditorState)
             } else {
               // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Lexical constructs Point instances but exposes selection endpoints as PointType.

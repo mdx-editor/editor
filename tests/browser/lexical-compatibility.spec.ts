@@ -357,6 +357,20 @@ test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
 
   for (const preedit of ['selected', 'collapsed']) {
+    test(`keeps existing text when a ${preedit} composition crosses the limit`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+      await placeCaret(page, editable.getByText('12345', { exact: true }))
+      await session.send('Input.insertText', { text: '6789' })
+      await session.send('Input.imeSetComposition', { text: '한글', selectionStart: preedit === 'selected' ? 0 : 2, selectionEnd: 2 })
+      await session.send('Input.insertText', { text: '한글' })
+      await expect(editable).toHaveText('123456789')
+      await editable.selectText()
+      await session.send('Input.imeSetComposition', { text: '한글', selectionStart: 0, selectionEnd: 2 })
+      await session.send('Input.insertText', { text: '한글' })
+      await expect(editable).toHaveText('한글')
+    })
+
     test(`rejects new input with a ${preedit} range`, async ({ page }) => {
       const session = await page.context().newCDPSession(page)
       const editable = page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')

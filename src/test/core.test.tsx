@@ -684,6 +684,31 @@ it.each([
   }
 })
 
+it('allows deleting one character at a time from over-limit content without losing more text', () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="abcdef" plugins={[maxLengthPlugin(3)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  const edit = (value: string) => {
+    act(() => {
+      editor.update(
+        () => {
+          const selection = $getRoot().selectEnd()
+          if (value) selection.insertText(value)
+          else {
+            selection.anchor.offset--
+            selection.removeText()
+          }
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    return ref.current!.getMarkdown()
+  }
+  expect(edit('')).toBe('abcde')
+  expect(edit('x')).toBe('abcde')
+  expect(edit('')).toBe('abcd')
+})
+
 it('provides a real output root to a custom root visitor', () => {
   const ref = React.createRef<MDXEditorMethods>()
   render(
