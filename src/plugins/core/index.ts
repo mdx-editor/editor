@@ -9,7 +9,9 @@ import { Cell, NodeRef, Realm, Signal, filter, map, scan, useCellValue, withLate
 import {
   $caretFromPoint,
   isDOMNode,
+  $copyNode,
   $createParagraphNode,
+  $getCollapsedCaretRange,
   $getNodeByKey,
   $getRoot,
   $onUpdate,
@@ -20,8 +22,10 @@ import {
   $isRootOrShadowRoot,
   $setCompositionKey,
   $setSelection,
+  $setSelectionFromCaretRange,
   $splitAtPointCaretNext,
   BLUR_COMMAND,
+  COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_CRITICAL,
   DecoratorNode,
   EditorState,
@@ -29,6 +33,7 @@ import {
   ElementNode,
   FORMAT_TEXT_COMMAND,
   HISTORY_MERGE_TAG,
+  INSERT_PARAGRAPH_COMMAND,
   Klass,
   KlassConstructor,
   LexicalEditor,
@@ -66,7 +71,7 @@ import { type UnsavedNode, readUnsavedNode } from './unsavedNode'
 import { JsxKindMismatchError, type JsxKindMismatchPolicy } from '../jsx/reconcileJsxKind'
 import { noop } from '../../utils/fp'
 import type { JsxComponentDescriptor } from '../jsx'
-import { GenericHTMLNode } from './GenericHTMLNode'
+import { $isGenericHTMLNode, GenericHTMLNode } from './GenericHTMLNode'
 import { LexicalGenericHTMLVisitor } from './LexicalGenericHTMLNodeVisitor'
 import { registerAllowedUnsafeHtmlTags, UnsafeHTMLTag } from './htmlSanitization'
 import { LexicalLinebreakVisitor } from './LexicalLinebreakVisitor'
@@ -709,6 +714,9 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
 export const createActiveEditorSubscription$ = Appender(activeEditorSubscriptions$, (r, sig$) => {
   r.pub(sig$, [
     (editor) => registerSelectionUpdates(r, editor),
+    // Must run after the list handler. This one removes the selected text, so running it first would empty a fully
+    // selected item, and Enter would then leave the list.
+    (editor) => editor.registerCommand(INSERT_PARAGRAPH_COMMAND, $splitInlineHTMLAtSelection, COMMAND_PRIORITY_BEFORE_EDITOR),
     (editor) => {
       return editor.registerCommand(
         BLUR_COMMAND,
@@ -730,6 +738,61 @@ export const createActiveEditorSubscription$ = Appender(activeEditorSubscription
     }
   ])
 })
+
+// Splitting one of these gives two partial tables, lists or figures, or a second <summary>, so Enter keeps them whole.
+const UNSPLITTABLE_HTML_TAGS = new Set([
+  'table',
+  'caption',
+  'colgroup',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'td',
+  'th',
+  'ul',
+  'ol',
+  'dl',
+  'details',
+  'summary',
+  'figure',
+  'figcaption',
+  'fieldset',
+  'legend',
+  'ruby'
+])
+
+// Lexical splits an inline element on Enter only if its insertNewAfter returns the second half. With that method on
+// GenericHTMLNode, Shift+Enter and pasting formatted text would split the element too, so it is split here, before
+// Lexical splits the block.
+function $splitInlineHTMLAtSelection(): boolean {
+  let selection = $getSelection()
+  if ($isRangeSelection(selection) && !selection.isCollapsed()) {
+    selection.removeText()
+    selection = $getSelection()
+  }
+  if (!$isRangeSelection(selection)) return false
+  let caret: PointCaret<'next'> | null = $caretFromPoint(selection.anchor, 'next')
+  while (caret !== null && $isInsideSplittableHTML(caret.getParentAtCaret())) {
+    caret = $splitAtPointCaretNext(caret, { $copyElementNode: $copyWithoutId, $shouldSplit: () => false })
+    if (caret !== null) $setSelectionFromCaretRange($getCollapsedCaretRange(caret))
+  }
+  return false
+}
+
+function $isInsideSplittableHTML(node: ElementNode | null): boolean {
+  if (node === null) return false
+  const inlineElements = [node, ...node.getParents()].filter($isGenericHTMLNode).filter((element) => element.isInline())
+  return inlineElements.length > 0 && !inlineElements.some((element) => UNSPLITTABLE_HTML_TAGS.has(element.getTag()))
+}
+
+function $copyWithoutId(node: ElementNode): ElementNode {
+  const copy = $copyNode(node)
+  if ($isGenericHTMLNode(copy)) {
+    copy.updateAttributes(copy.getAttributes().filter((attribute) => attribute.type !== 'mdxJsxAttribute' || attribute.name !== 'id'))
+  }
+  return copy
+}
 
 function tryImportingMarkdown(r: Realm, node: ImportPoint, markdownValue: string, mode: 'replace' | 'insert' = 'replace') {
   try {
