@@ -29,6 +29,7 @@ import {
   $setCompositionKey,
   COMPOSITION_END_TAG,
   COMPOSITION_START_TAG,
+  UNDO_COMMAND,
   getNearestEditorFromDOMNode,
   $createLineBreakNode,
   $createParagraphNode,
@@ -738,6 +739,76 @@ it('exports once and does not reimport Markdown on a rich-text edit with common 
   expect(ref.current!.getMarkdown().trim()).toMatch(/ending$/)
   expect(imports).not.toHaveBeenCalled()
   expect(exports).toHaveBeenCalledTimes(1)
+})
+
+it('limits text inserted in the same tick as setMarkdown', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="abc" plugins={[maxLengthPlugin(5)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  await act(async () => {
+    ref.current!.setMarkdown('12345')
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[0].selectEnd().insertText('67890')
+      },
+      { tag: 'skip-dom-selection' }
+    )
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe('12345')
+})
+
+it.each([
+  ['wonderful', 'abwoncd'],
+  ['e\u0301👩‍💻', 'abe\u0301cd'],
+  ['👩‍💻', 'abXYcd']
+])('keeps text around a selected IME replacement of %s', async (word, expected) => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="abXYc" plugins={[maxLengthPlugin(7)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    // History needs the initial selection before the first edit.
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[0].selectEnd()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[0].selectEnd().insertText('d')
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[0].select(2, 4)
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+    editor.update(
+      () => {
+        const text = $getRoot().getAllTextNodes()[0]
+        $setCompositionKey(text.getKey())
+        text.select(2, 4).insertText(word)
+        text.select(3, 3)
+      },
+      { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+    editor.update(
+      () => {
+        $setCompositionKey(null)
+      },
+      // Desktop WebKit can finish without a composition-end tag.
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected)
+  await act(async () => {
+    editor.dispatchCommand(UNDO_COMMAND, undefined)
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe(expected === 'abXYcd' ? 'abXYc' : 'abXYcd')
 })
 
 it('keeps an external replacement when it interrupts composition', async () => {

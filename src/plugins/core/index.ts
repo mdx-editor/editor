@@ -476,6 +476,8 @@ export const setMarkdown$ = Signal<string>((r) => {
         }
       },
       {
+        // The replacement exemption must not apply to a later edit in the same tick.
+        discrete: r.getValue(maxLength$) !== Infinity ? true : undefined,
         tag: SET_MARKDOWN_TAG,
         onUpdate: () => {
           if (pending !== request) return
@@ -1108,9 +1110,12 @@ export const corePlugin = realmPlugin<{
       r.pub(canEstimateTextLength$, (markdown) => {
         const visitors = r.getValue(importVisitors$)
         return (
-          (!/^[-*] /m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'list')) &&
-          (!/^#/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'heading')) &&
-          (!markdown.includes('[') || visitors.some((visitor) => visitor.testNode === 'link')) &&
+          (!/(?:^|\s)(?:[-+*]|\d{1,9}[.)])(?:\s|$)/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'list')) &&
+          (!markdown.includes('>') || visitors.some((visitor) => visitor.testNode === 'blockquote')) &&
+          (!/^ {0,3}(?:#|[=-]+[ \t]*$)/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'heading')) &&
+          (!/^ {0,3}(?:[-*_][ \t]*){3,}$/m.test(markdown) || visitors.some((visitor) => visitor.testNode === 'thematicBreak')) &&
+          (!/```|~~~|^(?: {4}|\t)/m.test(markdown) || r.getValue(codeBlockEditorDescriptors$).length > 0) &&
+          (!markdown.includes('](') || visitors.some((visitor) => visitor.testNode === 'link')) &&
           (!markdown.includes('![') || visitors.some((visitor) => visitor.testNode === 'image')) &&
           (!markdown.includes('|') || visitors.some((visitor) => visitor.testNode === 'table')) &&
           visitors.every(known) &&

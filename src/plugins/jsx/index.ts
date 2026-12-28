@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { mdxFromMarkdown, mdxToMarkdown } from 'mdast-util-mdx'
 import type { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx-jsx'
 import { mdxjs } from 'micromark-extension-mdxjs'
@@ -232,11 +233,22 @@ const getDescriptors = (params?: JsxPluginParams) => {
  */
 export const jsxPlugin = realmPlugin<JsxPluginParams>({
   init: (realm, params) => {
+    const syntax = mdxjs()
+    const mdast = mdxFromMarkdown()
+    registerProseImports(
+      syntax,
+      ...mdast,
+      MdastMdxJsxElementVisitor,
+      MdastMdxJsEsmVisitor,
+      MdastMdxExpressionVisitor,
+      LexicalJsxNode,
+      LexicalMdxExpressionNode
+    )
     realm.pubIn({
       // import
       [jsxIsAvailable$]: true,
-      [addMdastExtension$]: mdxFromMarkdown(),
-      [addSyntaxExtension$]: mdxjs(),
+      [addMdastExtension$]: mdast,
+      [addSyntaxExtension$]: syntax,
       [addImportVisitor$]: [MdastMdxJsxElementVisitor, MdastMdxJsEsmVisitor, MdastMdxExpressionVisitor],
 
       // export

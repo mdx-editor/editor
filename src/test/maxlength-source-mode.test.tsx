@@ -4,7 +4,7 @@ import * as markdownImport from '../importMarkdownToLexical'
 import { act, render } from '@testing-library/react'
 import { isolateHistory, undo } from '@codemirror/commands'
 import { deleteMarkupBackward } from '@codemirror/lang-markdown'
-import { EditorState, type Extension, Prec, Text } from '@codemirror/state'
+import { EditorState, type Extension, Prec, StateEffect, Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { type Realm } from '@mdxeditor/gurx'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
@@ -13,6 +13,9 @@ import {
   addLexicalNode$,
   codeBlockPlugin,
   diffSourcePlugin,
+  directivesPlugin,
+  frontmatterPlugin,
+  jsxPlugin,
   imagePlugin,
   tablePlugin,
   thematicBreakPlugin,
@@ -101,19 +104,24 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   it.each([true, false])('avoids full imports during large edits (limit enabled: %s)', (enabled) => {
     const plugins = [
       diffSourcePlugin({ viewMode }),
+      frontmatterPlugin(),
+      directivesPlugin({ directiveDescriptors: [] }),
+      jsxPlugin({ jsxComponentDescriptors: [] }),
       headingsPlugin(),
       listsPlugin(),
       quotePlugin(),
       linkPlugin(),
       tablePlugin(),
-      codeBlockPlugin(),
+      codeBlockPlugin({ codeBlockEditorDescriptors: [{ match: () => true, priority: 0, Editor: () => null }] }),
       imagePlugin(),
       thematicBreakPlugin()
     ]
     if (enabled) plugins.push(maxLengthPlugin(120000))
     const { source, paste, type, backspace, moveToEnd } = setup(viewMode, '', plugins)
     const body = 'This is (ordinary) **formatted** paragraph text.\n\n'.repeat(2000) + '- end'
-    const markdown = '# Heading\n\n[Read more](https://example.com/a?b=1&c=2) at 50%\n\n| A | B |\n| --- | --- |\n| a | b |\n\n' + body
+    const extra = '**Bold** — it’s 🙂 and `code`\n\n1. item\n   - child\n\n- [x] task\n\n> quote\n\n```js\nfoo()\n```\n\n'
+    const markdown =
+      extra + '# Heading\n\n[Read more](https://example.com/a?b=1&c=2) at 50%\n\n| A | B |\n| --- | --- |\n| a | b |\n\n' + body
     using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
     using editors = vi.spyOn(lexical, 'createEditor')
     paste(markdown)
@@ -126,13 +134,26 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   })
 
   it('checks a local edit without flattening the whole CodeMirror document again', () => {
-    const { view, paste } = limited(120000, '', [listsPlugin()])
+    const { view, paste } = limited(150000, '', [listsPlugin()])
     paste('Paragraph\n\n- item\n\n'.repeat(5000) + 'end')
     // Isolate the length filter from the view listener that publishes Markdown.
     using strings = vi.spyOn(Text.prototype, 'toString')
     const { state } = view.state.update({ changes: { from: view.state.doc.length, insert: 's' } })
     expect(state.doc.length).toBe(view.state.doc.length + 1)
     expect(strings.mock.contexts.some((doc) => doc === state.doc)).toBe(false)
+  })
+
+  it('bounds imported length through nested lists, restarts and quotes', () => {
+    const { view } = limited(1000, '', [quotePlugin(), listsPlugin(), headingsPlugin()])
+    const blocks = ['> > a', '- - - b', '1. c\n1) d', '#', 'abc', '- [ ] task']
+    for (const first of blocks) {
+      for (const second of blocks) {
+        const { state } = view.state.update({ changes: { from: 0, insert: first + '\n' + second } })
+        const { blockMarkers, imported } = state.field(visibleLength)
+        expect(blockMarkers).not.toBeNull()
+        expect(imported()).toBeLessThanOrEqual(state.doc.length + 2 * (state.doc.lines + blockMarkers!))
+      }
+    }
   })
 
   it('updates the block marker count across line joins, splits and multiple edits', () => {
@@ -154,7 +175,7 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
   })
 
   it('shares an exact count between the filter and the accepted edit', () => {
-    const { source, type, moveToEnd } = limited(10, '> a', [quotePlugin()])
+    const { source, type, moveToEnd } = limited(5, '> a', [quotePlugin()])
     using imports = vi.spyOn(markdownImport, 'importMarkdownToLexical')
     using editors = vi.spyOn(lexical, 'createEditor')
     type('b')
@@ -191,6 +212,88 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     expect(source()).toBe('abcd')
   })
 
+  it.each([
+    ['wonderful', 'wonde'],
+    ['**wonderful**', '**won'],
+    ['abcd🙂', 'abcd'],
+    ['abcdé', 'abcdé'],
+    ['abcde\u0301', 'abcd'],
+    ['ab👩‍💻', 'ab']
+  ])('trims the committed word %s at a grapheme boundary', async (word, kept) => {
+    const { view, source, ref } = limited(10, '12345')
+    await act(async () => {
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      view.dispatch({ changes: { from: 5, insert: word }, userEvent: 'input.type.compose.start' })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: word }))
+      await Promise.resolve()
+    })
+    expect(source()).toBe('12345' + kept)
+    expect(ref.current!.getMarkdown()).toBe(source())
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe('12345')
+  })
+
+  it.each([
+    ['wonderful', 'abwoncd'],
+    ['e\u0301👩‍💻', 'abe\u0301cd'],
+    ['👩‍💻', 'abXYcd']
+  ])('preserves both sides of a selection replaced with %s', async (word, expected) => {
+    const { view, source } = limited(7, 'abXYc')
+    await act(async () => {
+      view.dispatch({ changes: { from: 5, insert: 'd' }, annotations: isolateHistory.of('full') })
+      view.dispatch({ selection: { anchor: 2, head: 4 } })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      view.dispatch({ changes: { from: 2, to: 4, insert: word }, userEvent: 'input.type.compose.start' })
+      view.dispatch({ effects: StateEffect.appendConfig.of(EditorState.tabSize.of(7)) })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: word }))
+      await Promise.resolve()
+    })
+    expect(source()).toBe(expected)
+    expect(view.state.tabSize).toBe(7)
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe(expected === 'abXYcd' ? 'abXYc' : 'abXYcd')
+  })
+
+  it('checks a deletion before the final IME measurement without publishing overflow', async () => {
+    const { view, source, ref } = limited(10, '12345')
+    await act(async () => {
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      view.dispatch({ changes: { from: 5, insert: 'wonderful' }, userEvent: 'input.type.compose.start' })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }))
+      view.dispatch({ changes: { from: 13, to: 14 }, userEvent: 'delete.backward' })
+      expect(ref.current!.getMarkdown()).toBe('12345')
+      await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+    })
+    expect(source()).toBe('12345wonde')
+    expect(ref.current!.getMarkdown()).toBe(source())
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe('12345')
+  })
+
+  it('skips a rejected composition when undoing an isolated edit', async () => {
+    const { view, source } = limited(5, 'abcd')
+    act(() => {
+      view.dispatch({ changes: { from: 4, insert: 'e' }, annotations: isolateHistory.of('full') })
+    })
+    await act(async () => {
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      view.dispatch({ changes: { from: 5, insert: 'word' }, userEvent: 'input.type.compose.start' })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'word' }))
+      await Promise.resolve()
+    })
+    expect(source()).toBe('abcde')
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe('abcd')
+  })
+
   it('does not count Markdown syntax', () => {
     const { source, paste } = limited(10, '')
     paste('**abcdefghij**')
@@ -204,13 +307,19 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     expect(source()).toBe('a **bc**<12345')
   })
 
+  it('keeps the previous visible count when a code fence has no editor', () => {
+    const { source, type } = limited(20, '**abcd**')
+    type('\n\n```abcdefghijkl')
+    expect(source()).toBe('**abcd**\n\n```abcdefghijk')
+  })
+
   it('defers importing paragraphs and flat bullets with common plugins until an exact count is needed', () => {
-    const { view, source, paste, type } = limited(20, '', [headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()])
+    const { view, source, paste, type } = limited(24, '', [headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()])
     paste('a (b) **c**\n\n- d')
     expect(view.state.field(visibleLength).blockMarkers).toBe(1)
-    type('<123456789')
+    type('<1234567890123')
     // Seven visible characters, two before the list, one item, two after it.
-    expect(source()).toBe('a (b) **c**\n\n- d<1234567')
+    expect(source()).toBe('a (b) **c**\n\n- d<12345678901')
   })
 
   it('counts block separators and the trailing paragraph after an empty heading', () => {

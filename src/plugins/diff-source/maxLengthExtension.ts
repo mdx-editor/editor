@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
-import { ChangeSet, EditorState, type Extension, Facet, Prec, StateField, type Text, type Transaction } from '@codemirror/state'
+import { ChangeSet, EditorState, type Extension, Facet, Prec, StateField, type Text, Transaction } from '@codemirror/state'
+import { fittingPrefix } from '../maxlength/grapheme'
 import type { Realm } from '@mdxeditor/gurx'
 import { $getRoot, createEditor } from 'lexical'
 import { importMarkdownToLexical } from '../../importMarkdownToLexical'
@@ -89,8 +90,9 @@ export const visibleLength = StateField.define<VisibleLength>({
     if (max === Infinity) return startCounting(realm, doc)
     if (doc.length <= max) {
       const markers = countBlockMarkers(previous, transaction, realm)
-      // A block can add two line breaks, including before the final empty paragraph.
-      if (markers !== null && doc.length + 2 * markers <= max) {
+      // Allow a block boundary per line (including the trailing paragraph),
+      // plus one per nested container or list restart.
+      if (markers !== null && doc.length + 2 * (doc.lines + markers) <= max) {
         return startCounting(realm, doc, markers)
       }
     }
@@ -101,7 +103,7 @@ export const visibleLength = StateField.define<VisibleLength>({
   }
 })
 
-const BLOCK_MARKER = /^(?:[-*] |#|\||[-:]+\|)/gm
+const BLOCK_MARKER = />|(?:^|(?<=[ \t>]))(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/gm
 
 function countBlockMarkers(previous: VisibleLength, transaction: Transaction, realm: Realm) {
   const doc = transaction.newDoc
@@ -124,10 +126,9 @@ function countBlockMarkers(previous: VisibleLength, transaction: Transaction, re
     markers = previous.blockMarkers - (old.sliceString(from, to).match(BLOCK_MARKER)?.length ?? 0)
     markdown = doc.sliceString(from, to + doc.length - old.length)
   }
-  // Inline formatting and links only remove source characters. Exclude nested
-  // blocks, references and MDX, whose import can depend on surrounding lines.
-  if (/[^\p{L}\p{N} .,!?;:'"*()_\n%#[\]|/@&=+-]/u.test(markdown) || markdown.includes(']:')) return null
-  if (/^(?![-*] \p{L}|[-:]+\||!?\[|[#|])[^\p{L}\p{N}\n]/mu.test(markdown) || /^\d+[.)]/m.test(markdown)) return null
+  // Keep the last importable document while typing unfinished MDX or references.
+  // Directive attributes can also expand when serialized back to literal text.
+  if (/[<{]|\]:|^(?:import|export)\s/m.test(markdown)) return null
   if (!realm.getValue(canEstimateTextLength$)(markdown)) return null
   return markers + (markdown.match(BLOCK_MARKER)?.length ?? 0)
 }
@@ -168,6 +169,48 @@ function fitsLimit(state: EditorState, max: number) {
   return state.field(visibleLength).blockMarkers !== null || getVisibleLength(state) <= max
 }
 
+interface Composition {
+  start: EditorState
+  changes: ChangeSet
+}
+
+function limitComposition(view: EditorView, { start, changes }: Composition, max: number) {
+  const ranges: { from: number; to: number; removed: number; word: string }[] = []
+  changes.iterChanges((a, b, from, to, inserted) => {
+    ranges.push({ from, to, removed: b - a, word: inserted.toString() })
+  })
+  if (ranges.length === 1) {
+    const { from, to, removed, word } = ranges[0]
+    const excess = getVisibleLength(view.state) - max
+    let keep = fittingPrefix(word, word.length - excess)
+    const minimum = removed ? 1 : 0
+    while (keep >= minimum) {
+      // Removing markup can expose text that was hidden in the full commit.
+      // Mapping the deletion through history also removes an empty undo step.
+      const trimmed = view.state.update({
+        changes: { from: from + keep, to },
+        selection: { anchor: from + keep },
+        annotations: Transaction.addToHistory.of(false),
+        filter: false
+      })
+      if (!keep || fitsLimit(trimmed.state, max)) {
+        view.dispatch(trimmed)
+        return
+      }
+      keep = fittingPrefix(word, keep - (getVisibleLength(trimmed.state) - max))
+    }
+  }
+  // Dispatch the inverse so MergeView updates both sides of the diff.
+  view.dispatch({
+    changes: changes.invert(start.doc),
+    selection: start.selection,
+    userEvent: 'input.type.compose',
+    filter: false
+  })
+  // Restoring replaced text leaves an undo entry that replaces it with itself.
+  if (view.state.doc.eq(start.doc)) view.setState(start)
+}
+
 /**
  * Applies the limit of maxLengthPlugin to a CodeMirror editor. Does nothing without the plugin.
  * Must come before the custom extensions: CodeMirror runs the filter with the highest precedence last,
@@ -175,11 +218,19 @@ function fitsLimit(state: EditorState, max: number) {
  * @internal
  */
 export function maxLengthExtension(realm: Realm, publish?: (markdown: string) => void): Extension[] {
-  let composition: { start: EditorState; changes: ChangeSet } | null = null
+  let composition: Composition | null = null
   const limit = EditorState.transactionFilter.of((transaction) => {
     const max = realm.getValue(maxLength$)
     // Removing is always allowed, even if it turns markup into visible text.
-    if (max === Infinity || !transaction.docChanged || onlyRemoves(transaction)) return transaction
+    if (max === Infinity || !transaction.docChanged) return transaction
+    if (onlyRemoves(transaction)) {
+      // A Backspace can arrive while CodeMirror still owes us the final
+      // composition measurement. Undo must not resurrect the untrimmed word.
+      if (composition && !composition.changes.empty && transaction.isUserEvent('delete')) {
+        return [{ userEvent: 'input.type.compose' }, transaction]
+      }
+      return transaction
+    }
     if (composition && transaction.isUserEvent('input.type.compose')) return transaction
     return fitsLimit(transaction.state, max) ? transaction : []
   })
@@ -200,17 +251,11 @@ export function maxLengthExtension(realm: Realm, publish?: (markdown: string) =>
         const finish = () => {
           if (composition !== pending || !view.dom.isConnected) return
           composition = null
-          const { start, changes } = pending
+          const { start } = pending
           if (fitsLimit(view.state, realm.getValue(maxLength$)) || getVisibleLength(view.state) <= getVisibleLength(start)) {
             publish(view.state.doc.toString())
           } else {
-            // Join the rollback to the composition so undo cannot restore the preedit.
-            view.dispatch({
-              changes: changes.invert(start.doc),
-              selection: start.selection,
-              userEvent: 'input.type.compose',
-              filter: false
-            })
+            limitComposition(view, pending, realm.getValue(maxLength$))
           }
         }
         // On iOS CodeMirror defers shrinking preedits until its next measurement.
@@ -233,6 +278,10 @@ export function maxLengthExtension(realm: Realm, publish?: (markdown: string) =>
     EditorView.updateListener.of(({ state, transactions, changes }) => {
       if (composition) {
         if (transactions.every((tr) => !tr.docChanged || tr.isUserEvent('input.type.compose'))) {
+          // A rollback must retain host changes such as switching the diff to read-only.
+          for (const tr of transactions) {
+            if (tr.reconfigured) composition.start = composition.start.update({ effects: tr.effects, filter: false }).state
+          }
           composition.changes = composition.changes.compose(changes)
           return
         }

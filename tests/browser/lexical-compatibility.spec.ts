@@ -412,6 +412,35 @@ test.describe('iOS composition at the length limit', () => {
   }
 })
 
+test.describe('Android composition at the length limit', () => {
+  test.use({ userAgent: devices['Pixel 5'].userAgent })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
+  for (const mode of ['rich-text', 'source', 'diff']) {
+    test(`keeps the part of a word that fits in ${mode}`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      const rich = mode === 'rich-text'
+      const editable = rich
+        ? page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+        : page.getByTestId(`max-length-${mode}`).locator('.cm-content:not([aria-readonly=true])')
+      await editable.click()
+      await page.keyboard.press('End')
+      if (!rich) {
+        for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+      }
+      const word = 'wonderful'
+      for (let i = 1; i <= word.length; i++) {
+        await session.send('Input.imeSetComposition', { text: word.slice(0, i), selectionStart: i, selectionEnd: i })
+      }
+      await session.send('Input.insertText', { text: word })
+      await expect(editable).toHaveText('12345wonde')
+      await page.keyboard.press('Backspace')
+      await session.send('Input.imeSetComposition', { text: 'xy', selectionStart: 2, selectionEnd: 2 })
+      await session.send('Input.insertText', { text: 'xy' })
+      await expect(editable).toHaveText('12345wondx')
+    })
+  }
+})
+
 test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
 
@@ -456,7 +485,7 @@ test.describe('IME composition at the length limit', () => {
       await session.send('Input.insertText', { text: '6789' })
       await session.send('Input.imeSetComposition', { text: '한글', selectionStart: preedit === 'selected' ? 0 : 2, selectionEnd: 2 })
       await session.send('Input.insertText', { text: '한글' })
-      await expect(editable).toHaveText('123456789')
+      await expect(editable).toHaveText('123456789한')
       await editable.selectText()
       await session.send('Input.imeSetComposition', { text: '한글', selectionStart: 0, selectionEnd: 2 })
       await session.send('Input.insertText', { text: '한글' })
@@ -522,3 +551,22 @@ test('CX-4c handles the DOM paste proxy, cut undo, and maximum length cap', asyn
   await page.getByRole('button', { name: 'Get Maximum Length Markdown' }).click()
   await expect(page.getByLabel('Maximum Length Markdown')).toHaveText('1234567890')
 })
+
+for (const mode of ['source', 'diff']) {
+  test(`rejecting an oversized IME replacement preserves selection and undo in ${mode}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
+    const session = await page.context().newCDPSession(page)
+    const editable = page.getByTestId(`max-length-${mode}`).locator('.cm-content:not([aria-readonly=true])')
+    await editable.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('90')
+    await page.keyboard.press('Shift+ArrowLeft')
+    const word = '👩‍💻'
+    await session.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length })
+    await session.send('Input.insertText', { text: word })
+    await expect(editable).toHaveText('1234567890')
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('0')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(editable).toHaveText('12345678')
+  })
+}

@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { ComponentType } from 'react'
 import {
@@ -165,11 +166,14 @@ export const frontmatterPlugin = realmPlugin<{
   FrontmatterEditor?: ComponentType<FrontmatterEditorProps>
 }>({
   init: (realm, params) => {
+    const syntax = frontmatter()
+    const mdast = frontmatterFromMarkdown('yaml')
+    registerProseImports(syntax, mdast, FrontmatterNode, MdastFrontmatterVisitor)
     realm.pub(createRootEditorSubscription$, registerFrontmatterClipboard)
     realm.pubIn({
       [frontmatterEditor$]: params?.FrontmatterEditor ?? FrontmatterEditor,
-      [addMdastExtension$]: frontmatterFromMarkdown('yaml'),
-      [addSyntaxExtension$]: frontmatter(),
+      [addMdastExtension$]: mdast,
+      [addSyntaxExtension$]: syntax,
       [addLexicalNode$]: FrontmatterNode,
       [addImportVisitor$]: MdastFrontmatterVisitor,
       [addExportVisitor$]: LexicalFrontmatterVisitor,
