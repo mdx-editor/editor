@@ -22,7 +22,9 @@
     "height": "高度：",
     "dialogDescription": "从网址插入图片，或从您的设备上传图片。",
     "dialogDescriptionNoUpload": "从网址插入图片。",
-    "addViaUrlInstructionsNoUpload": "从网址添加图片："
+    "addViaUrlInstructionsNoUpload": "从网址添加图片：",
+    "uploading": "正在上传图片…",
+    "uploadError": "图片上传失败，请重试。"
   },
   "imageEditor": {
     "deleteImage": "删除图片",
@@ -131,5 +133,11 @@
   },
   "jsxEditor": {
     "editProperties": "编辑 {{componentName}} 属性"
+  },
+  "lists": {
+    "task": "任务"
+  },
+  "codeblock": {
+    "delete": "删除代码块"
   }
 }
