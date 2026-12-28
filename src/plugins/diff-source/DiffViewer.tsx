@@ -8,6 +8,7 @@ import { Compartment, EditorState, type Extension, Prec } from '@codemirror/stat
 import { EditorView } from '@codemirror/view'
 import { COMMON_STATE_CONFIG_EXTENSIONS } from './SourceEditor'
 import { useCellValue, useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
+import { maxLengthExtension } from './maxLengthExtension'
 
 const readOnlyConfig = new Compartment()
 const lockedExtension = Prec.highest(EditorState.readOnly.of(true))
@@ -56,6 +57,7 @@ export const DiffViewer: React.FC = () => {
       b: {
         ...stateConfig,
         extensions: [
+          ...maxLengthExtension(realm),
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
           readOnlyConfig.of(locked ? lockedExtension : unlockedExtension),
