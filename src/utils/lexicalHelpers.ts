@@ -86,17 +86,17 @@ export function getNodeRectangle(editor: LexicalEditor, nodeKey: string) {
 /** @internal */
 export function $getSavedSelectionRectangle(editor: LexicalEditor, selection: RangeSelection) {
   const { anchor, focus } = selection
-  if (selection.isCollapsed()) {
-    const rect = getNodeRectangle(editor, anchor.key)
-    return rect && { ...rect, width: 0 }
-  }
   // The URL input owns the native selection. Rebuild the text range without moving focus.
   const root = editor.getRootElement()
   const start = $getNodeByKey(anchor.key)
   const end = $getNodeByKey(focus.key)
   if (!root || !start || !end) return null
   const range = createDOMRange(editor, start, anchor.offset, end, focus.offset)
-  return range ? adjustedRectangle(range.getBoundingClientRect(), root) : null
+  const rect = range?.getBoundingClientRect()
+  if (!selection.isCollapsed()) return rect ? adjustedRectangle(rect, root) : null
+  // Empty blocks can have no measurable caret range.
+  const caret = rect?.height ? adjustedRectangle(rect, root) : getNodeRectangle(editor, anchor.key)
+  return caret && { ...caret, width: 0 }
 }
 
 /**
@@ -122,6 +122,8 @@ export function getSelectionRectangle(editor: LexicalEditor) {
     let rect
 
     if (nativeSelection.isCollapsed) {
+      const caret = typeof domRange.getBoundingClientRect === 'function' ? domRange.getBoundingClientRect() : null
+      if (caret?.height) return { ...adjustedRectangle(caret, rootElement), width: 0 }
       let node = nativeSelection.anchorNode
       if (node?.nodeType == 3) {
         node = node.parentNode

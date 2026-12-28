@@ -102,6 +102,8 @@ for (const length of [0, 3]) {
     await input.fill('https://example.com/draft')
     const anchor = page.getByTestId('link-dialog-anchor')
     const before = (await anchor.boundingBox())!
+    expect(before.x).toBeGreaterThan((await text.boundingBox())!.x)
+    if (!length) expect(before.width).toBe(0)
     await text.evaluate((el) => {
       el.style.position = 'relative'
       el.style.top = '12px'
