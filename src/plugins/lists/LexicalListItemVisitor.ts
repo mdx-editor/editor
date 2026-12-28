@@ -27,6 +27,7 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
           children: []
         })
     if (listItem.type !== 'listItem') throw new Error('Expected a list item')
+    const start = listItem.children.length
     let surroundingParagraph: Mdast.Paragraph | null = null
     for (const child of children) {
       if ($isTextNode(child) || $isLineBreakNode(child) || (child.isInline() && ($isElementNode(child) || $isDecoratorNode(child)))) {
@@ -42,8 +43,9 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
       }
     }
     // Without a blank line, only a list that starts at 1 can follow text.
-    if (listItem.children.some((child, index) => index > 0 && child.type === 'list' && child.ordered && child.start !== 1)) {
-      listItem.spread = true
+    for (let i = Math.max(1, start); i < listItem.children.length && !listItem.spread; i++) {
+      const child = listItem.children[i]
+      if (child.type === 'list' && child.ordered && child.start !== 1) listItem.spread = true
     }
   }
 }

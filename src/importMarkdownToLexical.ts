@@ -66,6 +66,8 @@ export interface MdastImportVisitor<UN extends Mdast.Nodes> {
      * The MDAST parent of the node that is currently being visited.
      */
     mdastParent: Mdast.Parent | null
+    /** Available during child traversal so visitors need not search the parent for each node. */
+    previousMdastSibling?: Mdast.Nodes
     /**
      * Top-level insertMarkdown visitors receive an insertion point. Check for 'getKey' before using Lexical node methods.
      */
@@ -391,7 +393,7 @@ function importTree(
     if (!isParent(mdastNode)) {
       throw new Error('Attempting to visit children of a non-parent')
     }
-    mdastNode.children.forEach((child) => {
+    mdastNode.children.forEach((child, index) => {
       // Links, HTML elements and other inline parents do not set formatting themselves, so without this their text would
       // lose the formatting around them. Text blocks start fresh, which keeps a block-level <u> out of the text below it.
       if (isParent(child) && !TEXT_BLOCK_TYPES.has(child.type)) {
@@ -404,7 +406,7 @@ function importTree(
           styleMap.set(child, style)
         }
       }
-      visit(child, lexicalParent, mdastNode)
+      visit(child, lexicalParent, mdastNode, mdastNode.children[index - 1])
     })
   }
 
@@ -452,6 +454,7 @@ function importTree(
     mdastNode: Mdast.RootContent | Mdast.Root,
     lexicalParent: LexicalNode | ImportPoint,
     mdastParent: Mdast.Parent | null,
+    previousMdastSibling?: Mdast.Nodes,
     skipVisitors: Set<number> | null = null
   ) {
     const visitor = findVisitor(mdastNode, skipVisitors)
@@ -470,7 +473,7 @@ function importTree(
             formattingMap.set(inline, formattingMap.get(mdastNode) ?? 0)
             styleMap.set(inline, styleMap.get(mdastNode) ?? '')
           }
-          visit(inline, lexicalParent, mdastParent)
+          visit(inline, lexicalParent, mdastParent, previousMdastSibling)
           return
         }
       }
@@ -489,12 +492,13 @@ function importTree(
       mdastNode,
       lexicalParent,
       mdastParent,
+      previousMdastSibling,
       descriptors,
       metaData,
       actions: {
         visitChildren,
         nextVisitor() {
-          visit(mdastNode, lexicalParent, mdastParent, (skipVisitors ?? new Set()).add(visitors.indexOf(visitor)))
+          visit(mdastNode, lexicalParent, mdastParent, previousMdastSibling, (skipVisitors ?? new Set()).add(visitors.indexOf(visitor)))
         },
         addAndStepInto(lexicalNode) {
           getImportPoint(lexicalParent).append(lexicalNode)

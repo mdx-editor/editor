@@ -24,11 +24,12 @@ export const LexicalListVisitor: LexicalExportVisitor<ListNode, Mdast.List> = {
     }
     const { length } = mdastParent.children
     // Markdown can't skip a list level, so a deeper list with no item above it moves up. It keeps its own type.
-    for (let list = $getOnlyList(items[0]); list; list = $getOnlyList(items[0])) {
+    let index = 0
+    for (let list = $getOnlyList(items[index]); list; list = $getOnlyList(items[index])) {
       actions.visit(list, mdastParent)
-      items.shift()
+      index++
     }
-    if (items.length === 0) return
+    if (index === items.length) return
 
     const ordered = lexicalNode.getListType() === 'number'
     const previous = mdastParent.children.at(-1)
@@ -46,6 +47,6 @@ export const LexicalListVisitor: LexicalExportVisitor<ListNode, Mdast.List> = {
             children: []
           })
     if (list.type !== 'list') throw new Error('Expected a list')
-    for (const item of items) actions.visit(item, list)
+    for (; index < items.length; index++) actions.visit(items[index], list)
   }
 }

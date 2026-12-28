@@ -8,14 +8,11 @@ const lexicalTypesThatShouldSkipParagraphs = new Set(['listitem', 'admonition'])
 export const MdastParagraphVisitor: MdastImportVisitor<Mdast.Paragraph> = {
   importChildren: 'direct',
   testNode: 'paragraph',
-  visitNode: function ({ mdastNode, mdastParent, lexicalParent, actions }): void {
+  visitNode: function ({ mdastNode, previousMdastSibling, lexicalParent, actions }): void {
     // markdown inserts paragraphs in lists. lexical does not.
     const parentType = lexicalParent.getType()
 
     if (lexicalTypesThatShouldSkipParagraphs.has(parentType)) {
-      const previousIndex = (mdastParent?.children.indexOf(mdastNode) ?? -1) - 1
-      const previousMdastSibling = mdastParent?.children[previousIndex]
-
       if (parentType === 'listitem' && previousMdastSibling?.type === 'paragraph') {
         const parent = getImportPoint(lexicalParent)
         parent.append($createLineBreakNode())

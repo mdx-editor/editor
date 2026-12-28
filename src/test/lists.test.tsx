@@ -22,7 +22,7 @@ import {
   type LexicalEditor
 } from 'lexical'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
+import { addImportVisitor$, maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { directivesPlugin } from '../plugins/directives'
 import { listsPlugin } from '../plugins/lists'
@@ -53,6 +53,46 @@ function expectStableNestedList(markdown: string, start: number) {
 }
 
 describe('ordered list start (#471)', () => {
+  it('reads a linear number of sibling nodes when importing many numbering restarts', async () => {
+    const count = 100
+    const markdown = Array.from({ length: count }, (_, i) => '1' + (i % 2 ? ')' : '.') + ' item').join('\n\n')
+    let reads = 0
+    const ref = React.createRef<MDXEditorMethods>()
+    render(
+      <MDXEditor
+        ref={ref}
+        markdown={markdown}
+        plugins={[
+          listsPlugin(),
+          {
+            init(realm) {
+              realm.pub(addImportVisitor$, {
+                priority: 1000,
+                testNode: 'root',
+                visitNode({ mdastNode, actions }) {
+                  if (mdastNode.type !== 'root') throw new Error('Expected root')
+                  mdastNode.children = new Proxy(mdastNode.children, {
+                    get(target, key, receiver) {
+                      if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+                      return Reflect.get(target, key, receiver)
+                    }
+                  })
+                  actions.nextVisitor()
+                }
+              })
+            }
+          }
+        ]}
+      />
+    )
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown().trim()).toBe(markdown)
+    expect(reads).toBeGreaterThanOrEqual(count)
+    expect(reads).toBeLessThan(count * 5)
+  })
+
   it('keeps a start number above one', () => {
     expect(roundTrip('3. three\n4. four')).toBe('3. three\n4. four')
   })
