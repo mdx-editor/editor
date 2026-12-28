@@ -427,7 +427,7 @@ function splitParagraph(paragraph: Mdast.Paragraph): Mdast.Paragraph[] {
 const TRAILING_WHITESPACE_REGEXP = /\s+$/
 const LEADING_WHITESPACE_REGEXP = /^\s+/
 function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentChain: Mdast.Parent[]) {
-  if (node.type === 'strong' || node.type === 'emphasis') {
+  if (node.type === 'strong' || node.type === 'emphasis' || node.type === 'highlight') {
     const lastChild = node.children.at(-1)
     if (lastChild?.type === 'text') {
       const trailingWhitespace = TRAILING_WHITESPACE_REGEXP.exec(lastChild.value)
@@ -439,6 +439,9 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
             type: 'text',
             value: trailingWhitespace[0]
           })
+          // Markers around nothing load as literal text.
+          if (!lastChild.value) node.children.pop()
+          if (node.children.length === 0) parent.children = parent.children.filter((child) => child !== node)
           fixWrappingWhitespace(parent, parentChain.slice(0, -1))
         }
       }
@@ -459,6 +462,7 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentCha
               value: leadingWhitespace[0]
             }
           )
+          if (!firstChild.value) node.children.shift()
           fixWrappingWhitespace(parent, parentChain.slice(0, -1))
         }
       }

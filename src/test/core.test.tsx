@@ -38,7 +38,8 @@ import {
   $getRoot,
   createEditor,
   ParagraphNode,
-  TextNode
+  TextNode,
+  type TextFormatType
 } from 'lexical'
 import { $createQuoteNode, QuoteNode } from '@lexical/rich-text'
 import {
@@ -76,6 +77,28 @@ function testIdenticalMarkdown(markdown: string) {
   render(<MDXEditor ref={ref} markdown={markdown} />)
   const processedMarkdown = ref.current?.getMarkdown().trim()
   expect(processedMarkdown).toEqual(markdown.trim())
+}
+
+function openEditor(markdown: string) {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown={markdown} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  // Whitespace moves out of the formatting, so only the other characters have to keep their format.
+  const characters = () =>
+    editor.getEditorState().read(() =>
+      $getRoot()
+        .getAllTextNodes()
+        .flatMap((node) => Array.from(node.getTextContent(), (c) => [c, c.trim() && node.getFormat()]))
+    )
+  return { ref, editor, characters }
+}
+
+function $pointAt(offset: number) {
+  for (const node of $getRoot().getAllTextNodes()) {
+    if (offset <= node.getTextContentSize()) return [node, offset] as const
+    offset -= node.getTextContentSize()
+  }
+  throw new Error('Offset out of range')
 }
 
 describe('markdown import export', () => {
@@ -294,6 +317,61 @@ describe('markdown import export', () => {
       testIdenticalMarkdown(markdown)
     }
   )
+
+  it.each<[string, string, [number, number, TextFormatType][], string]>([
+    ['highlight with a trailing space', 'make the word stand out', [[9, 14, 'highlight']], 'make the ==word== stand out'],
+    ['highlight with a leading space', 'make the word stand out', [[8, 13, 'highlight']], 'make the ==word== stand out'],
+    [
+      'a bold space left after unbolding both words',
+      '**hello world**',
+      [
+        [0, 5, 'bold'],
+        [6, 11, 'bold']
+      ],
+      'hello world'
+    ],
+    ['an italic space inside bold', '**hello world**', [[5, 6, 'italic']], '**hello world**'],
+    ['a paragraph that is only a bold space', '&#x20;', [[0, 1, 'bold']], '&#x20;'],
+    [
+      'a bold and italic space',
+      'hello world',
+      [
+        [5, 6, 'bold'],
+        [5, 6, 'italic']
+      ],
+      'hello world'
+    ],
+    [
+      'bold and highlight with a trailing space',
+      'a b c',
+      [
+        [2, 4, 'bold'],
+        [2, 4, 'highlight']
+      ],
+      'a **==b==** c'
+    ]
+  ])('keeps whitespace outside of formatting markers: %s', (_, markdown, edits, expected) => {
+    const { ref, editor, characters } = openEditor(markdown)
+    for (const [from, to, format] of edits) {
+      act(() => {
+        editor.update(
+          () => {
+            const selection = $getRoot().getAllTextNodes()[0].select()
+            const [anchor, offset] = $pointAt(from)
+            selection.setTextNodeRange(anchor, offset, ...$pointAt(to))
+            // The DOM selection sync does this in a browser. Without it, formatText cannot remove a format.
+            selection.format = anchor.getFormat()
+            selection.formatText(format)
+          },
+          { discrete: true, tag: 'skip-dom-selection' }
+        )
+      })
+    }
+
+    const saved = ref.current!.getMarkdown()
+    expect(saved).toBe(expected)
+    expect(openEditor(saved).characters()).toEqual(characters())
+  })
 
   it('works with code', () => {
     testIdenticalMarkdown('`Hello` World')
