@@ -1,6 +1,6 @@
 import { $trimTextContentFromAnchor } from '@lexical/selection'
 import { $restoreEditorState } from '@lexical/utils'
-import { $getSelection, $hasUpdateTag, $isRangeSelection, $setCompositionKey, COMPOSITION_START_TAG, EditorState, RootNode } from 'lexical'
+import { $getSelection, $hasUpdateTag, $isRangeSelection, COMPOSITION_END_TAG, COMPOSITION_START_TAG, EditorState, RootNode } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { createRootEditorSubscription$, maxLength$ } from '../core'
 
@@ -28,16 +28,18 @@ export const maxLengthPlugin = realmPlugin<number>({
       return editor.registerNodeTransform(RootNode, (rootNode: RootNode) => {
         const prevEditorState = editor.getEditorState()
         if ($hasUpdateTag(COMPOSITION_START_TAG)) beforeComposition = prevEditorState
-        if (!editor.isComposing()) beforeComposition = null
-        // A preedit may contain selected text or a temporary placeholder. Reject the
-        // entire composition instead of trimming into text that was there before it.
+        // The preedit can be longer than the committed word. Keep the original
+        // selection and text until the IME has finished replacing it.
         if (beforeComposition) {
+          if (editor.isComposing()) return
           const original = beforeComposition
-          const size = rootNode.getTextContentSize()
-          if (size <= maxLength || size <= original.read(() => rootNode.getTextContentSize())) return
           beforeComposition = null
-          $setCompositionKey(null)
-          $restoreEditorState(editor, original)
+          // An external replacement can remove the composing node without a commit.
+          if (!$hasUpdateTag(COMPOSITION_END_TAG)) return
+          const size = rootNode.getTextContentSize()
+          if (size > maxLength && size > original.read(() => rootNode.getTextContentSize())) {
+            $restoreEditorState(editor, original)
+          }
           return
         }
         const selection = $getSelection()

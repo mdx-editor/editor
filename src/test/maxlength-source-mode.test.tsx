@@ -1,4 +1,5 @@
 import React from 'react'
+import { TextNode } from 'lexical'
 import { act, render } from '@testing-library/react'
 import { isolateHistory, undo } from '@codemirror/commands'
 import { deleteMarkupBackward } from '@codemirror/lang-markdown'
@@ -8,17 +9,20 @@ import { type Realm } from '@mdxeditor/gurx'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import {
   addImportVisitor$,
+  addLexicalNode$,
   diffSourcePlugin,
   headingsPlugin,
   linkPlugin,
   listsPlugin,
   maxLengthPlugin,
+  quotePlugin,
   MDXEditor,
   type MDXEditorMethods,
   type RealmPlugin,
   type ViewMode
 } from '../'
 import { realmPlugin } from '../RealmWithPlugins'
+import { visibleLength } from '../plugins/diff-source/maxLengthExtension'
 import { viewMode$ } from '../plugins/core'
 
 const rangeRectDescriptor = Object.getOwnPropertyDescriptor(Range.prototype, 'getClientRects')
@@ -93,6 +97,26 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     expect(ref.current!.getMarkdown()).toBe('Helloworld')
   })
 
+  it('keeps temporary IME text out of published Markdown and undo history', async () => {
+    const { view, source, ref, type } = limited(5, 'abcd')
+    type('e')
+    await act(async () => {
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      view.dispatch({ changes: { from: 5, insert: 'hana' }, userEvent: 'input.type.compose.start' })
+      expect(source()).toBe('abcdehana')
+      expect(ref.current!.getMarkdown()).toBe('abcde')
+      view.dispatch({ changes: { from: 5, to: 9, insert: '花' }, userEvent: 'input.type.compose' })
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '花' }))
+      await Promise.resolve()
+    })
+    expect(source()).toBe('abcde')
+    expect(ref.current!.getMarkdown()).toBe('abcde')
+    act(() => {
+      expect(undo(view)).toBe(true)
+    })
+    expect(source()).toBe('abcd')
+  })
+
   it('does not count Markdown syntax', () => {
     const { source, paste } = limited(10, '')
     paste('**abcdefghij**')
@@ -104,6 +128,41 @@ describe.each(['source', 'diff'] as const satisfies readonly ViewMode[])('maxLen
     paste('a **bc**')
     type('<123456')
     expect(source()).toBe('a **bc**<12345')
+  })
+
+  it('defers importing paragraphs and flat bullets with common plugins until an exact count is needed', () => {
+    const { view, source, paste, type } = limited(20, '', [headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin()])
+    paste('a (b) **c**\n\n- d')
+    expect(view.state.field(visibleLength).fits).toBe(true)
+    type('<123456789')
+    // Seven visible characters, two before the list, one item, two after it.
+    expect(source()).toBe('a (b) **c**\n\n- d<1234567')
+  })
+
+  it('counts the trailing paragraph after a quote even when the raw Markdown fits', () => {
+    const { source, paste } = limited(2, '', [quotePlugin()])
+    paste('>a')
+    expect(source()).toBe('')
+  })
+
+  it('uses the exact count when a plugin registers a custom node', () => {
+    class CustomNode extends TextNode {
+      static getType() {
+        return 'custom-text'
+      }
+      static clone(node: CustomNode) {
+        return new CustomNode(node.__text, node.__key)
+      }
+    }
+    const { view, type } = limited(10, '', [
+      {
+        init: (realm) => {
+          realm.pub(addLexicalNode$, CustomNode)
+        }
+      }
+    ])
+    type('a')
+    expect(view.state.field(visibleLength).fits).toBe(false)
   })
 
   it('counts text added by custom text visitors even for short input', () => {

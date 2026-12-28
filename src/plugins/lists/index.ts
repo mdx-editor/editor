@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import {
   activeEditor$,
   addActivePlugin$,
@@ -95,10 +96,13 @@ export const applyListType$ = Signal<ListType | ''>((r) => {
  */
 export const listsPlugin = realmPlugin({
   init(realm) {
+    const syntax = gfmTaskListItem()
+    const mdast = gfmTaskListItemFromMarkdown()
+    registerProseImports(syntax, mdast, MdastListVisitor, MdastListItemVisitor, ListItemNode, ListNode, TaskMarkerNode)
     realm.pubIn({
       [addActivePlugin$]: 'lists',
-      [addMdastExtension$]: gfmTaskListItemFromMarkdown(),
-      [addSyntaxExtension$]: gfmTaskListItem(),
+      [addMdastExtension$]: mdast,
+      [addSyntaxExtension$]: syntax,
       [addImportVisitor$]: [MdastListVisitor, MdastListItemVisitor],
       [addLexicalNode$]: [ListItemNode, ListNode, TaskMarkerNode],
       [addExportVisitor$]: [LexicalListVisitor, LexicalListItemVisitor, LexicalTaskMarkerVisitor],

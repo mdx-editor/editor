@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import React from 'react'
 import { MdastLinkVisitor } from './MdastLinkVisitor'
 import { LexicalLinkVisitor } from './LexicalLinkVisitor'
@@ -41,6 +42,7 @@ export const linkPlugin = realmPlugin<{
   disableAutoLink?: boolean
 }>({
   init(realm, params) {
+    registerProseImports(LinkNode, AutoLinkNode, MdastLinkVisitor)
     const disableAutoLink = Boolean(params?.disableAutoLink)
     const linkPluginProps = params?.validateUrl ? { validateUrl: params.validateUrl } : {}
     const EditorChild = () => (

@@ -28,13 +28,10 @@ export const SourceEditor = () => {
     (el: HTMLDivElement | null) => {
       if (el !== null) {
         const extensions = [
-          ...maxLengthExtension(realm),
+          ...maxLengthExtension(realm, updateMarkdown),
           // custom extensions should come first so that you can override the default extensions
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
-          EditorView.updateListener.of(({ state }) => {
-            updateMarkdown(state.doc.toString())
-          }),
           EditorView.focusChangeEffect.of((_, focused) => {
             if (!focused) {
               triggerOnBlur(new FocusEvent('blur'))

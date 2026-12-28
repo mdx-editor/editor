@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { QuoteNode } from '@lexical/rich-text'
 import { MdastBlockQuoteVisitor } from './MdastBlockQuoteVisitor'
 import { LexicalQuoteVisitor } from './LexicalQuoteVisitor'
@@ -10,6 +11,7 @@ import { addActivePlugin$, addImportVisitor$, addLexicalNode$, addExportVisitor$
  */
 export const quotePlugin = realmPlugin({
   init(realm) {
+    registerProseImports(QuoteNode, MdastBlockQuoteVisitor)
     realm.pubIn({
       [addActivePlugin$]: 'quote',
       [addImportVisitor$]: MdastBlockQuoteVisitor,

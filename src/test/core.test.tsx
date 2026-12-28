@@ -24,6 +24,7 @@ import {
   $getSelection,
   $isRangeSelection,
   $setCompositionKey,
+  COMPOSITION_END_TAG,
   COMPOSITION_START_TAG,
   getNearestEditorFromDOMNode,
   $createLineBreakNode,
@@ -711,6 +712,36 @@ it('allows deleting one character at a time from over-limit content without losi
   expect(edit('')).toBe('abcd')
 })
 
+it('keeps an external replacement when it interrupts composition', async () => {
+  const ref = React.createRef<MDXEditorMethods>()
+  const { container } = render(<MDXEditor ref={ref} markdown="abc" plugins={[maxLengthPlugin(3)]} />)
+  const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]')!)!
+  act(() => {
+    editor.update(
+      () => {
+        const text = $getRoot().getAllTextNodes()[0]
+        $setCompositionKey(text.getKey())
+        text.selectEnd().insertText('han')
+      },
+      { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+  })
+  await act(async () => {
+    ref.current!.setMarkdown('replacement')
+    await Promise.resolve()
+  })
+  expect(ref.current!.getMarkdown()).toBe('replacement')
+  act(() => {
+    editor.update(
+      () => {
+        $getRoot().getAllTextNodes()[0].select(10, 11).removeText()
+      },
+      { discrete: true, tag: 'skip-dom-selection' }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('replacemen')
+})
+
 it('allows an IME replacement to shorten text that still exceeds the limit', () => {
   const ref = React.createRef<MDXEditorMethods>()
   const { container } = render(<MDXEditor ref={ref} markdown="abcdef" plugins={[maxLengthPlugin(3)]} />)
@@ -723,6 +754,15 @@ it('allows an IME replacement to shorten text that still exceeds the limit', () 
         text.select(4, 6).insertText('한')
       },
       { discrete: true, tag: [COMPOSITION_START_TAG, 'skip-dom-selection'] }
+    )
+  })
+  expect(ref.current!.getMarkdown()).toBe('abcdef')
+  act(() => {
+    editor.update(
+      () => {
+        $setCompositionKey(null)
+      },
+      { discrete: true, tag: [COMPOSITION_END_TAG, 'skip-dom-selection'] }
     )
   })
   expect(ref.current!.getMarkdown()).toBe('abcd한')

@@ -11,6 +11,7 @@ import {
   MDXEditor,
   codeBlockPlugin,
   codeMirrorPlugin,
+  diffSourcePlugin,
   directivesPlugin,
   headingsPlugin,
   imagePlugin,
@@ -18,13 +19,23 @@ import {
   linkPlugin,
   listsPlugin,
   markdownShortcutPlugin,
+  maxLengthPlugin,
   quotePlugin,
   tablePlugin,
   thematicBreakPlugin,
   toolbarPlugin
 } from '..'
 
-export const Compatibility = () => <LexicalCompatibilityHarness />
+export const Compatibility = () => (
+  <>
+    <LexicalCompatibilityHarness />
+    {(['source', 'diff'] as const).map((viewMode) => (
+      <section key={viewMode} data-testid={`max-length-${viewMode}`}>
+        <MDXEditor markdown="12345678" plugins={[maxLengthPlugin(10), diffSourcePlugin({ viewMode })]} />
+      </section>
+    ))}
+  </>
+)
 
 export function SelectionChanges() {
   const [readOnly, setReadOnly] = React.useState(false)

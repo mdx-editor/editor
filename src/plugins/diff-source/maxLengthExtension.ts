@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view'
 import { ChangeSet, EditorState, type Extension, Facet, Prec, StateField, type Text, type Transaction } from '@codemirror/state'
 import type { Realm } from '@mdxeditor/gurx'
 import { $getRoot, createEditor } from 'lexical'
@@ -13,7 +14,7 @@ import {
   mdastExtensions$,
   rootEditorNodes$,
   syntaxExtensions$,
-  usesCoreMarkdownImport$
+  canEstimateTextLength$
 } from '../core'
 
 /**
@@ -86,7 +87,7 @@ export const visibleLength = StateField.define<VisibleLength>({
     const doc = transaction.newDoc
     // For ordinary paragraphs the source length bounds the visible length.
     // Keep the exact count lazy in case the next edit introduces unfinished syntax.
-    if (max === Infinity || (doc.length <= max && realm.getValue(usesCoreMarkdownImport$)() && isProse(doc.toString()))) {
+    if (max === Infinity || (doc.length <= max && proseFits(realm, doc.toString(), max))) {
       return startCounting(realm, doc, true)
     }
     const next = startCounting(realm, doc)
@@ -96,8 +97,12 @@ export const visibleLength = StateField.define<VisibleLength>({
   }
 })
 
-function isProse(markdown: string) {
-  return !/[^\p{L}\p{N} .,!?;:'"*_\n-]/u.test(markdown) && !/^[^\p{L}\n]/mu.test(markdown)
+function proseFits(realm: Realm, markdown: string, max: number) {
+  if (/[^\p{L}\p{N} .,!?;:'"*()_\n-]/u.test(markdown) || /^(?![-*] \p{L})[^\p{L}\n]/mu.test(markdown)) return false
+  // Each flat bullet pays for its item separator with its marker. Reserve two
+  // more characters per item for block boundaries and a trailing paragraph.
+  const bullets = markdown.match(/^[-*] /gm)?.length ?? 0
+  return markdown.length + 2 * bullets <= max && realm.getValue(canEstimateTextLength$)(bullets > 0)
 }
 
 /** The length of the common start and end of two strings: text that was kept, or removed and then put back. */
@@ -132,12 +137,9 @@ function onlyRemoves(transaction: Transaction) {
   return removes
 }
 
-const limit = EditorState.transactionFilter.of((transaction) => {
-  const maxLength = transaction.startState.facet(realmFacet).getValue(maxLength$)
-  // Removing is always allowed, even if it turns markup into visible text.
-  if (maxLength === Infinity || !transaction.docChanged || onlyRemoves(transaction)) return transaction
-  return transaction.state.field(visibleLength).fits || getVisibleLength(transaction.state) <= maxLength ? transaction : []
-})
+function fitsLimit(state: EditorState, max: number) {
+  return state.field(visibleLength).fits || getVisibleLength(state) <= max
+}
 
 /**
  * Applies the limit of maxLengthPlugin to a CodeMirror editor. Does nothing without the plugin.
@@ -145,6 +147,57 @@ const limit = EditorState.transactionFilter.of((transaction) => {
  * so it sees what the custom ones made of the edit.
  * @internal
  */
-export function maxLengthExtension(realm: Realm): Extension[] {
-  return [Prec.highest(limit), visibleLength, realmFacet.of(realm)]
+export function maxLengthExtension(realm: Realm, publish?: (markdown: string) => void): Extension[] {
+  let composition: { start: EditorState; changes: ChangeSet } | null = null
+  const limit = EditorState.transactionFilter.of((transaction) => {
+    const max = realm.getValue(maxLength$)
+    // Removing is always allowed, even if it turns markup into visible text.
+    if (max === Infinity || !transaction.docChanged || onlyRemoves(transaction)) return transaction
+    if (composition && transaction.isUserEvent('input.type.compose')) return transaction
+    return fitsLimit(transaction.state, max) ? transaction : []
+  })
+  const extensions: Extension[] = [Prec.highest(limit), visibleLength, realmFacet.of(realm)]
+  if (!publish) return extensions
+
+  extensions.push(
+    EditorView.domEventHandlers({
+      compositionstart(_, view) {
+        if (realm.getValue(maxLength$) !== Infinity) {
+          composition = { start: view.state, changes: ChangeSet.empty(view.state.doc.length) }
+        }
+      },
+      compositionend(_, view) {
+        const pending = composition
+        if (!pending) return
+        // CodeMirror may still have the final DOM mutation queued for delivery.
+        queueMicrotask(() => {
+          if (composition !== pending || !view.dom.isConnected) return
+          composition = null
+          const { start, changes } = pending
+          if (fitsLimit(view.state, realm.getValue(maxLength$)) || getVisibleLength(view.state) <= getVisibleLength(start)) {
+            publish(view.state.doc.toString())
+          } else {
+            // Join the rollback to the composition so undo cannot restore the preedit.
+            view.dispatch({
+              changes: changes.invert(start.doc),
+              selection: start.selection,
+              userEvent: 'input.type.compose',
+              filter: false
+            })
+          }
+        })
+      }
+    }),
+    EditorView.updateListener.of(({ state, transactions, changes }) => {
+      if (composition) {
+        if (transactions.every((tr) => !tr.docChanged || tr.isUserEvent('input.type.compose'))) {
+          composition.changes = composition.changes.compose(changes)
+          return
+        }
+        composition = null
+      }
+      publish(state.doc.toString())
+    })
+  )
+  return extensions
 }

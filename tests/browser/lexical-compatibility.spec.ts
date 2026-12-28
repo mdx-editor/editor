@@ -356,6 +356,39 @@ async function pasteText(target: Locator, text: string) {
 test.describe('IME composition at the length limit', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'IME input requires the Chromium DevTools Protocol')
 
+  for (const mode of ['source', 'diff', 'rich-text']) {
+    test(`checks the committed word after multiple composition steps in ${mode}`, async ({ page }) => {
+      const session = await page.context().newCDPSession(page)
+      const rich = mode === 'rich-text'
+      const editable = rich
+        ? page.getByTestId('compatibility-max-length-editor').locator('[contenteditable=true]')
+        : page.getByTestId(`max-length-${mode}`).locator('.cm-content:not([aria-readonly=true])')
+      await editable.click()
+      await page.keyboard.press('End')
+      if (rich) await session.send('Input.insertText', { text: '67890' })
+
+      const compose = async (keys: string, word: string) => {
+        for (let i = 1; i <= keys.length; i++) {
+          await session.send('Input.imeSetComposition', { text: keys.slice(0, i), selectionStart: rich ? 0 : i, selectionEnd: i })
+        }
+        await session.send('Input.insertText', { text: word })
+      }
+      if (rich) {
+        await compose('hana', '花')
+        await expect(editable).toHaveText('1234567890')
+        await page.keyboard.press('Backspace')
+        await page.keyboard.press('Backspace')
+      }
+      await compose('zhongguo', '中国')
+      await expect(editable).toHaveText('12345678中国')
+      await compose('hana', '花')
+      await expect(editable).toHaveText('12345678中国')
+      await page.keyboard.press('Backspace')
+      await compose('hana', '花')
+      await expect(editable).toHaveText('12345678中花')
+    })
+  }
+
   for (const preedit of ['selected', 'collapsed']) {
     test(`keeps existing text when a ${preedit} composition crosses the limit`, async ({ page }) => {
       const session = await page.context().newCDPSession(page)

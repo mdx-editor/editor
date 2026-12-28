@@ -1,3 +1,4 @@
+import { isProseImport } from './proseImport'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { createEmptyHistoryState } from '@lexical/history'
 import { $isHeadingNode, HeadingTagType } from '@lexical/rich-text'
@@ -17,6 +18,7 @@ import {
   $isRangeSelection,
   $isTextPointCaret,
   $isRootOrShadowRoot,
+  $setCompositionKey,
   $setSelection,
   $splitAtPointCaretNext,
   BLUR_COMMAND,
@@ -283,7 +285,7 @@ export const rootEditorNodes$ = Cell<AdditionalLexicalNode[]>([])
  */
 export const maxLength$ = Cell(Infinity)
 /** @internal */
-export const usesCoreMarkdownImport$ = Cell<() => boolean>(() => false)
+export const canEstimateTextLength$ = Cell<(bullets: boolean) => boolean>(() => false)
 export const syntaxExtensions$ = Cell<MarkdownParseOptions['syntaxExtensions']>([])
 /** @internal */
 export const mdastExtensions$ = Cell<MdastExtension[]>([])
@@ -461,6 +463,7 @@ export const setMarkdown$ = Signal<string>((r) => {
     r.pub(muteChange$, true)
     editor.update(
       () => {
+        $setCompositionKey(null)
         $getRoot().clear()
         tryImportingMarkdown(r, $getRoot(), theNewMarkdownValue)
 
@@ -617,6 +620,8 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
     // Export handler
     (rootEditor) => {
       return rootEditor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
+        // Preedit text may temporarily exceed the limit before the IME commits.
+        if (rootEditor.isComposing() && r.getValue(maxLength$) !== Infinity) return
         const err = r.getValue(markdownProcessingError$)
         if (err !== null) {
           return
@@ -1090,16 +1095,23 @@ export const corePlugin = realmPlugin<{
     }
     // Plugins can replace how plain paragraphs are parsed or counted.
     if (!params?.additionalLexicalNodes?.length) {
-      const visitors = r.getValue(importVisitors$)
-      const syntax = r.getValue(syntaxExtensions$)
-      const extensions = r.getValue(mdastExtensions$)
-      r.pub(
-        usesCoreMarkdownImport$,
-        () =>
-          visitors === r.getValue(importVisitors$) &&
-          syntax === r.getValue(syntaxExtensions$) &&
-          extensions === r.getValue(mdastExtensions$)
-      )
+      const coreImports = new Set<object>([
+        ...r.getValue(importVisitors$),
+        ...r.getValue(usedLexicalNodes$),
+        ...r.getValue(syntaxExtensions$),
+        ...r.getValue(mdastExtensions$)
+      ])
+      const known = (item: object) => coreImports.has(item) || isProseImport(item)
+      r.pub(canEstimateTextLength$, (bullets) => {
+        const visitors = r.getValue(importVisitors$)
+        return (
+          (!bullets || visitors.some((visitor) => visitor.testNode === 'list')) &&
+          visitors.every(known) &&
+          r.getValue(usedLexicalNodes$).every(known) &&
+          r.getValue(syntaxExtensions$).every(known) &&
+          r.getValue(mdastExtensions$).every(known)
+        )
+      })
     }
   },
 

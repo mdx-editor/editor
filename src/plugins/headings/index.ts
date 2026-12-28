@@ -1,3 +1,4 @@
+import { registerProseImports } from '../core/proseImport'
 import { $createHeadingNode, HeadingNode } from '@lexical/rich-text'
 import { Cell } from '@mdxeditor/gurx'
 import { $createParagraphNode, COMMAND_PRIORITY_LOW, KEY_DOWN_COMMAND } from 'lexical'
@@ -80,6 +81,7 @@ export const headingsPlugin = realmPlugin<{
   allowedHeadingLevels?: readonly HEADING_LEVEL[]
 }>({
   init(realm, params) {
+    registerProseImports(HeadingNode, MdastHeadingVisitor)
     realm.pubIn({
       [addActivePlugin$]: 'headings',
       [addImportVisitor$]: MdastHeadingVisitor,

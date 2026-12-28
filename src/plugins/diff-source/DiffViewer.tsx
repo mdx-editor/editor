@@ -57,15 +57,11 @@ export const DiffViewer: React.FC = () => {
       b: {
         ...stateConfig,
         extensions: [
-          ...maxLengthExtension(realm),
+          ...maxLengthExtension(realm, onUpdate),
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
           readOnlyConfig.of(locked ? lockedExtension : unlockedExtension),
           pendingHistory,
-          EditorView.updateListener.of(({ state }) => {
-            const md = state.doc.toString()
-            onUpdate(md)
-          }),
           EditorView.focusChangeEffect.of((_, focused) => {
             if (!focused) {
               triggerOnBlur(new FocusEvent('blur'))
