@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 const root = (page: Page) => page.locator('.mdxeditor-contenteditable-wrapper > [contenteditable]').first()
 const block = (page: Page) => page.getByRole('combobox', { name: 'Block type' })
+// On macOS, Home and End scroll the page and can leave the caret where it was.
+const lineStart = process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home'
+const lineEnd = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
 
 test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([])
@@ -24,7 +27,7 @@ for (const [marker, tag, label] of [
   test('shows the toolbar state immediately after ' + marker, async ({ page }) => {
     const isList = tag === 'ul' || tag === 'ol'
     await page.getByText('Start', { exact: true }).click()
-    await page.keyboard.press('End')
+    await page.keyboard.press(lineEnd)
     await page.keyboard.press('Enter')
     await page.keyboard.type(marker)
     await expect(root(page).locator('> ' + tag)).toHaveCount(1)
@@ -105,7 +108,7 @@ test('positions the preview when a created link is entered again', async ({ page
   await page.getByRole('button', { name: 'Set URL' }).click()
   await expect(preview).toHaveAttribute('href', url)
   await root(page).locator('> p').filter({ hasText: 'Before' }).click()
-  await page.keyboard.press('Home')
+  await page.keyboard.press(lineStart)
   await expect(preview).toBeHidden()
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
@@ -116,17 +119,26 @@ test('positions the preview when a created link is entered again', async ({ page
 test('pastes the rich clipboard payload of a partial formatted link', async ({ page }) => {
   const link = root(page).locator('a').first()
   await link.click()
-  await page.keyboard.press('Home')
+  await page.keyboard.press(lineStart)
   await page.keyboard.press('ArrowRight')
   for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight')
-  const payload = await root(page).evaluate((el) => {
-    const data = new DataTransfer()
-    const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'clipboardData', { value: data })
-    el.dispatchEvent(event)
-    return Object.fromEntries(data.types.map((type) => [type, data.getData(type)]))
-  })
-  expect(payload['text/plain']).toBe('orma')
+  const copy = () =>
+    root(page).evaluate((el) => {
+      const data = new DataTransfer()
+      const event = new ClipboardEvent('copy', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: data })
+      el.dispatchEvent(event)
+      return Object.fromEntries(data.types.map((type) => [type, data.getData(type)]))
+    })
+  let payload: Record<string, string> = {}
+  // Lexical reads the DOM selection again on a real copy shortcut, but a synthetic copy event
+  // can arrive before the selectionchange event for the last key press.
+  await expect
+    .poll(async () => {
+      payload = await copy()
+      return payload['text/plain']
+    })
+    .toBe('orma')
   expect(payload['text/html']).toContain('https://example.com/link')
   await page.getByText('Destination', { exact: true }).click()
   await page.getByText('Destination', { exact: true }).evaluate((el) => {
