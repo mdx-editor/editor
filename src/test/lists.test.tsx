@@ -266,6 +266,8 @@ describe('lists that skip a level (#178)', () => {
     ['numbers under bullets', '<ul><li>a</li><ul><ol><li>b</li><li>c</li></ol></ul></ul>', '* a\n  1. b\n  2. c'],
     ['numbers before a bullet', '<ul><li>a</li><ul><ol><li>b</li><li>c</li></ol><li>d</li></ul></ul>', '* a\n  1. b\n  2. c\n  * d'],
     ['numbers that start at 5', '<ul><li>a</li><ul><ol start="5"><li>b</li></ol></ul></ul>', '* a\n\n  5. b'],
+    ['restarted numbers', '<ol><ol start="5"><li>five</li></ol><li>one</li></ol>', '5. five\n\n1) one'],
+    ['continued numbers', '<ol start="6"><ol start="5"><li>five</li></ol><li>six</li></ol>', '5. five\n6. six'],
     ['bullets before a number', '<ol><ul><li>a</li><li>b</li></ul><li>c</li></ol>', '* a\n* b\n\n1. c'],
     ['numbers after another nested list', '<ul><li>a</li><ul><li>b</li></ul><ol><ol><li>c</li></ol></ol></ul>', '* a\n  * b\n  1. c'],
     ['a deeper start', '<ul><ul><ul><li>a</li></ul><li>b</li></ul><li>c</li></ul>', '* a\n* b\n* c']

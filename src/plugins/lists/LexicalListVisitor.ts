@@ -1,5 +1,5 @@
 import { $isListItemNode, $isListNode, ListNode } from '@lexical/list'
-import type { LexicalNode } from 'lexical'
+import { $isParagraphNode, type LexicalNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 
@@ -13,6 +13,15 @@ export const LexicalListVisitor: LexicalExportVisitor<ListNode, Mdast.List> = {
   testLexicalNode: $isListNode,
   visitLexicalNode: ({ lexicalNode, mdastParent, actions }) => {
     const items = lexicalNode.getChildren()
+    // Markdown needs adjacent lists to choose distinct delimiters for a numbering restart.
+    const separator = lexicalNode.getPreviousSibling()
+    if (lexicalNode.getListType() === 'number' && $isParagraphNode(separator) && separator.isEmpty()) {
+      const before = mdastParent.children.at(-2)
+      const last = mdastParent.children.at(-1)
+      if (before?.type === 'list' && before.ordered && last?.type === 'paragraph' && !last.children.length) {
+        mdastParent.children.pop()
+      }
+    }
     const { length } = mdastParent.children
     // Markdown can't skip a list level, so a deeper list with no item above it moves up. It keeps its own type.
     for (let list = $getOnlyList(items[0]); list; list = $getOnlyList(items[0])) {
@@ -24,7 +33,10 @@ export const LexicalListVisitor: LexicalExportVisitor<ListNode, Mdast.List> = {
     const ordered = lexicalNode.getListType() === 'number'
     const previous = mdastParent.children.at(-1)
     const list =
-      mdastParent.children.length > length && previous?.type === 'list' && previous.ordered === ordered
+      mdastParent.children.length > length &&
+      previous?.type === 'list' &&
+      previous.ordered === ordered &&
+      (!ordered || (previous.start ?? 1) + previous.children.length === lexicalNode.getStart())
         ? previous
         : actions.appendToParent(mdastParent, {
             type: 'list',

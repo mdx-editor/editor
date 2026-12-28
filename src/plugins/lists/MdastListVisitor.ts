@@ -1,4 +1,5 @@
 import { $createListNode } from '@lexical/list'
+import { $createParagraphNode } from 'lexical'
 import * as Mdast from 'mdast'
 import { getImportPoint } from '../../utils/getImportPoint'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
@@ -6,11 +7,19 @@ import { MdastImportVisitor } from '../../importMarkdownToLexical'
 export const MdastListVisitor: MdastImportVisitor<Mdast.List> = {
   importChildren: 'direct',
   testNode: 'list',
-  visitNode: function ({ mdastNode, lexicalParent, actions }): void {
+  visitNode: function ({ mdastNode, mdastParent, lexicalParent, actions }): void {
     const listType = mdastNode.ordered ? 'number' : mdastNode.children.every((e) => typeof e.checked === 'boolean') ? 'check' : 'bullet'
     const lexicalNode = $createListNode(listType, mdastNode.start ?? undefined)
 
-    getImportPoint(lexicalParent).append(lexicalNode)
+    const parent = getImportPoint(lexicalParent)
+    // Lexical merges adjacent ordered lists even when the second restarts numbering.
+    if (mdastNode.ordered && mdastParent) {
+      const previous = mdastParent.children[mdastParent.children.indexOf(mdastNode) - 1]
+      if (previous?.type === 'list' && previous.ordered && (previous.start ?? 1) + previous.children.length !== lexicalNode.getStart()) {
+        parent.append($createParagraphNode())
+      }
+    }
+    parent.append(lexicalNode)
     actions.visitChildren(mdastNode, lexicalNode)
   }
 }
