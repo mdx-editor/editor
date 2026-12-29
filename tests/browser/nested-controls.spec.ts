@@ -61,3 +61,21 @@ for (const key of ['ArrowUp', 'ArrowDown']) {
     await expect(page.locator('.mdxeditor [contenteditable=true]').first()).toBeFocused()
   })
 }
+
+test('replaces markdown while an inner admonition is focused', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`)
+  })
+  await page.goto('/?story=nested-controls--replace-markdown-while-nested-focused&mode=preview')
+  const editor = page.locator('.mdxeditor')
+  const editable = editor.locator('[contenteditable=true]')
+  await expect(editable).toHaveCount(3)
+  await editable.nth(2).click()
+  await page.keyboard.type('typed')
+  await page.getByRole('button', { name: 'Replace markdown' }).click()
+  await expect(editable).toHaveCount(1)
+  await expect(editable.first()).toHaveText('changed')
+  expect(errors).toEqual([])
+})
