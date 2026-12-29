@@ -3,7 +3,9 @@
     "title": "編輯中繼資料",
     "key": "鍵",
     "value": "值",
-    "addEntry": "新增項目"
+    "addEntry": "新增項目",
+    "invalidYaml": "無法以鍵值對的形式編輯這份中繼資料。請改用 Markdown 原始碼編輯。",
+    "dialogDescription": "新增、編輯或移除文件中繼資料中的鍵值對。"
   },
   "dialogControls": {
     "save": "儲存",
@@ -17,7 +19,12 @@
     "alt": "替代文字：",
     "title": "標題：",
     "width": "寬度：",
-    "height": "高度："
+    "height": "高度：",
+    "dialogDescription": "輸入圖片網址，或從裝置上傳圖片。",
+    "dialogDescriptionNoUpload": "透過網址插入圖片。",
+    "addViaUrlInstructionsNoUpload": "從網址新增圖片：",
+    "uploading": "正在上傳圖片…",
+    "uploadError": "圖片上傳失敗，請再試一次。"
   },
   "imageEditor": {
     "deleteImage": "刪除圖片",
@@ -53,7 +60,10 @@
     "rowMenu": "列選單",
     "insertRowAbove": "在上方插入一列",
     "insertRowBelow": "在下方插入一列",
-    "deleteRow": "刪除此列"
+    "deleteRow": "刪除此列",
+    "addColumn": "新增一欄",
+    "addRow": "新增一列",
+    "cellEditor": "表格儲存格"
   },
   "toolbar": {
     "blockTypes": {
@@ -91,7 +101,13 @@
     "undo": "復原 {{shortcut}}",
     "redo": "重做 {{shortcut}}",
     "highlight": "螢光標示",
-    "removeHighlight": "移除螢光標示"
+    "removeHighlight": "移除螢光標示",
+    "strikethrough": "刪除線",
+    "removeStrikethrough": "移除刪除線",
+    "superscript": "上標",
+    "removeSuperscript": "移除上標",
+    "subscript": "下標",
+    "removeSubscript": "移除下標"
   },
   "admonitions": {
     "note": "注意",
@@ -104,9 +120,24 @@
   },
   "codeBlock": {
     "language": "程式碼區塊語言",
-    "selectLanguage": "選擇程式碼區塊語言"
+    "selectLanguage": "選擇程式碼區塊語言",
+    "inlineLanguage": "語言",
+    "editor": "程式碼區塊"
   },
-  "contentArea":{
-    "editableMarkdown": "可編輯的 Markdown"
+  "contentArea": {
+    "editableMarkdown": "可編輯的 Markdown",
+    "nestedEditor": "元件內容"
+  },
+  "dialog": {
+    "close": "關閉對話框"
+  },
+  "jsxEditor": {
+    "editProperties": "編輯 {{componentName}} 的屬性"
+  },
+  "lists": {
+    "task": "任務"
+  },
+  "codeblock": {
+    "delete": "刪除程式碼區塊"
   }
 }
