@@ -48,6 +48,7 @@ import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from 'mdast-
 import { highlightMarkFromMarkdown, highlightMarkToMarkdown } from 'mdast-util-highlight-mark'
 
 import { mdxJsxFromMarkdown, mdxJsxToMarkdown } from 'mdast-util-mdx-jsx'
+import type { Attention, Handle } from 'mdast-util-to-markdown'
 import { highlightMark } from 'micromark-extension-highlight-mark'
 import { mdxJsx } from 'micromark-extension-mdx-jsx'
 import { mdxMd } from 'micromark-extension-mdx-md'
@@ -91,6 +92,15 @@ import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
 export { UNSAFE_HTML_TAGS, type UnsafeHTMLTag } from './htmlSanitization'
+
+// `==` with a letter outside and punctuation inside does not load as a highlight, which mdast-util-highlight-mark ignores.
+// With an `attention` function, `containerPhrasing` encodes the letter, as it does for bold and italic.
+const highlight: Handle = (node: Mdast.Highlight, _parent, state, info) => state.containerPhrasing({ type: 'root', children: [node] }, info)
+const attention: Attention = () => ({ construct: 'highlight', markers: ['='], sizes: [2] })
+const highlightToMarkdown: ToMarkdownExtension = {
+  ...highlightMarkToMarkdown,
+  handlers: { highlight: Object.assign(highlight, { attention, peek: () => '=' }) }
+}
 
 export type AdditionalLexicalNode = KlassConstructor<typeof LexicalNode> | LexicalNodeReplacement
 
@@ -1080,7 +1090,7 @@ export const corePlugin = realmPlugin<{
       [historyState$]: createEmptyHistoryState(),
       [addMdastExtension$]: [gfmStrikethroughFromMarkdown(), highlightMarkFromMarkdown],
       [addSyntaxExtension$]: [gfmStrikethrough(), highlightMark()],
-      [addToMarkdownExtension$]: [mdxJsxToMarkdown(), gfmStrikethroughToMarkdown(), highlightMarkToMarkdown],
+      [addToMarkdownExtension$]: [mdxJsxToMarkdown(), gfmStrikethroughToMarkdown(), highlightToMarkdown],
       [lexicalTheme$]: params?.lexicalTheme ?? lexicalTheme
     })
 
