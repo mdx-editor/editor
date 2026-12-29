@@ -43,6 +43,7 @@ export function closeTextDirectives(extension: ToMarkdownExtension): ToMarkdownE
   const textDirective: PeekableHandle = (node: TextDirective, parent, state, info) => {
     const value = original(node, parent, state, info)
     if (value !== `:${node.name}` || NEVER_CHANGES_DIRECTIVE.test(info.after)) return value
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A text directive is phrasing content, so its siblings are too.
     const children = (parent?.children ?? []) as PhrasingContent[]
     const siblings = children.slice(children.indexOf(node) + 1)
     // The next directive starts with a colon, so this name has to be closed. Not probing also avoids writing that directive twice.
