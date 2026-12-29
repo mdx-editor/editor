@@ -189,10 +189,11 @@ describe('getCodeBlockLanguageSelectData', () => {
     expect(colors.length).toBeGreaterThan(5)
     for (const color of colors) expect(ratio(color), color).toBeGreaterThanOrEqual(4.5)
     const css = readFileSync(resolve(here, '../styles/ui.module.css'), 'utf8')
-    const rule = css.match(/\.selectTrigger\[data-placeholder\][^{]*\{[^}]*\}/)?.[0] ?? ''
+    const rule = /\.selectTrigger\[data-placeholder\][^{]*\{[^}]*\}/.exec(css)?.[0] ?? ''
     expect(rule).toContain('color: var(--baseText)')
     expect(rule).not.toContain('--baseBorderHover')
-    for (const rel of ['../plugins/codemirror/CodeMirrorEditor.tsx', '../plugins/diff-source/SourceEditor.tsx', '../examples/cm-merge.tsx']) {
+    const files = ['../plugins/codemirror/CodeMirrorEditor.tsx', '../plugins/diff-source/SourceEditor.tsx', '../examples/cm-merge.tsx']
+    for (const rel of files) {
       const source = readFileSync(resolve(here, rel), 'utf8')
       expect(source, rel).toContain('basicLightTheme')
       expect(source, rel).not.toMatch(/\bbasicLight\b/)
