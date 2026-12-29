@@ -64,6 +64,7 @@ export function LinkEditForm({
     }
   })
   const t = useTranslation()
+  const urlId = React.useId()
 
   return (
     <form
@@ -85,8 +86,9 @@ export function LinkEditForm({
       className={classNames(styles.multiFieldForm, styles.linkDialogEditForm)}
     >
       <div className={styles.formField}>
-        <label htmlFor="link-url">{t('createLink.url', 'URL')}</label>
+        <label htmlFor={urlId}>{t('createLink.url', 'URL')}</label>
         <DownshiftAutoComplete
+          inputId={urlId}
           register={register}
           initialInputValue={url}
           inputName="url"
