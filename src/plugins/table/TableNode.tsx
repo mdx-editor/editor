@@ -285,11 +285,11 @@ export function $createTableNode(mdastNode: Mdast.Table): TableNode {
  * @group Table
  */
 export function $convertTableElement(element: HTMLElement): DOMConversionOutput {
-  const rows = element.querySelectorAll('tr')
-  const children = Array.from(rows).map((row) => {
+  const rows = Array.from(element.querySelectorAll('tr')).filter((row) => row.closest('table') === element)
+  const children = rows.map((row) => {
     return {
       type: 'tableRow',
-      children: Array.from(row.querySelectorAll('td, th')).map((cell) => {
+      children: Array.from(row.cells).map((cell) => {
         return {
           type: 'tableCell' as const,
           children: [
