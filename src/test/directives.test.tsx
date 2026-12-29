@@ -9,11 +9,15 @@ import {
   type TextFormatType,
   type TextNode
 } from 'lexical'
+import type { PhrasingContent } from 'mdast'
+import { directiveToMarkdown } from 'mdast-util-directive'
+import { toMarkdown } from 'mdast-util-to-markdown'
 import React from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { $isDirectiveNode, type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
+import { closeTextDirectives } from '../plugins/directives/textDirectiveToMarkdown'
 import { linkPlugin } from '../plugins/link'
 
 beforeAll(() => {
@@ -121,5 +125,32 @@ describe('text directives followed directly by text or formatting', () => {
     const { ref, onError } = setup(markdown)
     expect(onError).not.toHaveBeenCalled()
     expect(ref.current!.getMarkdown()).toBe(markdown)
+  })
+
+  it('writes nested directives without repeating the work at every level', () => {
+    let visits = 0
+    let children: PhrasingContent[] = [{ type: 'text', value: '.x' }]
+    for (let depth = 0; depth < 10; depth++) {
+      children = [
+        { type: 'textDirective', name: 'foo', attributes: {}, children: [] },
+        { type: depth % 2 ? 'strong' : 'emphasis', children }
+      ]
+    }
+    const original = directiveToMarkdown()
+    const write = original.handlers!.textDirective!
+    const extension = closeTextDirectives({
+      ...original,
+      handlers: {
+        ...original.handlers,
+        textDirective: (...args) => {
+          visits++
+          return write(...args)
+        }
+      }
+    })
+    const markdown = toMarkdown({ type: 'root', children: [{ type: 'paragraph', children }] }, { extensions: [extension] })
+    expect(markdown.match(/:foo/g)).toHaveLength(10)
+    // One visit to write each directive, and one for each directive around it.
+    expect(visits).toBeLessThanOrEqual(55)
   })
 })

@@ -39,16 +39,24 @@ function keepsItsEnd(value: string, siblings: PhrasingContent[], state: State, i
 export function closeTextDirectives(extension: ToMarkdownExtension): ToMarkdownExtension {
   const original: PeekableHandle | undefined = extension.handlers?.textDirective
   if (!original) return extension
+  // True while the text after a directive is written only to look at its start. Directives in there need no check of their own,
+  // and checking them would double the work at every level of nesting.
+  let probing = false
 
   const textDirective: PeekableHandle = (node: TextDirective, parent, state, info) => {
     const value = original(node, parent, state, info)
-    if (value !== `:${node.name}` || NEVER_CHANGES_DIRECTIVE.test(info.after)) return value
+    if (probing || value !== `:${node.name}` || NEVER_CHANGES_DIRECTIVE.test(info.after)) return value
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A text directive is phrasing content, so its siblings are too.
     const children = (parent?.children ?? []) as PhrasingContent[]
-    const siblings = children.slice(children.indexOf(node) + 1)
+    const next = children.indexOf(node) + 1
     // The next directive starts with a colon, so this name has to be closed. Not probing also avoids writing that directive twice.
-    if (siblings[0]?.type === 'textDirective') return `${value}{}`
-    return keepsItsEnd(value, siblings, state, info) ? value : `${value}{}`
+    if (children[next]?.type === 'textDirective') return `${value}{}`
+    probing = true
+    try {
+      return keepsItsEnd(value, children.slice(next), state, info) ? value : `${value}{}`
+    } finally {
+      probing = false
+    }
   }
   textDirective.peek = original.peek
 
