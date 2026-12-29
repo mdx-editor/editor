@@ -1,7 +1,7 @@
 import { markdown as markdownLanguageSupport } from '@codemirror/lang-markdown'
 import { EditorState, Extension } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
-import { basicLight } from 'cm6-theme-basic-light'
+import { basicLightTheme } from 'cm6-theme-basic-light'
 import { readableCodeTheme } from '../codemirror/contrastTheme'
 import { basicSetup } from 'codemirror'
 import React from 'react'
@@ -12,7 +12,7 @@ import { maxLengthExtension } from './maxLengthExtension'
 
 export const COMMON_STATE_CONFIG_EXTENSIONS: Extension[] = [
   basicSetup,
-  basicLight,
+  basicLightTheme,
   readableCodeTheme,
   markdownLanguageSupport(),
   lineNumbers(),

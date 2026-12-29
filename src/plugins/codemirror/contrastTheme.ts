@@ -1,14 +1,13 @@
 import { tags as t } from '@lezer/highlight'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-// @lezer/highlight and @codemirror/language come in through the CodeMirror
-// packages this file already uses. They are not direct dependencies.
 import { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 
 /**
- * The default code theme paints pale Nord colors on white, down to 1.56:1.
- * These are the same colors, darkened until each clears WCAG AA 4.5:1 on
- * white. They sit above the default theme and only replace its token colors.
+ * The default `basicLight` highlight style paints pale Nord colors on white,
+ * down to 1.56:1. These are the same colors, darkened until each clears
+ * WCAG AA 4.5:1 on white. Used alongside `basicLightTheme` (instead of
+ * `basicLight`) so only one highlight class is applied per token.
  */
 const readableCodeHighlight = HighlightStyle.define([
   { tag: t.keyword, color: '#5879a1' },
@@ -30,14 +29,22 @@ const readableCodeHighlight = HighlightStyle.define([
   { tag: [t.regexp], color: '#5879a1' },
   { tag: [t.quote], color: '#3b4252' },
   { tag: [t.string], color: '#a16857' },
-  { tag: t.link, color: '#5f7c7c' },
+  { tag: t.link, color: '#5f7c7c', textDecoration: 'underline', textUnderlinePosition: 'under' },
   { tag: [t.url, t.escape, t.special(t.string)], color: '#a16857' },
   { tag: [t.meta], color: '#587c87' },
-  { tag: [t.comment], color: '#434c5e' },
-  { tag: t.strong, color: '#5879a1' },
-  { tag: t.emphasis, color: '#5879a1' },
-  { tag: t.heading, color: '#5879a1' },
-  { tag: t.special(t.heading1), color: '#5879a1' }
+  { tag: [t.comment], color: '#434c5e', fontStyle: 'italic' },
+  { tag: t.strong, fontWeight: 'bold', color: '#5879a1' },
+  { tag: t.emphasis, fontStyle: 'italic', color: '#5879a1' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.heading, fontWeight: 'bold', color: '#5879a1' },
+  { tag: t.special(t.heading1), fontWeight: 'bold', color: '#5879a1' },
+  { tag: t.heading1, fontWeight: 'bold', color: '#5879a1' },
+  { tag: [t.heading2, t.heading3, t.heading4], fontWeight: 'bold', color: '#5879a1' },
+  { tag: [t.heading5, t.heading6], color: '#5879a1' },
+  { tag: [t.atom, t.bool, t.special(t.variableName)], color: '#a16857' },
+  { tag: [t.processingInstruction, t.inserted], color: '#5f7c7c' },
+  { tag: [t.contentSeparator], color: '#877450' },
+  { tag: t.invalid, color: '#434c5e', borderBottom: '1px dotted #d30102' }
 ])
 
 const readableFold = EditorView.theme({

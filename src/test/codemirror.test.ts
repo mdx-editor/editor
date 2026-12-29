@@ -192,6 +192,11 @@ describe('getCodeBlockLanguageSelectData', () => {
     const rule = css.match(/\.selectTrigger\[data-placeholder\][^{]*\{[^}]*\}/)?.[0] ?? ''
     expect(rule).toContain('color: var(--baseText)')
     expect(rule).not.toContain('--baseBorderHover')
+    for (const rel of ['../plugins/codemirror/CodeMirrorEditor.tsx', '../plugins/diff-source/SourceEditor.tsx', '../examples/cm-merge.tsx']) {
+      const source = readFileSync(resolve(here, rel), 'utf8')
+      expect(source, rel).toContain('basicLightTheme')
+      expect(source, rel).not.toMatch(/\bbasicLight\b/)
+    }
   })
 
   it('keeps the empty-language sentinel intact', () => {
