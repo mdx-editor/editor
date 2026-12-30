@@ -14,7 +14,7 @@ import {
   currentSelection$
 } from '../core'
 import { TaskMarkerNode, LexicalTaskMarkerVisitor, TaskMarkerPlugin } from './TaskMarkerNode'
-import { ListContinuationPlugin } from './listContinuation'
+import { $isContinuation, ListContinuationPlugin } from './listContinuation'
 import { MdastListVisitor } from './MdastListVisitor'
 import { MdastListItemVisitor } from './MdastListItemVisitor'
 import { LexicalListVisitor } from './LexicalListVisitor'
@@ -25,12 +25,11 @@ import {
   INSERT_UNORDERED_LIST_COMMAND,
   ListItemNode,
   ListNode,
-  ListType,
-  REMOVE_LIST_COMMAND
+  ListType
 } from '@lexical/list'
-import { $isRootOrShadowRoot, LexicalCommand, LexicalNode } from 'lexical'
+import { $createParagraphNode, $isRootOrShadowRoot, LexicalCommand, LexicalNode } from 'lexical'
 import { $isListItemNode, $isListNode } from '@lexical/list'
-import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_BEFORE_CRITICAL, INDENT_CONTENT_COMMAND } from 'lexical'
+import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_BEFORE_CRITICAL, INDENT_CONTENT_COMMAND, type RangeSelection } from 'lexical'
 import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin.js'
 import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin.js'
 import { ListPlugin } from '@lexical/react/LexicalListPlugin.js'
@@ -42,11 +41,10 @@ import { gfmTaskListItemFromMarkdown, gfmTaskListItemToMarkdown } from 'mdast-ut
 import { Cell, Signal, withLatestFrom } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
 
-const ListTypeCommandMap = new Map<ListType | '', LexicalCommand<void>>([
+const ListTypeCommandMap = new Map<ListType, LexicalCommand<void>>([
   ['number', INSERT_ORDERED_LIST_COMMAND],
   ['bullet', INSERT_UNORDERED_LIST_COMMAND],
-  ['check', INSERT_CHECK_LIST_COMMAND],
-  ['', REMOVE_LIST_COMMAND]
+  ['check', INSERT_CHECK_LIST_COMMAND]
 ])
 
 /**
@@ -81,12 +79,16 @@ export const currentListType$ = Cell<ListType | ''>('', (r) => {
 })
 
 /**
- * Converts the current selection to the specified list type.
+ * Converts the current selection to the specified list type. An empty string turns the selected items into paragraphs.
  * @group Lists
  */
 export const applyListType$ = Signal<ListType | ''>((r) => {
   r.sub(r.pipe(applyListType$, withLatestFrom(activeEditor$)), ([listType, theEditor]) => {
-    theEditor?.dispatchCommand(ListTypeCommandMap.get(listType)!, undefined)
+    if (listType === '') {
+      theEditor?.update($removeSelectedItemsFromList)
+    } else {
+      theEditor?.dispatchCommand(ListTypeCommandMap.get(listType)!, undefined)
+    }
   })
 })
 
@@ -116,6 +118,75 @@ export const listsPlugin = realmPlugin({
     )
   }
 })
+
+function $hasOwnContent(item: LexicalNode): item is ListItemNode {
+  return $isListItemNode(item) && !$isListNode(item.getFirstChild())
+}
+
+function $getSelectedItems(selection: RangeSelection): Set<ListItemNode> {
+  const { anchor, focus } = selection
+  const items = new Set<ListItemNode>()
+  for (const node of [anchor.getNode(), ...selection.getNodes(), focus.getNode()]) {
+    const item = $getNearestNodeOfType(node, ListItemNode)
+    if (item && $hasOwnContent(item)) items.add(item)
+  }
+  // Triple click and Shift+Down end at the start of the next item without selecting any of it.
+  const last = $getNearestNodeOfType(focus.getNode(), ListItemNode)
+  if (last && !selection.isBackward() && focus.offset === 0 && !last.isParentOf(anchor.getNode()) && !last.is(anchor.getNode())) {
+    if (last.is(focus.getNode()) || last.getFirstDescendant()?.is(focus.getNode())) items.delete(last)
+  }
+  return items
+}
+
+// The paragraphs below a nested list have no marker, so they leave the list together with the item they follow.
+function $getContinuations(item: ListItemNode): ListItemNode[] {
+  const continuations: ListItemNode[] = []
+  for (let level: LexicalNode | null | undefined = item; $isListItemNode(level); level = level.getParent()?.getParent()) {
+    for (const sibling of level.getNextSiblings()) {
+      if (!$isListItemNode(sibling)) break
+      if ($isContinuation(sibling)) continuations.push(sibling)
+      else if ($hasOwnContent(sibling)) break
+    }
+  }
+  return continuations
+}
+
+function $getItemNumber(item: ListItemNode, list: ListNode): number {
+  let number = list.getStart()
+  for (const sibling of list.getChildren()) {
+    if (sibling.is(item)) break
+    if ($hasOwnContent(sibling) && !$isContinuation(sibling)) number++
+  }
+  return number
+}
+
+function $replaceItemWithParagraph(item: ListItemNode, selection: RangeSelection): void {
+  const paragraph = $createParagraphNode()
+    .setTextStyle(selection.style)
+    .setTextFormat(selection.format)
+    .setFormat(item.getFormatType())
+    .setDirection(item.getDirection())
+    .setStyle(item.getStyle())
+  item.setIndent(0)
+  const list = item.getParent()
+  const splitsList = item.getPreviousSibling() !== null && item.getNextSibling() !== null
+  // The items below the paragraph continue the numbering instead of restarting it.
+  const number = splitsList && $isListNode(list) && list.getListType() === 'number' ? $getItemNumber(item, list) : null
+  item.replace(paragraph, true)
+  const rest = paragraph.getNextSibling()
+  if (number !== null && $isListNode(rest)) rest.setStart(number)
+}
+
+// REMOVE_LIST_COMMAND removes the whole list, even when only some of its items are selected.
+function $removeSelectedItemsFromList(): void {
+  const selection = $getSelection()
+  if (!$isRangeSelection(selection)) return
+  const items = $getSelectedItems(selection)
+  for (const item of Array.from(items)) {
+    for (const continuation of $getContinuations(item)) items.add(continuation)
+  }
+  for (const item of items) $replaceItemWithParagraph(item, selection)
+}
 
 function $getItemAbove(item: ListItemNode): LexicalNode | null {
   const wrapper = item.getParent()?.getParent()
