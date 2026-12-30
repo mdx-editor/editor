@@ -841,7 +841,11 @@ export const editorInTable$ = Cell<boolean>(false, (r) => {
   )
 })
 
-/** @internal */
+/**
+ * The root editor's Lexical history state, also used by nested editors with shared history.
+ * Plugins can read the undo and redo stacks from this object. Stack changes do not republish the cell.
+ * @group Core
+ */
 export const historyState$ = Cell(createEmptyHistoryState())
 
 /**
