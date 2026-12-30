@@ -61,6 +61,27 @@ it.each([
 })
 
 it.each([
+  ['[<kbd>he|re</kbd>](/doc)', '[<kbd>he</kbd>](/doc)\n\nxyz[<kbd>re</kbd>](/doc)'],
+  ['a [b <kbd>c|d</kbd> e](/u)', 'a [b <kbd>c</kbd>](/u)\n\nxyz[<kbd>d</kbd> e](/u)'],
+  ['[<span><kbd>he|re</kbd></span>](/doc)', '[<span><kbd>he</kbd></span>](/doc)\n\nxyz[<span><kbd>re</kbd></span>](/doc)']
+])('types before the new link after splitting %s', (markdown, expected) => {
+  const { getMarkdown, pressEnter, update } = setup(markdown)
+  pressEnter()
+  update(() => {
+    $getSelection()!.insertText('xyz')
+  })
+  expect(getMarkdown()).toBe(expected)
+})
+
+it('keeps typing inside an inline tag that starts partway through a link', () => {
+  const { getMarkdown, update } = setup('[a<kbd>|b</kbd>](/doc)')
+  update(() => {
+    $getSelection()!.insertText('xyz')
+  })
+  expect(getMarkdown()).toBe('[a<kbd>xyzb</kbd>](/doc)')
+})
+
+it.each([
   ['start', 'a <kbd>|bc</kbd> d', 'a&#x20;\n\n<kbd>Xbc</kbd> d'],
   ['end', 'a <kbd>bc|</kbd> d', 'a <kbd>bc</kbd>\n\nX d']
 ])('leaves no empty element when Enter is pressed at the %s', (_, markdown, expected) => {
