@@ -7,6 +7,7 @@ import {
   FOCUS_COMMAND,
   HISTORY_PUSH_TAG,
   UNDO_COMMAND,
+  REDO_COMMAND,
   SELECTION_CHANGE_COMMAND,
   SKIP_DOM_SELECTION_TAG,
   getNearestEditorFromDOMNode,
@@ -33,13 +34,14 @@ const insertDirectiveDescriptor: DirectiveDescriptor = {
   Editor: GenericDirectiveEditor
 }
 
-function renderAdmonitionEditor(markdown: string) {
+function renderAdmonitionEditor(markdown: string, onChange?: React.ComponentProps<typeof MDXEditor>['onChange']) {
   let realm!: Realm
   const ref = React.createRef<MDXEditorMethods>()
   const rendered = render(
     <MDXEditor
       ref={ref}
       markdown={markdown}
+      onChange={onChange}
       plugins={[
         {
           postInit: (r) => {
@@ -178,8 +180,10 @@ describe('nested editor focus state', () => {
       3,
       '| hello                |\n| -------------------- |\n| a :ins[cell world] b |'
     ]
-  ])('returns text that is still being typed in %s from getMarkdown (#107)', async (_, markdown, index, expected) => {
-    const { container, ref } = renderAdmonitionEditor(markdown)
+  ])('reports text typed in %s through getMarkdown and onChange before blur (#107)', async (_, markdown, index, expected) => {
+    const onChange = vi.fn()
+    const { container, ref } = renderAdmonitionEditor(markdown, onChange)
+    onChange.mockClear()
     await waitFor(() => {
       expect(container.querySelectorAll('[contenteditable="true"]')).toHaveLength(index + 1)
     })
@@ -200,6 +204,7 @@ describe('nested editor focus state', () => {
     const rootState = rootEditor.getEditorState()
 
     expect(ref.current!.getMarkdown()).toBe(expected)
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(expected, false)
     // An app may pass the value it has just read back to the editor.
     act(() => {
       ref.current!.setMarkdown(ref.current!.getMarkdown())
@@ -213,6 +218,37 @@ describe('nested editor focus state', () => {
     })
     expect(rootEditor.getEditorState()).not.toBe(rootState)
     expect(ref.current!.getMarkdown()).toBe(expected)
+    expect(onChange).toHaveBeenCalledOnce()
+  })
+
+  it('reports local Undo and Redo without committing the draft to the parent (#107)', async () => {
+    const initial = ':::note\nA\n:::'
+    const edited = ':::note\nAB\n:::'
+    const onChange = vi.fn()
+    const { container, realm, ref } = renderAdmonitionEditor(initial, onChange)
+    const { nestedEditor } = await focusAdmonition(container)
+    onChange.mockClear()
+    changeText(nestedEditor, 'AB')
+    expect(realm.getValue(markdown$)).toBe(initial)
+    await act(async () => {
+      nestedEditor.dispatchCommand(UNDO_COMMAND, undefined)
+      await Promise.resolve()
+    })
+    await act(async () => {
+      nestedEditor.dispatchCommand(REDO_COMMAND, undefined)
+      await Promise.resolve()
+    })
+    expect(onChange.mock.calls).toEqual([
+      [edited, false],
+      [initial, false],
+      [edited, false]
+    ])
+    await act(async () => {
+      ref.current!.setMarkdown('replacement')
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe('replacement')
+    expect(onChange).toHaveBeenCalledTimes(3)
   })
 
   it('returns the document unchanged from getMarkdown when a nested editor has focus but no edits', async () => {
@@ -223,8 +259,9 @@ describe('nested editor focus state', () => {
     expect(ref.current!.getMarkdown()).toBe(markdown)
   })
 
-  it('returns the current node from getMarkdown before its nested editor renders again', async () => {
-    const { container, ref } = renderAdmonitionEditor(':::note\nhello\n:::')
+  it('keeps getMarkdown and onChange in sync when the parent updates a nested draft (#107)', async () => {
+    const onChange = vi.fn()
+    const { container, ref } = renderAdmonitionEditor(':::note\nhello\n:::', onChange)
     const { rootElement, nestedEditor } = await focusAdmonition(container)
     act(() => {
       nestedEditor.update(
@@ -246,11 +283,13 @@ describe('nested editor focus state', () => {
       return ref.current!.getMarkdown()
     }
     const results: string[] = []
+    onChange.mockClear()
     act(() => {
       results.push(setNode({ name: 'tip' }))
       results.push(setNode({ children: [{ type: 'paragraph', children: [{ type: 'text', value: 'new' }] }] }))
     })
     expect(results).toEqual([':::tip\nhello world\n:::', ':::tip\nnew\n:::'])
+    expect(onChange.mock.calls).toEqual(results.map((value) => [value, false]))
   })
 
   it.each([

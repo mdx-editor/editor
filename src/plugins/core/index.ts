@@ -252,10 +252,28 @@ const markdownSignal$ = Signal<string>((r) => {
   })
 })
 
-const mutableMarkdownSignal$ = Signal<string>((r) => {
+const hasChangeHandler$ = Cell(false)
+
+// A draft and the parent save on blur can produce the same Markdown. Track it even while setMarkdown mutes changes.
+const markdownForChange$ = Cell('', (r) => {
   r.link(
     r.pipe(
       markdownSignal$,
+      map((value) => {
+        // Parent edits, such as changing an admonition's type, can leave its draft in place.
+        if (!r.getValue(hasChangeHandler$) || !r.getValue(activeEditor$)?._parentEditor || r.getValue(viewMode$) !== 'rich-text')
+          return value
+        return getCurrentMarkdown(r)
+      })
+    ),
+    markdownForChange$
+  )
+})
+
+const mutableMarkdownSignal$ = Signal<string>((r) => {
+  r.link(
+    r.pipe(
+      markdownForChange$,
       withLatestFrom(muteChange$),
       filter(([, muted]) => !muted),
       map(([value]) => value)
@@ -710,6 +728,15 @@ export const createActiveEditorSubscription$ = Appender(activeEditorSubscription
   r.pub(sig$, [
     (editor) => registerSelectionUpdates(r, editor),
     (editor) => {
+      if (editor === r.getValue(rootEditor$)) return noop
+      return editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+        if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return
+        if (!r.getValue(hasChangeHandler$) || r.getValue(activeEditor$) !== editor || r.getValue(viewMode$) !== 'rich-text') return
+        // Saving the draft into the parent on every edit would add Undo steps and interrupt typing.
+        r.pub(markdownForChange$, getCurrentMarkdown(r))
+      })
+    },
+    (editor) => {
       return editor.registerCommand(
         BLUR_COMMAND,
         (payload) => {
@@ -1055,7 +1082,7 @@ export const corePlugin = realmPlugin<{
 
     r.register(createRootEditorSubscription$)
     r.register(createActiveEditorSubscription$)
-    r.register(markdownSignal$)
+    r.register(markdownForChange$)
     r.register(markdownSourceEditorValue$)
     r.pubIn({
       [initialMarkdown$]: params?.trim ? initialMarkdown.trim() : initialMarkdown,
@@ -1070,6 +1097,7 @@ export const corePlugin = realmPlugin<{
         LexicalGenericHTMLVisitor
       ],
 
+      [hasChangeHandler$]: params?.onChange !== noop,
       [contentEditableClassName$]: params?.contentEditableClassName,
       [spellCheck$]: params?.spellCheck,
       [toMarkdownOptions$]: params?.toMarkdownOptions,
@@ -1172,6 +1200,7 @@ export const corePlugin = realmPlugin<{
 
   update(realm, params) {
     realm.pubIn({
+      [hasChangeHandler$]: params?.onChange !== noop,
       [contentEditableClassName$]: params?.contentEditableClassName,
       [spellCheck$]: params?.spellCheck,
       [toMarkdownOptions$]: params?.toMarkdownOptions,

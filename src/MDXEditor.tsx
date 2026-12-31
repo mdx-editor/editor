@@ -141,7 +141,7 @@ export interface MDXEditorMethods {
   /**
    * Gets the current markdown value, including text the user is still typing in a table cell or another nested editor.
    * While a nested editor has focus, typing and insertions can stay local until the user leaves or switches views.
-   * `onChange` reports these edits when the parent editor saves them.
+   * `onChange` reports these edits as they happen, without saving them to the parent editor.
    */
   getMarkdown: () => string
 
