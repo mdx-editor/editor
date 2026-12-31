@@ -17,7 +17,7 @@ The example below illustrates how state management systems work in practice:
 
 ```tsx
 // MDXEditor re-exports the Gurx library features
-import { realmPlugin, Cell, Signal } from '@mdxeditor/editor'
+import { realmPlugin, Cell, Signal, map } from '@mdxeditor/editor'
 
 // declare a stateful cell that holds a string value.
 const myCell$ = Cell('')
@@ -30,7 +30,7 @@ const mySignal$ = Signal<number>((r) => {
   r.link(
     r.pipe(
       mySignal$,
-      r.o.map((v) => `mySignal has been called ${v} times`)
+      map((v) => `mySignal has been called ${v} times`)
     ),
     myCell$
   )
