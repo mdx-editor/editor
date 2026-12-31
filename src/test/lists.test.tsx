@@ -483,8 +483,7 @@ function $findText(text: string) {
     .find((node) => node.getTextContent() === text)!
 }
 
-// Selects from the start of one text to `offset` in another, then does what the pressed toolbar button does.
-async function toggleOff(markdown: string, from: string, to: string, offset = to.length) {
+async function toggleOff(markdown: string, from: string, to: string, offset = to.length, start = 0) {
   let realm!: Realm
   const ref = React.createRef<MDXEditorMethods>()
   const captureRealm = realmPlugin({
@@ -496,7 +495,7 @@ async function toggleOff(markdown: string, from: string, to: string, offset = to
   await act(async () => {
     realm.getValue(rootEditor$)!.update(
       () => {
-        $findText(from).select(0, 0).focus.set($findText(to).getKey(), offset, 'text')
+        $findText(from).select(start, start).focus.set($findText(to).getKey(), offset, 'text')
       },
       { discrete: true }
     )
@@ -525,6 +524,7 @@ describe('turning off the list format for some items (#31)', () => {
   it.each([
     ['a middle item', '5. a\n6. b\n7. c', 'b', 'b', '5. a\n\nb\n\n6. c'],
     ['several items', '5. a\n6. b\n7. c\n8. d', 'b', 'c', '5. a\n\nb\n\nc\n\n6. d'],
+    ['a middle nested item', '* parent\n  1. a\n  2. b\n  3. c', 'b', 'b', '* parent\n  1. a\n\nb\n\n2. c'],
     ['a nested item', '1. a\n   1. b\n2. c\n3. d', 'b', 'b', '1. a\n\nb\n\n2. c\n3. d']
   ])('continues the numbering below %s', async (_, markdown, from, to, expected) => {
     expect(await toggleOff(markdown, from, to)).toBe(expected)
@@ -532,6 +532,11 @@ describe('turning off the list format for some items (#31)', () => {
 
   it('leaves out an item when the selection ends before its text', async () => {
     expect(await toggleOff('* a\n* b\n* c', 'b', 'c', 0)).toBe('* a\n\nb\n\n* c')
+    expect(await toggleOff('* a\n* b\n* c', 'c', 'b', 0)).toBe('* a\n\nb\n\n* c')
+  })
+
+  it('continues numbering after a backward selection of several items', async () => {
+    expect(await toggleOff('5. a\n6. b\n7. c\n8. d', 'c', 'b', 0, 1)).toBe('5. a\n\nb\n\nc\n\n6. d')
   })
 
   it.each([

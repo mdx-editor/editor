@@ -124,16 +124,17 @@ function $hasOwnContent(item: LexicalNode): item is ListItemNode {
 }
 
 function $getSelectedItems(selection: RangeSelection): Set<ListItemNode> {
-  const { anchor, focus } = selection
+  // Splitting an ordered list changes the numbering of subsequent items, so process them in document order.
+  const [start, end] = selection.isBackward() ? [selection.focus, selection.anchor] : [selection.anchor, selection.focus]
   const items = new Set<ListItemNode>()
-  for (const node of [anchor.getNode(), ...selection.getNodes(), focus.getNode()]) {
+  for (const node of [start.getNode(), ...selection.getNodes(), end.getNode()]) {
     const item = $getNearestNodeOfType(node, ListItemNode)
     if (item && $hasOwnContent(item)) items.add(item)
   }
-  // Triple click and Shift+Down end at the start of the next item without selecting any of it.
-  const last = $getNearestNodeOfType(focus.getNode(), ListItemNode)
-  if (last && !selection.isBackward() && focus.offset === 0 && !last.isParentOf(anchor.getNode()) && !last.is(anchor.getNode())) {
-    if (last.is(focus.getNode()) || last.getFirstDescendant()?.is(focus.getNode())) items.delete(last)
+  // A line selection can reach the next item without selecting any of its text.
+  const last = $getNearestNodeOfType(end.getNode(), ListItemNode)
+  if (last && end.offset === 0 && !last.isParentOf(start.getNode()) && !last.is(start.getNode())) {
+    if (last.is(end.getNode()) || last.getFirstDescendant()?.is(end.getNode())) items.delete(last)
   }
   return items
 }
@@ -167,14 +168,22 @@ function $replaceItemWithParagraph(item: ListItemNode, selection: RangeSelection
     .setFormat(item.getFormatType())
     .setDirection(item.getDirection())
     .setStyle(item.getStyle())
-  item.setIndent(0)
-  const list = item.getParent()
-  const splitsList = item.getPreviousSibling() !== null && item.getNextSibling() !== null
-  // The items below the paragraph continue the numbering instead of restarting it.
-  const number = splitsList && $isListNode(list) && list.getListType() === 'number' ? $getItemNumber(item, list) : null
+  // Lexical outdents before replacing the item, which can split several numbered lists.
+  const starts = new Map<LexicalNode, number>()
+  for (let level: LexicalNode | null = item; $isListItemNode(level);) {
+    const list = level.getParent()
+    if (!$isListNode(list)) break
+    const next = level.getNextSibling()
+    if (next && level.getPreviousSibling() && list.getListType() === 'number') {
+      starts.set(next, $getItemNumber(level, list))
+    }
+    level = list.getParent()
+  }
   item.replace(paragraph, true)
-  const rest = paragraph.getNextSibling()
-  if (number !== null && $isListNode(rest)) rest.setStart(number)
+  for (const [next, start] of starts) {
+    const rest = next.getParent()
+    if ($isListNode(rest)) rest.setStart(start)
+  }
 }
 
 // REMOVE_LIST_COMMAND removes the whole list, even when only some of its items are selected.
