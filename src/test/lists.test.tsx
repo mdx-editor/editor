@@ -1,3 +1,5 @@
+import { propertyOptions, propertyTestOptions } from './property'
+import * as fc from 'fast-check'
 import { $insertDataTransferForRichText } from '@lexical/clipboard'
 import { gfmTaskListItem } from 'micromark-extension-gfm-task-list-item'
 import { gfmTaskListItemFromMarkdown } from 'mdast-util-gfm-task-list-item'
@@ -602,5 +604,87 @@ describe('turning off the list format for some items (#31)', () => {
     ['the nested item above it', 'Passport', '4. Pack\n\nPassport\n\nLeave\n\n5. Arrive']
   ])('gives the paragraph after a nested list no marker when turning off %s', async (_, text, expected) => {
     expect(await toggleOff('4. Pack\n   1. Passport\n\n   Leave\n5. Arrive', text, text)).toBe(expected)
+  })
+})
+
+function nest(markdown: string, markers: string[]) {
+  return markers.reduceRight((child, marker, index) => {
+    const parent = `${marker} parent${index}`
+    if (!child) return parent
+    const indent = ' '.repeat(marker.length + 1)
+    return parent + '\n\n' + indent + child.replaceAll('\n', '\n' + indent)
+  }, markdown)
+}
+
+function expectSameListContent(actual: string, expected: string) {
+  expect(tree(actual, true)).toEqual(tree(expected, true))
+  // MDAST records the start of each ordered list but drops the following numbers.
+  expect(actual.match(/^ *\d+\. /gm)).toEqual(expected.match(/^ *\d+\. /gm))
+}
+
+describe('generated lists', () => {
+  const format = fc.oneof(fc.constantFrom('bullet', 'task'), fc.integer({ min: 0, max: 20 }))
+  const parents = fc.array(fc.constantFrom('*', '1.', '10.'), { maxLength: 2 })
+
+  it('preserves nested structure, numbering and task state across Markdown round trips', propertyTestOptions, async () => {
+    const size = { minLength: 1, maxLength: 6 }
+    const tasks = fc.oneof(fc.array(fc.constant(''), size), fc.array(fc.constantFrom('', '[ ] ', '[x] '), size))
+    await fc.assert(
+      fc.property(format, parents, tasks, (kind, markers, items) => {
+        const lines = items.map((task, i) => {
+          const marker = typeof kind === 'number' ? `${kind + i}.` : '*'
+          return `${marker} ${kind === 'task' && !task ? '[ ] ' : task}item${i}`
+        })
+        const input = nest(lines.join('\n'), markers)
+        const once = roundTrip(input)
+        expectSameListContent(once, input)
+        expect(roundTrip(once)).toBe(once)
+      }),
+      propertyOptions
+    )
+  })
+
+  it('unwraps only the selected items in either direction and preserves blocks', propertyTestOptions, async () => {
+    const count = fc.integer({ min: 0, max: 3 })
+    const range = fc.record({
+      before: count,
+      selected: fc.integer({ min: 1, max: 3 }),
+      after: count,
+      boundary: fc.boolean(),
+      quote: fc.boolean()
+    })
+    await fc.assert(
+      fc.property(format, parents, range, async (kind, markers, { before, selected, after, boundary, quote }) => {
+        const end = before + selected
+        const labels = Array.from({ length: end + after }, (_, i) => 'item' + i)
+        const items = labels.map((label, i) => ({
+          content: quote && i === before ? label + '\n\n> quoted\n\nafter' : label,
+          task: kind === 'task' ? (i % 2 ? '[x] ' : '[ ] ') : ''
+        }))
+        function list(slice: typeof items, offset: number) {
+          return slice
+            .map(({ content, task }, i) => {
+              const marker = typeof kind === 'number' ? `${kind + offset + i}.` : '*'
+              return marker + ' ' + task + content.replaceAll('\n', '\n' + ' '.repeat(marker.length + 1))
+            })
+            .join('\n')
+        }
+        const input = nest(list(items, 0), markers)
+        const expected = [
+          nest(list(items.slice(0, before), 0), markers),
+          ...items.slice(before, end).map((item) => item.content),
+          list(items.slice(end), before)
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+        const from = labels[before]
+        const to = labels[boundary && after ? end : end - 1]
+        const offset = boundary && after ? 0 : to.length
+        const forward = await toggleOff(input, from, to, offset)
+        expectSameListContent(forward, expected)
+        expect(await toggleOff(input, to, from, 0, offset)).toBe(forward)
+      }),
+      propertyOptions
+    )
   })
 })

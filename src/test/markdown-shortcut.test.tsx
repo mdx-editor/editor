@@ -1,3 +1,5 @@
+import * as fc from 'fast-check'
+import { propertyOptions, propertyTestOptions } from './property'
 import React from 'react'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { act, render } from '@testing-library/react'
@@ -215,55 +217,76 @@ describe('code block shortcut transformation', () => {
     { line: 'an image followed by text', $createRest: () => [$image(), $createTextNode(' tail')], code: null },
     { line: 'a linked image', $createRest: () => [$createLinkNode('https://example.com').append($image())], code: null }
   ])('handles a fence before $line', async ({ $createRest, code }) => {
-    const realm = new Realm()
-    codeBlockPlugin().init?.(realm)
-    markdownShortcutPlugin().init?.(realm)
-    const editor = createEditor({
-      namespace: 'code-block-shortcut-test',
-      nodes: [CodeBlockNode, LinkNode, ImageNode],
-      onError(error) {
-        throw error
-      }
-    })
-    const unregister = registerMarkdownShortcuts(editor, renderRealmShortcuts(realm).transformers())
-    let rest: LexicalNode[]
-    try {
-      editor.update(
-        () => {
-          const fence = $createTextNode('```js')
-          rest = $createRest()
-          $getRoot().append($createParagraphNode().append(fence, ...rest))
-          fence.selectEnd()
-        },
-        { discrete: true }
-      )
-      editor.update(
-        () => {
-          const selection = $getSelection()
-          if ($isRangeSelection(selection)) {
-            selection.insertText(' ')
-          }
-        },
-        { discrete: true }
-      )
-      await Promise.resolve()
+    await checkFence($createRest, code)
+  })
 
-      editor.getEditorState().read(() => {
-        const blocks = $getRoot().getChildren()
-        if (code === null) {
-          const paragraph = blocks[0]
-          if (!$isParagraphNode(paragraph)) throw new Error('Expected the original paragraph')
-          expect(paragraph.getFirstChild()?.getTextContent()).toBe('```js ')
-          expect(paragraph.getChildren().slice(1)).toEqual(rest)
-          return
-        }
-        expect(blocks.map((block) => $isCodeBlockNode(block) && [block.getLanguage(), block.getCode()])).toEqual([['js', code]])
-      })
-    } finally {
-      unregister()
-    }
+  it('converts text runs and preserves the whole paragraph when any run contains an image', propertyTestOptions, async () => {
+    const parts = [
+      { create: () => $createTextNode('test '), text: 'test ' },
+      { create: () => $createTextNode('bold').toggleFormat('bold'), text: 'bold' },
+      { create: () => $createLinkNode('/url').append($createTextNode('link')), text: 'link' },
+      { create: () => $createLineBreakNode(), text: '\n' },
+      { create: $image, text: null },
+      { create: () => $createLinkNode('/url').append($image()), text: null }
+    ]
+    await fc.assert(
+      fc.property(fc.array(fc.constantFrom(...parts), { maxLength: 8 }), async (runs) => {
+        const code = runs.some((run) => run.text === null) ? null : runs.map((run) => run.text).join('')
+        await checkFence(() => runs.map((run) => run.create()), code)
+      }),
+      propertyOptions
+    )
   })
 })
+
+async function checkFence($createRest: () => LexicalNode[], code: string | null) {
+  const realm = new Realm()
+  codeBlockPlugin().init?.(realm)
+  markdownShortcutPlugin().init?.(realm)
+  const editor = createEditor({
+    namespace: 'code-block-shortcut-test',
+    nodes: [CodeBlockNode, LinkNode, ImageNode],
+    onError(error) {
+      throw error
+    }
+  })
+  const unregister = registerMarkdownShortcuts(editor, renderRealmShortcuts(realm).transformers())
+  try {
+    editor.update(
+      () => {
+        const fence = $createTextNode('```js')
+        const rest = $createRest()
+        $getRoot().append($createParagraphNode().append(fence, ...rest))
+        fence.selectEnd()
+      },
+      { discrete: true }
+    )
+    const before = JSON.stringify(editor.getEditorState().toJSON())
+    editor.update(
+      () => {
+        const selection = $getSelection()
+        if ($isRangeSelection(selection)) {
+          selection.insertText(' ')
+        }
+      },
+      { discrete: true }
+    )
+    await Promise.resolve()
+
+    editor.getEditorState().read(() => {
+      const blocks = $getRoot().getChildren()
+      if (code === null) {
+        const paragraph = blocks[0]
+        if (!$isParagraphNode(paragraph)) throw new Error('Expected the original paragraph')
+        expect(JSON.stringify(editor.getEditorState().toJSON())).toBe(before.replace('```js', '```js '))
+        return
+      }
+      expect(blocks.map((block) => $isCodeBlockNode(block) && [block.getLanguage(), block.getCode()])).toEqual([['js', code]])
+    })
+  } finally {
+    unregister()
+  }
+}
 
 describe('markdownShortcutPlugin plugin ordering', () => {
   it('picks up plugins that are initialized after it', () => {
