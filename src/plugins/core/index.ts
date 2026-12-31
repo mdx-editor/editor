@@ -62,8 +62,10 @@ import {
   UnrecognizedMarkdownConstructError,
   importMarkdownToLexical
 } from '../../importMarkdownToLexical'
-import { type UnsavedNode, readUnsavedNode } from './unsavedNode'
+import { markdownReplacement$ } from './markdownReplacement'
+import { draftDependencies, readUnsavedNode } from './unsavedNode'
 import { JsxKindMismatchError, type JsxKindMismatchPolicy } from '../jsx/reconcileJsxKind'
+import { trimMarkdown } from '@/utils/trimMarkdown'
 import { noop } from '../../utils/fp'
 import type { JsxComponentDescriptor } from '../jsx'
 import { GenericHTMLNode } from './GenericHTMLNode'
@@ -431,17 +433,17 @@ export const addToMarkdownExtension$: NodeRef<ToMarkdownExtension | ToMarkdownEx
 
 export const muteChange$ = Cell(false)
 
-function $exportRootMarkdown(r: Realm, unsavedNode?: UnsavedNode) {
-  return exportMarkdownFromLexical({
-    root: $getRoot(),
+function exportOptions(r: Realm) {
+  return {
     visitors: r.getValue(exportVisitors$),
     jsxComponentDescriptors: r.getValue(jsxComponentDescriptors$),
     toMarkdownExtensions: r.getValue(toMarkdownExtensions$),
     toMarkdownOptions: r.getValue(toMarkdownOptions$),
-    jsxIsAvailable: r.getValue(jsxIsAvailable$),
-    unsavedNode
-  })
+    jsxIsAvailable: r.getValue(jsxIsAvailable$)
+  }
 }
+
+const draftExports = new WeakMap<Realm, { inputs: unknown[]; markdown: string }>()
 
 /**
  * Table cells and other nested editors save on blur. Returns the markdown with the text the user is still typing in them,
@@ -450,9 +452,24 @@ function $exportRootMarkdown(r: Realm, unsavedNode?: UnsavedNode) {
  */
 export function getCurrentMarkdown(r: Realm): string {
   const rootEditor = r.getValue(rootEditor$)
-  const unsavedNode = r.getValue(markdownProcessingError$) === null ? readUnsavedNode(r.getValue(activeEditor$)) : null
-  if (!rootEditor || !unsavedNode) return r.getValue(markdown$)
-  return rootEditor.getEditorState().read(() => $exportRootMarkdown(r, unsavedNode).trim())
+  const active = r.getValue(activeEditor$)
+  if (!rootEditor || !active?._parentEditor || r.getValue(markdownProcessingError$) !== null) return r.getValue(markdown$)
+
+  // A controlled editor can read and echo the draft several times before the next edit.
+  const rootState = rootEditor.getEditorState()
+  const options = exportOptions(r)
+  const inputs = [rootState, ...Object.values(options), ...draftDependencies(active)]
+  const cached = draftExports.get(r)
+  if (cached && inputs.length === cached.inputs.length && inputs.every((input, i) => input === cached.inputs[i])) return cached.markdown
+
+  const unsavedNode = readUnsavedNode(active)
+  if (!unsavedNode) {
+    draftExports.delete(r)
+    return r.getValue(markdown$)
+  }
+  const markdown = rootState.read(() => trimMarkdown(exportMarkdownFromLexical({ root: $getRoot(), ...options, unsavedNode })))
+  draftExports.set(r, { inputs, markdown })
+  return markdown
 }
 
 /**
@@ -464,6 +481,7 @@ export const setMarkdown$ = Signal<string>((r) => {
   r.sub(r.pipe(setMarkdown$, withLatestFrom(rootEditor$, inFocus$)), ([theNewMarkdownValue, editor, inFocus]) => {
     if (r.getValue(viewMode$) !== 'rich-text') {
       if (theNewMarkdownValue !== r.getValue(markdownSourceEditorValue$)) {
+        r.pub(markdownReplacement$)
         const wasMuted = r.getValue(muteChange$)
         r.pub(muteChange$, true)
         try {
@@ -475,9 +493,10 @@ export const setMarkdown$ = Signal<string>((r) => {
       return
     }
     // The saved value can be an explicit revert of a nested draft. A pending replacement takes precedence until it commits.
-    if (!editor || theNewMarkdownValue.trim() === (pending?.markdown ?? getCurrentMarkdown(r)).trim()) return
+    if (!editor || trimMarkdown(theNewMarkdownValue) === trimMarkdown(pending?.markdown ?? getCurrentMarkdown(r))) return
     const request = { markdown: theNewMarkdownValue }
     pending = request
+    r.pub(markdownReplacement$)
     r.pub(muteChange$, true)
     editor.update(
       () => {
@@ -502,7 +521,7 @@ export const setMarkdown$ = Signal<string>((r) => {
           r.pub(markdownForChange$, r.getValue(markdown$))
           r.pub(muteChange$, false)
           // A clear can be followed by another setMarkdown in the same batch.
-          if (theNewMarkdownValue.trim() !== '') return
+          if (trimMarkdown(theNewMarkdownValue) !== '') return
           if (!inFocus || r.getValue(activeEditor$) !== editor) {
             // A removed nested editor can still publish its old selection before it unmounts.
             r.pubIn({ [activeEditor$]: editor, [currentFormat$]: 0 })
@@ -667,10 +686,10 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
               { discrete: true, tag: HISTORY_MERGE_TAG }
             )
           }
-          theNewMarkdownValue = $exportRootMarkdown(r)
+          theNewMarkdownValue = exportMarkdownFromLexical({ root: $getRoot(), ...exportOptions(r) })
         })
 
-        r.pub(markdown$, theNewMarkdownValue.trim())
+        r.pub(markdown$, trimMarkdown(theNewMarkdownValue))
         r.pub(initialMarkdownNormalize$, false)
       })
     }
@@ -1084,9 +1103,12 @@ export const corePlugin = realmPlugin<{
     r.register(createRootEditorSubscription$)
     r.register(createActiveEditorSubscription$)
     r.register(markdownForChange$)
+    r.sub(activeEditor$, () => {
+      draftExports.delete(r)
+    })
     r.register(markdownSourceEditorValue$)
     r.pubIn({
-      [initialMarkdown$]: params?.trim ? initialMarkdown.trim() : initialMarkdown,
+      [initialMarkdown$]: params?.trim ? trimMarkdown(initialMarkdown) : initialMarkdown,
       [iconComponentFor$]: params?.iconComponentFor,
       [addImportVisitor$]: [MdastRootVisitor, MdastParagraphVisitor, MdastTextVisitor, MdastBreakVisitor, ...formattingVisitors],
       [addLexicalNode$]: [ParagraphNode, TextNode, GenericHTMLNode],
@@ -1173,7 +1195,7 @@ export const corePlugin = realmPlugin<{
         params?.editorState === null
           ? null
           : () => {
-              const markdown = params?.initialMarkdown.trim() ?? ''
+              const markdown = trimMarkdown(params?.initialMarkdown ?? '')
               tryImportingMarkdown(r, $getRoot(), markdown)
             }
     })

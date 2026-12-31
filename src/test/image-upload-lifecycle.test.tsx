@@ -243,12 +243,12 @@ describe('image dialog upload lifecycle', () => {
       expect(ref.current!.getMarkdown()).toBe('Replacement document')
     }
   )
-  it('keeps a pending upload for a no-op setMarkdown', async () => {
+  it.each(['  ', '\uFEFF'])('keeps a pending upload for a no-op setMarkdown with prefix %j', async (prefix) => {
     const pending = deferred()
     const { submit, ref } = await setup(() => pending.promise)
     await submit()
     await act(async () => {
-      ref.current!.setMarkdown(`  ${ref.current!.getMarkdown()}\n`)
+      ref.current!.setMarkdown(`${prefix}${ref.current!.getMarkdown()}\n`)
       await Promise.resolve()
     })
     expect(screen.getByRole('status')).toHaveTextContent('Uploading image')
@@ -426,7 +426,60 @@ describe('image dialog upload lifecycle', () => {
   })
 })
 
+describe.each(['paste', 'drop'])('%s image uploads', (method) => {
+  it.each(['echo', 'replacement'])('inserts the result only into the original document after a %s', async (change) => {
+    const pending = deferred()
+    const upload = vi.fn(() => pending.promise)
+    const { target, ref } = await setup(upload, 'root', false, { openDialog: false })
+    const data = { items: [{ kind: 'file', type: file.type, getAsFile: () => file }] }
+    await act(async () => {
+      if (method === 'paste') fireEvent.paste(target, { clipboardData: data })
+      else fireEvent.drop(target, { dataTransfer: data })
+      await Promise.resolve()
+    })
+    expect(upload).toHaveBeenCalledWith(file)
+    await act(async () => {
+      ref.current!.setMarkdown(change === 'echo' ? ref.current!.getMarkdown() : 'Next document')
+      await Promise.resolve()
+    })
+    await act(async () => {
+      pending.resolve(url)
+      await Promise.resolve()
+    })
+    if (change === 'echo') expect(ref.current!.getMarkdown()).toContain(url)
+    else expect(ref.current!.getMarkdown()).toBe('Next document')
+  })
+})
+
 describe('imperative image upload lifecycle', () => {
+  it.each(['directive', 'table'] as const)('keeps a pending upload when the app echoes a %s draft', async (location) => {
+    const pending = deferred()
+    const { realm, target, ref, onChange } = await setup(() => pending.promise, location, false, { openDialog: false })
+    const editor = getNearestEditorFromDOMNode(target)!
+    onChange.mockImplementation((value: string) => {
+      ref.current!.setMarkdown(value)
+    })
+    await act(async () => {
+      realm.pub(insertImage$, { file })
+      await Promise.resolve()
+    })
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd().insertText(' world')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    expect(onChange).toHaveBeenCalledWith(expect.stringContaining('Hello world'), false)
+    await act(async () => {
+      pending.resolve(url)
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toContain(url)
+    expect(ref.current!.getMarkdown()).toContain('Hello world')
+  })
+
   it.each(['root', 'table', 'directive'] as const)('retains the %s editor selected at invocation', async (location) => {
     const pending = deferred()
     const { realm, target, container, ref } = await setup(() => pending.promise, location, false, {

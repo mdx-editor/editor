@@ -312,7 +312,7 @@ export function exportLexicalTreeToMdast({
   }
 
   splitParagraphsAtBlankLines(typedRoot)
-  fixWrappingWhitespace(typedRoot, [])
+  fixWrappingWhitespace(typedRoot)
   collapseNestedHtmlTags(typedRoot)
 
   if (!jsxIsAvailable) {
@@ -424,52 +424,52 @@ function splitParagraph(paragraph: Mdast.Paragraph): Mdast.Paragraph[] {
   return nonEmptyParagraphs.length > 0 ? nonEmptyParagraphs : [{ type: 'paragraph', children: [] }]
 }
 
-const TRAILING_WHITESPACE_REGEXP = /\s+$/
-const LEADING_WHITESPACE_REGEXP = /^\s+/
-function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent, parentChain: Mdast.Parent[]) {
-  if (node.type === 'strong' || node.type === 'emphasis') {
-    const lastChild = node.children.at(-1)
-    if (lastChild?.type === 'text') {
-      const trailingWhitespace = TRAILING_WHITESPACE_REGEXP.exec(lastChild.value)
-      if (trailingWhitespace) {
-        lastChild.value = lastChild.value.replace(TRAILING_WHITESPACE_REGEXP, '')
-        const parent = parentChain.at(-1)
-        if (parent) {
-          parent.children.splice(parent.children.findIndex((child) => child === node) + 1, 0, {
-            type: 'text',
-            value: trailingWhitespace[0]
-          })
-          fixWrappingWhitespace(parent, parentChain.slice(0, -1))
-        }
-      }
-    }
-    const firstChild = node.children.at(0)
-    if (firstChild?.type === 'text') {
-      const leadingWhitespace = LEADING_WHITESPACE_REGEXP.exec(firstChild.value)
-      if (leadingWhitespace) {
-        firstChild.value = firstChild.value.replace(LEADING_WHITESPACE_REGEXP, '')
+function isMarker(node: Mdast.Nodes): node is Mdast.Strong | Mdast.Emphasis | Mdast.Delete | Mdast.Highlight {
+  return node.type === 'strong' || node.type === 'emphasis' || node.type === 'delete' || node.type === 'highlight'
+}
 
-        const parent = parentChain.at(-1)
-        if (parent) {
-          parent.children.splice(
-            parent.children.findIndex((child) => child === node),
-            0,
-            {
-              type: 'text',
-              value: leadingWhitespace[0]
-            }
-          )
-          fixWrappingWhitespace(parent, parentChain.slice(0, -1))
-        }
-      }
+function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent) {
+  if (!('children' in node)) return
+  const children: Mdast.RootContent[] = []
+  for (const child of node.children) {
+    // Whitespace moved out of a nested marker can become the edge of its parent.
+    fixWrappingWhitespace(child)
+    if (!isMarker(child)) {
+      children.push(child)
+      continue
     }
+
+    let leading = ''
+    let trailing = ''
+    let first = 0
+    let end = child.children.length
+    while (first < end) {
+      const text = child.children[first]
+      if (text.type !== 'text') break
+      const trimmed = text.value.trimStart()
+      leading += text.value.slice(0, text.value.length - trimmed.length)
+      text.value = trimmed
+      if (trimmed) break
+      first++
+    }
+    while (end > first) {
+      const text = child.children[end - 1]
+      if (text.type !== 'text') break
+      const trimmed = text.value.trimEnd()
+      trailing = text.value.slice(trimmed.length) + trailing
+      text.value = trimmed
+      if (trimmed) break
+      end--
+    }
+    if (leading) children.push({ type: 'text', value: leading })
+    // Empty markers, such as ****, become literal characters or a thematic break.
+    if (first < end) {
+      if (first || end < child.children.length) child.children = child.children.slice(first, end)
+      children.push(child)
+    }
+    if (trailing) children.push({ type: 'text', value: trailing })
   }
-  if ('children' in node && node.children.length > 0) {
-    const nodeAsParent = node as Mdast.Parent
-    nodeAsParent.children.forEach((child) => {
-      fixWrappingWhitespace(child, [...parentChain, nodeAsParent])
-    })
-  }
+  ;(node as Mdast.Parent).children = children
 }
 
 // Keep this as an interface so API Extractor does not rewrite it to mdast-util-to-markdown/lib/types.
@@ -509,9 +509,9 @@ export interface LexicalConvertOptions {
   toMarkdownOptions?: ToMarkdownOptions
 }
 
-// Some headings and table cells cannot contain a hard break. The default handler replaces it with a space there, which loses the line break.
 const breakToMarkdownExtension: ToMarkdownExtension = {
   handlers: {
+    // The default handler loses hard breaks in headings and table cells.
     break: (node: Mdast.Break, parent, state, info) => {
       const value = defaultHandlers.break(node, parent, state, info)
       return value === '\\\n' ? value : '&#xA;'

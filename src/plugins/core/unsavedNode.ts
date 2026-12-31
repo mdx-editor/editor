@@ -41,3 +41,12 @@ export function readUnsavedNode(editor: LexicalEditor | null): UnsavedNode | nul
   }
   return unsavedNode
 }
+
+// Both a save and a remount can change the draft without changing the active editor state.
+export function draftDependencies(editor: LexicalEditor) {
+  const inputs: unknown[] = []
+  for (let current = editor; current._parentEditor; current = current._parentEditor) {
+    inputs.push(current.getEditorState(), savedStates.get(current), readers.get(current))
+  }
+  return inputs
+}

@@ -32,6 +32,7 @@ import {
 } from 'lexical'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { registerRealmCleanup } from '../../realmSession'
+import { markdownReplacement$ } from '../core/markdownReplacement'
 import { CAN_USE_DOM } from '../../utils/detectMac'
 import {
   NESTED_EDITOR_UPDATED_COMMAND,
@@ -41,11 +42,7 @@ import {
   addImportVisitor$,
   addLexicalNode$,
   createActiveEditorSubscription$,
-  markdown$,
-  markdownSourceEditorValue$,
-  viewMode$,
-  readOnly$,
-  setMarkdown$
+  readOnly$
 } from '../core'
 import { EditImageToolbar, EditImageToolbarProps } from './EditImageToolbar'
 import { ImageDialog } from './ImageDialog'
@@ -250,22 +247,12 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
     r.link(r.pipe(imageDialogState$, mapTo('idle' as const)), imageUploadState$)
     // A parent resync must not dismiss an idle URL dialog or reset its fields.
     // Only uploads started against the previous document become stale.
-    r.sub(
-      r.pipe(
-        setMarkdown$,
-        withLatestFrom(markdown$, viewMode$, markdownSourceEditorValue$),
-        // Match the core setMarkdown no-op contract in both editor modes.
-        filter(([nextMarkdown, currentMarkdown, viewMode, sourceMarkdown]) =>
-          viewMode === 'rich-text' ? nextMarkdown.trim() !== currentMarkdown.trim() : nextMarkdown !== sourceMarkdown
-        )
-      ),
-      () => {
-        const pendingDialogUpload = [...requests].some((request) => request.dialog !== null)
-        requests.clear()
-        dialogRequest = null
-        if (pendingDialogUpload) r.pub(closeImageDialog$)
-      }
-    )
+    r.sub(markdownReplacement$, () => {
+      const pendingDialogUpload = [...requests].some((request) => request.dialog !== null)
+      requests.clear()
+      dialogRequest = null
+      if (pendingDialogUpload) r.pub(closeImageDialog$)
+    })
     // Link this transition into the same graph update so consumers of both
     // readOnly$ and imageDialogState$ observe a consistent snapshot.
     r.link(
@@ -401,7 +388,27 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
     )
 
     r.pub(createActiveEditorSubscription$, (editor) => {
-      const theUploadHandler = r.getValue(imageUploadHandler$)
+      async function uploadImages(items: DataTransferItem[], upload: NonNullable<ImageUploadHandler>) {
+        const request = startRequest(editor, null)
+        if (!request) return
+        try {
+          // Read the transfer items during the event, before the browser clears them.
+          const urls = await Promise.all(
+            items.map((item) => {
+              if (item.kind === 'string')
+                return new Promise<string>((resolve) => {
+                  item.getAsString(resolve)
+                })
+              return upload(item.getAsFile()!)
+            })
+          )
+          if (request.isCurrent()) insertUploadedImages(editor, urls)
+        } catch (error) {
+          console.error(error)
+        } finally {
+          request.finish()
+        }
+      }
       return mergeRegister(
         editor.registerCommand<InsertImagePayload>(
           INSERT_IMAGE_COMMAND,
@@ -423,7 +430,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         editor.registerCommand<DragEvent>(
           DRAGOVER_COMMAND,
           (event) => {
-            return onDragover(event, !!theUploadHandler)
+            return onDragover(event, !!r.getValue(imageUploadHandler$))
           },
           COMMAND_PRIORITY_LOW
         ),
@@ -431,7 +438,16 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
         editor.registerCommand<DragEvent>(
           DROP_COMMAND,
           (event) => {
-            return onDrop(event, editor, r.getValue(imageUploadHandler$))
+            const upload = r.getValue(imageUploadHandler$)
+            if (upload) {
+              const images = Array.from(event.dataTransfer?.items ?? []).filter((item) => item.type.includes('image'))
+              if (images.length > 0) {
+                event.preventDefault()
+                void uploadImages(images, upload)
+                return true
+              }
+            }
+            return onDrop(event, editor)
           },
           COMMAND_PRIORITY_HIGH
         ),
@@ -439,7 +455,8 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
           PASTE_COMMAND,
           (event) => {
             if (!('clipboardData' in event) || !event.clipboardData) return false
-            if (!theUploadHandler) {
+            const upload = r.getValue(imageUploadHandler$)
+            if (!upload) {
               let fromWeb = Array.from(event.clipboardData.items)
               fromWeb = fromWeb.filter((i) => i.type.includes('text')) // Strip out the non-image bits
 
@@ -457,15 +474,7 @@ export const imageDialogState$ = Cell<InactiveImageDialogState | NewImageDialogS
               return false
             } // If no image was present in the collection, bail.
 
-            const imageUploadHandlerValue = r.getValue(imageUploadHandler$)!
-
-            Promise.all(cbPayload.map((file) => imageUploadHandlerValue(file.getAsFile()!)))
-              .then((urls) => {
-                insertUploadedImages(editor, urls)
-              })
-              .catch((e: unknown) => {
-                throw e
-              })
+            void uploadImages(cbPayload, upload)
             return true
           },
           COMMAND_PRIORITY_CRITICAL
@@ -657,34 +666,7 @@ function onDragover(event: DragEvent, hasUploadHandler: boolean): boolean {
   return true
 }
 
-function onDrop(event: DragEvent, editor: LexicalEditor, imageUploadHandler: ImageUploadHandler): boolean {
-  let cbPayload = Array.from(event.dataTransfer?.items ?? [])
-  cbPayload = cbPayload.filter((i) => i.type.includes('image')) // Strip out the non-image bits
-
-  if (cbPayload.length > 0) {
-    if (imageUploadHandler !== null) {
-      event.preventDefault()
-      Promise.all(
-        cbPayload.map((image) => {
-          if (image.kind === 'string') {
-            return new Promise<string>((rs) => {
-              image.getAsString(rs)
-            })
-          }
-          return imageUploadHandler(image.getAsFile()!)
-        })
-      )
-        .then((urls) => {
-          insertUploadedImages(editor, urls)
-        })
-        .catch((e: unknown) => {
-          throw e
-        })
-
-      return true
-    }
-  }
-
+function onDrop(event: DragEvent, editor: LexicalEditor): boolean {
   const selectedImages = $getSelectedImages()
   if (selectedImages.length === 0) {
     return false

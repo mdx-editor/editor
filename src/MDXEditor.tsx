@@ -43,6 +43,7 @@ import { EditorState, EditorThemeClasses, LexicalEditor, LexicalEditorWithDispos
 import { defaultSvgIcons, IconKey } from './defaultSvgIcons'
 import { ToMarkdownOptions } from './exportMarkdownFromLexical'
 import styles from './styles/ui.module.css'
+import { trimMarkdown } from '@/utils/trimMarkdown'
 import { noop } from './utils/fp'
 import { getSelectionAsMarkdown } from './utils/lexicalHelpers'
 
@@ -462,7 +463,7 @@ export const MDXEditor = React.forwardRef<MDXEditorMethods, MDXEditorProps>((pro
   const realmMethods = React.useRef<MDXEditorMethods | null>(null)
   const replayingRealmMethods = React.useRef<MDXEditorMethods | null>(null)
   const pendingMethodCalls = React.useRef<((methods: MDXEditorMethods) => void)[]>([])
-  const preReadyMarkdown = React.useRef(props.trim === false ? props.markdown : props.markdown.trim())
+  const preReadyMarkdown = React.useRef(props.trim === false ? props.markdown : trimMarkdown(props.markdown))
   const callWhenReady = React.useCallback((call: (methods: MDXEditorMethods) => void) => {
     const methods = realmMethods.current
     if (methods && replayingRealmMethods.current === null) {

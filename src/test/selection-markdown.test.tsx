@@ -1,3 +1,10 @@
+import { highlightMarkFromMarkdown, highlightMarkToMarkdown } from 'mdast-util-highlight-mark'
+import { highlightMark } from 'micromark-extension-highlight-mark'
+import { gfmStrikethroughFromMarkdown, gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough'
+import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import * as fc from 'fast-check'
+import { propertyOptions, propertyTestOptions } from './property'
 import { LinkNode, $createLinkNode } from '@lexical/link'
 import { $createListItemNode, $createListNode, ListItemNode, ListNode } from '@lexical/list'
 import { gfmTaskListItemToMarkdown } from 'mdast-util-gfm-task-list-item'
@@ -162,7 +169,108 @@ describe('getSelectionMarkdown public method', () => {
   })
 })
 
+function characters(text: string, formats: string[]) {
+  // Markdown markers move past edge spaces, so compare formatting on visible characters only.
+  return Array.from(text, (char) => ({ char, formats: char === ' ' || char === '\u00a0' ? [] : formats.toSorted() }))
+}
+
+function selectedCharacters(node: Mdast.Nodes, formats: string[] = []): ReturnType<typeof characters> {
+  if (node.type === 'text') return characters(node.value, formats)
+  if (node.type === 'inlineCode') return characters(node.value, [...formats, 'inlineCode'])
+  if (!('children' in node)) throw new Error('Unexpected selection node ' + node.type)
+  if (node.type !== 'root' && node.type !== 'paragraph') formats = [...formats, node.type === 'link' ? node.url : node.type]
+  return node.children.flatMap((child) => selectedCharacters(child, formats))
+}
+
+const inlineFormats = {
+  plain: [],
+  bold: ['strong'],
+  italic: ['emphasis'],
+  both: ['strong', 'emphasis'],
+  code: ['inlineCode'],
+  link: ['/url'],
+  strikethrough: ['delete'],
+  highlight: ['highlight']
+}
+
 describe('getSelectionAsMarkdown', () => {
+  it('does not insert literal markers when only the space before a bold word is selected', () => {
+    const editor = createSelectionEditor()
+    editor.update(
+      () => {
+        const plain = $createTextNode('first')
+        const bold = $createTextNode(' second').toggleFormat('bold')
+        $getRoot().append($createParagraphNode().append(plain, bold))
+        plain.select().setTextNodeRange(plain, 0, bold, 1)
+      },
+      { discrete: true }
+    )
+    expect(getSelectionAsMarkdown(editor, exportParams())).toBe('first&#x20;')
+  })
+
+  it('exports exactly the selected characters in both directions across inline formats', propertyTestOptions, async () => {
+    const inlineRun = fc.record({
+      text: fc.constantFrom('some ', 'more', ' words', 'é', '中文', ' ', '\u00a0words', 'some\u00a0'),
+      format: fc.constantFrom('plain', 'bold', 'italic', 'link', 'code', 'both', 'strikethrough', 'highlight')
+    })
+    await fc.assert(
+      fc.property(fc.array(inlineRun, { minLength: 1, maxLength: 6 }), fc.nat(30), fc.nat(30), (runs, a, b) => {
+        const fullText = runs.flatMap((run) => characters(run.text, inlineFormats[run.format]))
+        const start = a % (fullText.length + 1)
+        const end = b % (fullText.length + 1)
+        const editor = createSelectionEditor()
+        editor.update(
+          () => {
+            const paragraph = $createParagraphNode()
+            $getRoot().append(paragraph)
+            for (const { text, format } of runs) {
+              const node = $createTextNode(text)
+              if (format === 'link') paragraph.append($createLinkNode('/url').append(node))
+              else if (format === 'both') paragraph.append(node.toggleFormat('bold').toggleFormat('italic'))
+              else paragraph.append(format === 'plain' ? node : node.toggleFormat(format))
+            }
+          },
+          { discrete: true }
+        )
+        function select(from: number, to: number) {
+          editor.update(
+            () => {
+              const selection = $createRangeSelection()
+              const nodes = $getRoot().getAllTextNodes()
+              for (const [point, offset] of [
+                [selection.anchor, from],
+                [selection.focus, to]
+              ] as const) {
+                let remaining = offset
+                for (const node of nodes) {
+                  if (remaining <= node.getTextContentSize()) {
+                    point.set(node.getKey(), remaining, 'text')
+                    break
+                  }
+                  remaining -= node.getTextContentSize()
+                }
+              }
+              $setSelection(selection)
+            },
+            { discrete: true }
+          )
+          return getSelectionAsMarkdown(
+            editor,
+            exportParams({ toMarkdownExtensions: [highlightMarkToMarkdown, gfmStrikethroughToMarkdown()] })
+          )
+        }
+        const markdown = select(start, end)
+        expect(select(end, start)).toBe(markdown)
+        const parsed = fromMarkdown(markdown, {
+          extensions: [highlightMark(), gfmStrikethrough()],
+          mdastExtensions: [highlightMarkFromMarkdown, gfmStrikethroughFromMarkdown()]
+        })
+        expect(selectedCharacters(parsed), markdown).toEqual(fullText.slice(Math.min(start, end), Math.max(start, end)))
+      }),
+      propertyOptions
+    )
+  })
+
   it('clips partial text and preserves selected boundary whitespace', () => {
     const editor = createSelectionEditor()
 

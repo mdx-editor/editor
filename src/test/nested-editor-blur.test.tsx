@@ -1,3 +1,6 @@
+import * as markdownExport from '../exportMarkdownFromLexical'
+import * as fc from 'fast-check'
+import { propertyOptions, propertyTestOptions } from './property'
 import { Realm } from '@mdxeditor/gurx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
@@ -19,7 +22,15 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'v
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
-import { activeEditor$, editorInFocus$, historyState$, markdown$, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
+import {
+  activeEditor$,
+  editorInFocus$,
+  historyState$,
+  markdown$,
+  toMarkdownOptions$,
+  NESTED_EDITOR_UPDATED_COMMAND,
+  rootEditor$
+} from '../plugins/core'
 import { $isDirectiveNode, type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
 import { tablePlugin } from '../plugins/table'
 import { toolbarPlugin } from '../plugins/toolbar'
@@ -110,6 +121,138 @@ describe('nested editor focus state', () => {
   afterAll(() => {
     vi.unstubAllGlobals()
     Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+  })
+
+  it.each([
+    [':::note\nA\n:::', 1],
+    ['| Header |\n| ------ |\n| A      |', 2]
+  ] as const)('exports each nested edit once when the app echoes onChange for %s', (markdown, index) => {
+    const onChange = vi.fn()
+    const { container, ref } = renderAdmonitionEditor(markdown, onChange)
+    const editor = getNearestEditorFromDOMNode(container.querySelectorAll('[contenteditable=true]')[index])!
+    onChange.mockImplementation((value: string) => {
+      ref.current!.setMarkdown(value)
+    })
+    using exports = vi.spyOn(markdownExport, 'exportMarkdownFromLexical')
+    changeText(editor, 'AB')
+    expect(ref.current!.getMarkdown()).toContain('AB')
+    expect(exports).toHaveBeenCalledTimes(1)
+    changeText(editor, 'ABC')
+    expect(ref.current!.getMarkdown()).toContain('ABC')
+    expect(exports).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses the latest export options while a nested draft is active', async () => {
+    const { container, realm, ref } = renderAdmonitionEditor(':::note\n**A**\n:::', vi.fn())
+    const { nestedEditor } = await focusAdmonition(container)
+    changeText(nestedEditor, 'AB')
+    expect(ref.current!.getMarkdown()).toBe(':::note\n**AB**\n:::')
+    act(() => {
+      realm.pub(toMarkdownOptions$, { strong: '_' })
+    })
+    expect(ref.current!.getMarkdown()).toBe(':::note\n__AB__\n:::')
+  })
+
+  it('keeps drafts, saved content and notifications in sync across editing sessions', propertyTestOptions, async () => {
+    const session = fc.record({
+      edits: fc.integer({ min: 1, max: 3 }),
+      undo: fc.integer({ min: 0, max: 3 }),
+      redo: fc.boolean(),
+      finish: fc.constantFrom('blur', 'discard', 'replace')
+    })
+    await fc.assert(
+      fc.property(fc.boolean(), fc.array(session, { minLength: 1, maxLength: 4 }), async (table, sessions) => {
+        const documentFor = (text: string) => (table ? `| header |\n| ------ |\n| ${text.padEnd(6)} |` : `:::note\n${text}\n:::`)
+        let saved = 'A'
+        let realm!: Realm
+        const changes: string[] = []
+        const ref = React.createRef<MDXEditorMethods>()
+        const { container } = render(
+          <MDXEditor
+            ref={ref}
+            markdown={documentFor(saved)}
+            onChange={(value) => changes.push(value)}
+            plugins={[
+              {
+                postInit(r) {
+                  realm = r
+                }
+              },
+              directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
+              tablePlugin()
+            ]}
+          />
+        )
+        changes.length = 0
+        const expected: string[] = []
+        const editable = () => container.querySelectorAll<HTMLElement>('[contenteditable=true]')[table ? 2 : 1]
+        function check(text: string) {
+          expect(editable().textContent).toBe(text)
+          expect(ref.current!.getMarkdown()).toBe(documentFor(text))
+          expect(changes).toEqual(expected)
+        }
+        let next = 0
+        /* oxlint-disable no-await-in-loop -- Each command depends on the state committed by the preceding command. */
+        for (const { edits, undo, redo, finish } of sessions) {
+          const editor = getNearestEditorFromDOMNode(editable())!
+          act(() => {
+            editable().focus()
+          })
+          act(() => {
+            editor.update(
+              () => {
+                $getRoot().selectEnd()
+              },
+              { discrete: true }
+            )
+          })
+          const versions = [saved]
+          for (let i = 0; i < edits; i++) {
+            const text = 'v' + ++next
+            versions.push(text)
+            changeText(editor, text)
+            expected.push(documentFor(text))
+            check(text)
+          }
+          let index = edits
+          const steps = Math.min(undo, edits)
+          for (let i = 0; i < (redo ? 2 * steps : steps); i++) {
+            const undoing = i < steps
+            await act(async () => {
+              editor.dispatchCommand(undoing ? UNDO_COMMAND : REDO_COMMAND, undefined)
+              await Promise.resolve()
+            })
+            index += undoing ? -1 : 1
+            expected.push(documentFor(versions[index]))
+            check(versions[index])
+          }
+          if (finish === 'blur') saved = versions[index]
+          if (finish === 'replace') saved = 'r' + ++next
+          await act(async () => {
+            if (finish === 'blur') editable().blur()
+            else ref.current!.setMarkdown(documentFor(saved))
+            await Promise.resolve()
+          })
+          check(saved)
+          expect(realm.getValue(markdown$)).toBe(documentFor(saved))
+          if (finish === 'blur' && index > 0) {
+            for (const [command, text] of [
+              [UNDO_COMMAND, versions[0]],
+              [REDO_COMMAND, saved]
+            ] as const) {
+              await act(async () => {
+                realm.getValue(rootEditor$)!.dispatchCommand(command, undefined)
+                await Promise.resolve()
+              })
+              expected.push(documentFor(text))
+              check(text)
+            }
+          }
+        }
+        /* oxlint-enable no-await-in-loop */
+      }),
+      propertyOptions
+    )
   })
 
   it('keeps the admonition toolbar when focus leaves the editor (#469)', async () => {
