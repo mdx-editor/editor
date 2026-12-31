@@ -162,7 +162,7 @@ To listen for changes of the value of the editor, use the `onChange` callback pr
 
 Alternatively, to obtain the value of the editor, use the `getMarkdown` ref method. Both `getMarkdown` and `onChange` include text the user is still typing in a table cell or another nested editor.
 
-In rich-text mode, when no replacement is pending, `setMarkdown` ignores the last saved Markdown and the current `getMarkdown` result. Passing the latest `onChange` value back preserves unsaved typing in a nested editor. If you call `setMarkdown` again before the previous call takes effect, the last value wins, even if it is the last saved Markdown.
+In rich-text mode, passing the current `getMarkdown()` result or the latest `onChange` value back to `setMarkdown` preserves typing in a nested editor. To discard those edits, call `setMarkdown` with the earlier saved Markdown. If you call `setMarkdown` again before the previous call takes effect, the last value wins.
 
 ```tsx
 // create a ref to the editor component

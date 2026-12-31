@@ -461,7 +461,7 @@ export function getCurrentMarkdown(r: Realm): string {
  */
 export const setMarkdown$ = Signal<string>((r) => {
   let pending: { markdown: string } | null = null
-  r.sub(r.pipe(setMarkdown$, withLatestFrom(markdown$, rootEditor$, inFocus$)), ([theNewMarkdownValue, oldMarkdown, editor, inFocus]) => {
+  r.sub(r.pipe(setMarkdown$, withLatestFrom(rootEditor$, inFocus$)), ([theNewMarkdownValue, editor, inFocus]) => {
     if (r.getValue(viewMode$) !== 'rich-text') {
       if (theNewMarkdownValue !== r.getValue(markdownSourceEditorValue$)) {
         const wasMuted = r.getValue(muteChange$)
@@ -474,10 +474,8 @@ export const setMarkdown$ = Signal<string>((r) => {
       }
       return
     }
-    // Lexical can batch multiple replacements. onError can also retry the same input before the commit.
-    if (!editor || theNewMarkdownValue.trim() === (pending?.markdown ?? oldMarkdown).trim()) return
-    // An app can pass the result of getMarkdown back while the user is typing in a nested editor.
-    if (!pending && theNewMarkdownValue.trim() === getCurrentMarkdown(r)) return
+    // The saved value can be an explicit revert of a nested draft. A pending replacement takes precedence until it commits.
+    if (!editor || theNewMarkdownValue.trim() === (pending?.markdown ?? getCurrentMarkdown(r)).trim()) return
     const request = { markdown: theNewMarkdownValue }
     pending = request
     r.pub(muteChange$, true)

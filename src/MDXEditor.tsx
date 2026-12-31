@@ -147,8 +147,8 @@ export interface MDXEditorMethods {
 
   /**
    * Updates the markdown value of the editor.
-   * In rich-text mode, when no replacement is pending, passing the last saved markdown or the current `getMarkdown()` result
-   * preserves unsaved typing in a table cell or another nested editor. If several calls are pending, the last value wins.
+   * In rich-text mode, passing the current `getMarkdown()` result preserves a nested draft. Passing an earlier saved value
+   * discards the draft. If several calls are pending, the last value wins.
    */
   setMarkdown: (value: string) => void
 

@@ -412,14 +412,29 @@ describe('nested editor focus state', () => {
     expect(realm.getValue(historyState$).undoStack).toHaveLength(0)
   })
 
-  it('keeps a draft when the app sets the last saved Markdown', async () => {
-    const { container, realm, ref } = renderAdmonitionEditor(':::note\nA\n:::')
-    const { nestedEditor } = await focusAdmonition(container)
-    changeText(nestedEditor, 'AB')
-    act(() => {
-      ref.current!.setMarkdown(realm.getValue(markdown$))
+  it.each([
+    ['an admonition', ':::note\nA\n:::', 1],
+    ['a table cell', '| header |\n| ------ |\n| A      |', 2]
+  ] as const)('lets the app discard a live draft in %s without another change event', async (_, markdown, index) => {
+    const onChange = vi.fn()
+    const { container, ref } = renderAdmonitionEditor(markdown, onChange)
+    const editable = () => container.querySelectorAll<HTMLElement>('[contenteditable=true]')[index]
+    await waitFor(() => {
+      expect(editable()).toBeDefined()
     })
-    expect(ref.current!.getMarkdown()).toBe(':::note\nAB\n:::')
+    const saved = ref.current!.getMarkdown()
+    onChange.mockClear()
+    changeText(getNearestEditorFromDOMNode(editable())!, 'AB')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('AB'), false)
+    await act(async () => {
+      ref.current!.setMarkdown(saved)
+      await Promise.resolve()
+    })
+    expect(ref.current!.getMarkdown()).toBe(saved)
+    await waitFor(() => {
+      expect(editable()).toHaveTextContent(/^A$/)
+    })
+    expect(onChange).toHaveBeenCalledOnce()
   })
 
   it('replaces a draft when the last of two pending replacements restores the saved Markdown', async () => {
