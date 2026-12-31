@@ -20,7 +20,7 @@ import {
 } from '@lexical/markdown'
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin'
 import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text'
-import { $getEditor, $getNodeByKey, $onUpdate, ElementNode, LexicalNode } from 'lexical'
+import { $getEditor, $getNodeByKey, $isElementNode, $isLineBreakNode, $isTextNode, $onUpdate, ElementNode, LexicalNode } from 'lexical'
 import { useCellValue } from '@mdxeditor/gurx'
 import { realmPlugin } from '../../RealmWithPlugins'
 import { $createCodeBlockNode, $isCodeBlockNode, CodeBlockNode } from '../codeblock/CodeBlockNode'
@@ -87,6 +87,11 @@ const THEMATIC_BREAK: ElementTransformer = {
 
 const LIST_TRANSFORMERS: ReadonlySet<Transformer> = new Set([ORDERED_LIST, UNORDERED_LIST, CHECK_LIST])
 
+function $canConvertToCode(node: LexicalNode): boolean {
+  if ($isTextNode(node) || $isLineBreakNode(node)) return true
+  return $isElementNode(node) && node.isInline() && !node.isEmpty() && node.getChildren().every($canConvertToCode)
+}
+
 function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: string) {
   const transformers: Transformer[] = [
     BOLD_ITALIC_STAR,
@@ -142,7 +147,8 @@ function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: s
       ...CODE,
       dependencies: [CodeBlockNode],
       replace: (parentNode, children, match) => {
-        // The children are the rest of the line. A code block holds only their text.
+        // A code block cannot preserve embedded content, including an image inside a link.
+        if (children && !children.every($canConvertToCode)) return false
         const code = children?.map((child) => child.getTextContent()).join('') ?? ''
         const codeBlockNode = $createCodeBlockNode({ code, language: match[2] ?? '', meta: '' })
         // Keep a valid selection until the decorator mounts.
@@ -159,6 +165,7 @@ function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: s
             if ($isCodeBlockNode(latest)) latest.select()
           })
         })
+        return true
       }
     }
     transformers.push(codeTransformerCopy)

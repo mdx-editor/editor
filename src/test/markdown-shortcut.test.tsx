@@ -11,6 +11,8 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  $isParagraphNode,
+  type LexicalNode,
   createEditor
 } from 'lexical'
 import { Realm, RealmContext } from '@mdxeditor/gurx'
@@ -20,6 +22,7 @@ import { composerChildren$, tableCellEditorChildren$ } from '../plugins/core'
 import { ALL_HEADING_LEVELS, headingsPlugin, type HEADING_LEVEL } from '../plugins/headings'
 import { markdownShortcutPlugin } from '../plugins/markdown-shortcut'
 import { quotePlugin } from '../plugins/quote'
+import { $createImageNode, ImageNode } from '../plugins/image/ImageNode'
 
 const renderedTransformers = vi.hoisted(() => [] as Transformer[][])
 
@@ -193,6 +196,8 @@ describe('heading shortcut transformation', () => {
   })
 })
 
+const $image = () => $createImageNode({ src: 'https://example.com/image.png', altText: 'alt' })
+
 describe('code block shortcut transformation', () => {
   it.each([
     { line: 'an empty line', $createRest: () => [], code: '' },
@@ -206,24 +211,28 @@ describe('code block shortcut transformation', () => {
         $createLinkNode('https://docs.npmjs.com').append($createTextNode('npm test'))
       ],
       code: 'npm install\nnpm test'
-    }
-  ])('creates a code block from $line', async ({ $createRest, code }) => {
+    },
+    { line: 'an image followed by text', $createRest: () => [$image(), $createTextNode(' tail')], code: null },
+    { line: 'a linked image', $createRest: () => [$createLinkNode('https://example.com').append($image())], code: null }
+  ])('handles a fence before $line', async ({ $createRest, code }) => {
     const realm = new Realm()
     codeBlockPlugin().init?.(realm)
     markdownShortcutPlugin().init?.(realm)
     const editor = createEditor({
       namespace: 'code-block-shortcut-test',
-      nodes: [CodeBlockNode, LinkNode],
+      nodes: [CodeBlockNode, LinkNode, ImageNode],
       onError(error) {
         throw error
       }
     })
     const unregister = registerMarkdownShortcuts(editor, renderRealmShortcuts(realm).transformers())
+    let rest: LexicalNode[]
     try {
       editor.update(
         () => {
           const fence = $createTextNode('```js')
-          $getRoot().append($createParagraphNode().append(fence, ...$createRest()))
+          rest = $createRest()
+          $getRoot().append($createParagraphNode().append(fence, ...rest))
           fence.selectEnd()
         },
         { discrete: true }
@@ -241,6 +250,13 @@ describe('code block shortcut transformation', () => {
 
       editor.getEditorState().read(() => {
         const blocks = $getRoot().getChildren()
+        if (code === null) {
+          const paragraph = blocks[0]
+          if (!$isParagraphNode(paragraph)) throw new Error('Expected the original paragraph')
+          expect(paragraph.getFirstChild()?.getTextContent()).toBe('```js ')
+          expect(paragraph.getChildren().slice(1)).toEqual(rest)
+          return
+        }
         expect(blocks.map((block) => $isCodeBlockNode(block) && [block.getLanguage(), block.getCode()])).toEqual([['js', code]])
       })
     } finally {
