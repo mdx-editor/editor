@@ -18,7 +18,7 @@ import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { RealmWithPlugins } from '../RealmWithPlugins'
 import { corePlugin, NESTED_EDITOR_UPDATED_COMMAND, rootEditor$ } from '../plugins/core'
 import { TableEditor } from '../plugins/table/TableEditor'
-import { $createTableNode, TableNode } from '../plugins/table/TableNode'
+import { $convertTableElement, $createTableNode, TableNode } from '../plugins/table/TableNode'
 import { tablePlugin } from '../plugins/table'
 import { inlineContent } from '../utils/inlineContent'
 
@@ -34,6 +34,23 @@ const tableMdast: Mdast.Table = {
 }
 
 describe('table editor', () => {
+  it('keeps nested HTML table text in its containing cell without adding rows or columns', () => {
+    const table = document.createElement('table')
+    table.innerHTML =
+      '<thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>before<table><tr><td>inner</td></tr></table>after</td><td>C</td></tr></tbody>'
+    const editor = createEditor({ nodes: [TableNode] })
+    let rows!: Mdast.TableRow[]
+    editor.update(() => {
+      const { node } = $convertTableElement(table)
+      if (!(node instanceof TableNode)) throw new Error('Expected a table')
+      rows = node.getMdastNode().children
+    })
+    expect(rows.map((row) => row.children.map((cell) => cell.children))).toEqual([
+      [[{ type: 'text', value: 'A' }], [{ type: 'text', value: 'B' }]],
+      [[{ type: 'text', value: 'beforeinnerafter' }], [{ type: 'text', value: 'C' }]]
+    ])
+  })
+
   it('ignores delete actions from a stale table editor', async () => {
     const errors: Error[] = []
     const parentEditor = createEditor({
