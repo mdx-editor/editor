@@ -141,8 +141,10 @@ function pickTransformersForActivePlugins(pluginIds: string[], headingPattern: s
     const codeTransformerCopy: MultilineElementTransformer = {
       ...CODE,
       dependencies: [CodeBlockNode],
-      replace: (parentNode, _children, match) => {
-        const codeBlockNode = $createCodeBlockNode({ code: '', language: match[2] ?? '', meta: '' })
+      replace: (parentNode, children, match) => {
+        // The children are the rest of the line. A code block holds only their text.
+        const code = children?.map((child) => child.getTextContent()).join('') ?? ''
+        const codeBlockNode = $createCodeBlockNode({ code, language: match[2] ?? '', meta: '' })
         // Keep a valid selection until the decorator mounts.
         parentNode.selectPrevious()
         parentNode.replace(codeBlockNode)

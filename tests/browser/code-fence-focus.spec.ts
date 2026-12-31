@@ -22,6 +22,17 @@ for (const key of ['Space', 'Enter']) {
   })
 }
 
+test('text after a fence becomes the code', async ({ page }) => {
+  for (let i = 0; i < 'start'.length; i++) {
+    await page.keyboard.press('ArrowLeft')
+  }
+  await page.keyboard.type('```js ')
+  const code = page.locator('.cm-content')
+  await expect(code).toBeFocused()
+  await page.keyboard.type('re')
+  await expect(code).toHaveText('restart')
+})
+
 for (const key of ['Backspace', 'Shift+Backspace', 'Delete', 'ControlOrMeta+Delete']) {
   test(`${key} removes only the empty block and leaves an editable caret`, async ({ page }) => {
     await page.keyboard.press('Enter')
