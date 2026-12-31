@@ -15,6 +15,7 @@ import {
 import {
   $createTextNode,
   $getRoot,
+  $getSelection,
   $isTextNode,
   $isElementNode,
   FOCUS_COMMAND,
@@ -27,6 +28,8 @@ import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDi
 import { directivesPlugin } from '../plugins/directives'
 import { applyListType$, listsPlugin } from '../plugins/lists'
 import { quotePlugin } from '../plugins/quote'
+import { codeBlockPlugin } from '../plugins/codeblock'
+import { tablePlugin } from '../plugins/table'
 
 function roundTrip(markdown: string) {
   const ref = React.createRef<MDXEditorMethods>()
@@ -483,7 +486,7 @@ function $findText(text: string) {
     .find((node) => node.getTextContent() === text)!
 }
 
-async function toggleOff(markdown: string, from: string, to: string, offset = to.length, start = 0) {
+function renderToggleEditor(markdown: string) {
   let realm!: Realm
   const ref = React.createRef<MDXEditorMethods>()
   const captureRealm = realmPlugin({
@@ -491,9 +494,25 @@ async function toggleOff(markdown: string, from: string, to: string, offset = to
       realm = r
     }
   })
-  render(<MDXEditor ref={ref} markdown={markdown} plugins={[listsPlugin(), quotePlugin(), captureRealm()]} />)
+  render(
+    <MDXEditor
+      ref={ref}
+      markdown={markdown}
+      plugins={[
+        ...tabPlugins(),
+        tablePlugin(),
+        codeBlockPlugin({ codeBlockEditorDescriptors: [{ priority: 1, match: () => true, Editor: () => null }] }),
+        captureRealm()
+      ]}
+    />
+  )
+  return { realm, ref, editor: realm.getValue(rootEditor$)! }
+}
+
+async function toggleOff(markdown: string, from: string, to: string, offset = to.length, start = 0) {
+  const { realm, ref, editor } = renderToggleEditor(markdown)
   await act(async () => {
-    realm.getValue(rootEditor$)!.update(
+    editor.update(
       () => {
         $findText(from).select(start, start).focus.set($findText(to).getKey(), offset, 'text')
       },
@@ -506,6 +525,45 @@ async function toggleOff(markdown: string, from: string, to: string, offset = to
 }
 
 describe('turning off the list format for some items (#31)', () => {
+  it.each([
+    [0, 2],
+    [2, 0]
+  ])('keeps the selection from child %i to %i from swallowing the following text', async (start, end) => {
+    const { realm, ref, editor } = renderToggleEditor('* one\n* two\n\n  > quoted\n\n  after\n* three')
+    await act(async () => {
+      editor.update(
+        () => {
+          $findText('two').getParentOrThrow().select(start, end)
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+      realm.pub(applyListType$, '')
+      await Promise.resolve()
+      editor.update(
+        () => {
+          $getSelection()!.insertText('replacement')
+        },
+        { discrete: true, tag: 'skip-dom-selection' }
+      )
+    })
+    expect(ref.current!.getMarkdown()).toBe('* one\n\nreplacement\n\nafter\n\n* three')
+  })
+
+  it('keeps an item containing only a quote as a block', async () => {
+    expect(await toggleOff('* one\n* > quoted\n* three', 'quoted', 'quoted')).toBe('* one\n\n> quoted\n\n* three')
+  })
+
+  it.each([
+    ['a quote', '> quoted'],
+    ['a code block', '```js\nexample\n```'],
+    ['a table', '| header |\n| ------ |\n| cell   |'],
+    ['an admonition', ':::note\ninside\n:::']
+  ])('keeps %s separate from the surrounding text', async (_, block) => {
+    const indented = block.replaceAll('\n', '\n  ')
+    const markdown = `* one\n* two\n\n  ${indented}\n\n  after\n* three`
+    expect(await toggleOff(markdown, 'two', 'two')).toBe(`* one\n\ntwo\n\n${block}\n\nafter\n\n* three`)
+  })
+
   it.each([
     ['a middle item', '* a\n* b\n* c', 'b', 'b', '* a\n\nb\n\n* c'],
     ['the first item', '* a\n* b', 'a', 'a', 'a\n\n* b'],

@@ -27,7 +27,7 @@ import {
   ListNode,
   ListType
 } from '@lexical/list'
-import { $createParagraphNode, $isRootOrShadowRoot, LexicalCommand, LexicalNode } from 'lexical'
+import { $copyNode, $createParagraphNode, $isRootOrShadowRoot, LexicalCommand, LexicalNode, type ParagraphNode } from 'lexical'
 import { $isListItemNode, $isListNode } from '@lexical/list'
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_BEFORE_CRITICAL, INDENT_CONTENT_COMMAND, type RangeSelection } from 'lexical'
 import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin.js'
@@ -161,6 +161,39 @@ function $getItemNumber(item: ListItemNode, list: ListNode): number {
   return number
 }
 
+// List items can mix inline text and blocks. A paragraph can contain only the inline runs.
+function $liftBlocks(paragraph: ParagraphNode, selection: RangeSelection) {
+  const children = paragraph.getChildren()
+  if (children.every((child) => child.isInline())) return
+  // Inserting siblings can extend an element selection past the original boundary.
+  const end = selection.isBackward() ? selection.anchor : selection.focus
+  const boundaries = selection
+    .getStartEndPoints()
+    .filter((point) => point.key === paragraph.getKey())
+    .map((point) => {
+      const after = point.offset === children.length || (point === end && !selection.isCollapsed() && point.offset > 0)
+      return { point, child: children[point.offset - (after ? 1 : 0)], after }
+    })
+  let last: LexicalNode = paragraph
+  let run: ParagraphNode | null = paragraph
+  for (const child of children) {
+    if (!child.isInline()) {
+      last = last.insertAfter(child)
+      run = null
+    } else if (run !== paragraph) {
+      if (!run) {
+        run = $copyNode(paragraph)
+        last = last.insertAfter(run)
+      }
+      run.append(child)
+    }
+  }
+  if (paragraph.isEmpty()) paragraph.remove()
+  for (const { point, child, after } of boundaries) {
+    point.set(child.getParentOrThrow().getKey(), child.getIndexWithinParent() + (after ? 1 : 0), 'element')
+  }
+}
+
 function $replaceItemWithParagraph(item: ListItemNode, selection: RangeSelection): void {
   const paragraph = $createParagraphNode()
     .setTextStyle(selection.style)
@@ -180,6 +213,7 @@ function $replaceItemWithParagraph(item: ListItemNode, selection: RangeSelection
     level = list.getParent()
   }
   item.replace(paragraph, true)
+  $liftBlocks(paragraph, selection)
   for (const [next, start] of starts) {
     const rest = next.getParent()
     if ($isListNode(rest)) rest.setStart(start)
