@@ -354,6 +354,9 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       return undefined
     }
     function updateParentNode() {
+      // Removing a focused nested editor during an update can synchronously blur and
+      // re-enter the active reconciliation; saving the parent here crashes Lexical.
+      if (detectIsAncestorEditorUpdating(editor!)) return
       editor!.getEditorState().read(() => {
         const updatedContent = $exportContent()
         const currentMdastNode = parentEditor.getEditorState().read(() => {
@@ -473,4 +476,15 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       {renderPluginChildren(nestedEditorChildren)}
     </LexicalExtensionEditorComposer>
   )
+}
+
+function detectIsAncestorEditorUpdating(editor: LexicalEditor): boolean {
+  let parent = editor._parentEditor
+
+  while (parent !== null) {
+    if (parent._updating) return true
+    parent = parent._parentEditor
+  }
+
+  return false
 }

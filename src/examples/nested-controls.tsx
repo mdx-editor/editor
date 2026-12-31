@@ -1,5 +1,15 @@
 import React from 'react'
-import { MDXEditor, GenericDirectiveEditor, GenericJsxEditor, directivesPlugin, jsxPlugin, codeBlockPlugin, codeMirrorPlugin } from '../'
+import {
+  AdmonitionDirectiveDescriptor,
+  MDXEditor,
+  MDXEditorMethods,
+  GenericDirectiveEditor,
+  GenericJsxEditor,
+  directivesPlugin,
+  jsxPlugin,
+  codeBlockPlugin,
+  codeMirrorPlugin
+} from '../'
 
 const initial = 'Hello {user.name} :tag[one]{title="before"} <Tag title="before">two</Tag> end\n\n```js\n```'
 
@@ -42,6 +52,34 @@ export function Editing() {
         ]}
       />
       <pre aria-label="Current Markdown">{markdown}</pre>
+    </>
+  )
+}
+
+const nestedAdmonitions = '::::note\nouter\n\n:::tip\ninner\n:::\n::::'
+
+export function ReplaceMarkdownWhileNestedFocused() {
+  const ref = React.useRef<MDXEditorMethods>(null)
+  return (
+    <>
+      <p>
+        Click inside the inner tip and type some text, then click &quot;Replace markdown&quot;. The editor should replace the document with
+        &quot;changed&quot; without errors while focus is still inside the nested editor.
+      </p>
+      <button
+        type="button"
+        onMouseDown={(event) => {
+          event.preventDefault()
+        }}
+        onClick={() => ref.current?.setMarkdown('changed')}
+      >
+        Replace markdown
+      </button>
+      <MDXEditor
+        ref={ref}
+        markdown={nestedAdmonitions}
+        plugins={[directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })]}
+      />
     </>
   )
 }

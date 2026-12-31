@@ -26,7 +26,8 @@ for (const mode of ['source', 'diff']) {
     await editor.press('ControlOrMeta+z')
     await expect(editor).toHaveText('Edited content')
     // Playwright preserves key casing; Shift+lowercase z is still interpreted as Undo.
-    await editor.press('ControlOrMeta+Shift+Z')
+    // CodeMirror binds redo to Mod-y on Windows and Mod-Shift-z elsewhere.
+    await editor.press(process.platform === 'win32' ? 'Control+y' : 'ControlOrMeta+Shift+Z')
     await expect(editor).toHaveText('Edited new content')
     await editor.press('Shift+ArrowLeft')
     await editor.press('Shift+ArrowLeft')
