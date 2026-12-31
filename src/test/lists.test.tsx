@@ -25,7 +25,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown'
 import { addImportVisitor$, maxLengthPlugin, MDXEditor, realmPlugin, rootEditor$, type MDXEditorMethods, type Realm } from '../'
 import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDirectiveDescriptor'
 import { directivesPlugin } from '../plugins/directives'
-import { listsPlugin } from '../plugins/lists'
+import { applyListType$, listsPlugin } from '../plugins/lists'
 import { quotePlugin } from '../plugins/quote'
 
 function roundTrip(markdown: string) {
@@ -474,5 +474,70 @@ describe('Tab in a list (#303)', () => {
     })
     await pressTab(nested, 'b', 'b')
     expect(indents(nested)).toBe('a0 b1')
+  })
+})
+
+function $findText(text: string) {
+  return $getRoot()
+    .getAllTextNodes()
+    .find((node) => node.getTextContent() === text)!
+}
+
+// Selects from the start of one text to `offset` in another, then does what the pressed toolbar button does.
+async function toggleOff(markdown: string, from: string, to: string, offset = to.length) {
+  let realm!: Realm
+  const ref = React.createRef<MDXEditorMethods>()
+  const captureRealm = realmPlugin({
+    postInit(r) {
+      realm = r
+    }
+  })
+  render(<MDXEditor ref={ref} markdown={markdown} plugins={[listsPlugin(), quotePlugin(), captureRealm()]} />)
+  await act(async () => {
+    realm.getValue(rootEditor$)!.update(
+      () => {
+        $findText(from).select(0, 0).focus.set($findText(to).getKey(), offset, 'text')
+      },
+      { discrete: true }
+    )
+    realm.pub(applyListType$, '')
+    await Promise.resolve()
+  })
+  return ref.current!.getMarkdown().trim()
+}
+
+describe('turning off the list format for some items (#31)', () => {
+  it.each([
+    ['a middle item', '* a\n* b\n* c', 'b', 'b', '* a\n\nb\n\n* c'],
+    ['the first item', '* a\n* b', 'a', 'a', 'a\n\n* b'],
+    ['the last item', '* a\n* b', 'b', 'b', '* a\n\nb'],
+    ['the only item', '* a', 'a', 'a', 'a'],
+    ['several items', '* a\n* b\n* c\n* d', 'b', 'c', '* a\n\nb\n\nc\n\n* d'],
+    ['every item', '* a\n* b', 'a', 'b', 'a\n\nb'],
+    ['a checklist item', '* [ ] a\n* [x] b\n* [ ] c', 'b', 'b', '* [ ] a\n\nb\n\n* [ ] c'],
+    ['a nested item', '* a\n  * b\n    * c\n* d', 'c', 'c', '* a\n  * b\n\nc\n\n* d'],
+    ['an item in a quote', '> * a\n> * b', 'b', 'b', '> * a\n>\n> b'],
+    ['an item and the paragraph below it', '* a\n* b\n\np', 'b', 'p', '* a\n\nb\n\np']
+  ])('keeps the other items when %s is selected', async (_, markdown, from, to, expected) => {
+    expect(await toggleOff(markdown, from, to)).toBe(expected)
+  })
+
+  it.each([
+    ['a middle item', '5. a\n6. b\n7. c', 'b', 'b', '5. a\n\nb\n\n6. c'],
+    ['several items', '5. a\n6. b\n7. c\n8. d', 'b', 'c', '5. a\n\nb\n\nc\n\n6. d'],
+    ['a nested item', '1. a\n   1. b\n2. c\n3. d', 'b', 'b', '1. a\n\nb\n\n2. c\n3. d']
+  ])('continues the numbering below %s', async (_, markdown, from, to, expected) => {
+    expect(await toggleOff(markdown, from, to)).toBe(expected)
+  })
+
+  it('leaves out an item when the selection ends before its text', async () => {
+    expect(await toggleOff('* a\n* b\n* c', 'b', 'c', 0)).toBe('* a\n\nb\n\n* c')
+  })
+
+  it.each([
+    ['its own item', 'Pack', 'Pack\n\n1. Passport\n\nLeave\n\n4. Arrive'],
+    ['the nested item above it', 'Passport', '4. Pack\n\nPassport\n\nLeave\n\n5. Arrive']
+  ])('gives the paragraph after a nested list no marker when turning off %s', async (_, text, expected) => {
+    expect(await toggleOff('4. Pack\n   1. Passport\n\n   Leave\n5. Arrive', text, text)).toBe(expected)
   })
 })

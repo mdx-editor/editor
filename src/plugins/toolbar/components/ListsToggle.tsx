@@ -14,7 +14,7 @@ const ICON_NAME_MAP = {
 
 /**
  * A toolbar toggle that allows the user to toggle between bulleted, numbered, and check lists.
- * Pressing the selected button will convert the current list to the other type. Pressing it again will remove the list.
+ * Pressing the selected button will convert the current list to the other type. Pressing it again will turn the selected items into paragraphs.
  * For this button to work, you need to have the `listsPlugin` plugin enabled.
  * @group Toolbar Components
  * @param options - The list types that the user can toggle between. Defaults to `['bullet', 'number', 'check']`.
