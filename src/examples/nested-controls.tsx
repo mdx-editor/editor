@@ -60,6 +60,7 @@ const nestedAdmonitions = '::::note\nouter\n\n:::tip\ninner\n:::\n::::'
 
 export function ReplaceMarkdownWhileNestedFocused() {
   const ref = React.useRef<MDXEditorMethods>(null)
+  const [markdown, setMarkdown] = React.useState(nestedAdmonitions)
   return (
     <>
       <p>
@@ -75,11 +76,22 @@ export function ReplaceMarkdownWhileNestedFocused() {
       >
         Replace markdown
       </button>
+      <button
+        type="button"
+        onMouseDown={(event) => {
+          event.preventDefault()
+        }}
+        onClick={() => ref.current?.focus(undefined, { defaultSelection: 'rootEnd' })}
+      >
+        Focus root
+      </button>
       <MDXEditor
         ref={ref}
         markdown={nestedAdmonitions}
+        onChange={setMarkdown}
         plugins={[directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] })]}
       />
+      <pre aria-label="Last change">{markdown}</pre>
     </>
   )
 }

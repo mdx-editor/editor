@@ -221,6 +221,29 @@ describe('nested editor focus state', () => {
     expect(onChange).toHaveBeenCalledOnce()
   })
 
+  it('saves a nested draft when a root command moves focus without removing the editor', async () => {
+    const onChange = vi.fn()
+    const { container, realm, ref } = renderAdmonitionEditor(':::note\nA\n:::', onChange)
+    const outside = render(<button>Outside</button>).getByText('Outside')
+    const { nestedEditor } = await focusAdmonition(container)
+    onChange.mockClear()
+    changeText(nestedEditor, 'AB')
+    const root = realm.getValue(rootEditor$)!
+    await act(async () => {
+      root.update(
+        () => {
+          outside.focus()
+        },
+        { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
+      )
+      await Promise.resolve()
+    })
+    expect(outside).toHaveFocus()
+    expect(realm.getValue(markdown$)).toBe(':::note\nAB\n:::')
+    expect(ref.current!.getMarkdown()).toBe(':::note\nAB\n:::')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(':::note\nAB\n:::', false)
+  })
+
   it('reports local Undo and Redo without committing the draft to the parent (#107)', async () => {
     const initial = ':::note\nA\n:::'
     const edited = ':::note\nAB\n:::'
@@ -401,7 +424,8 @@ describe('nested editor focus state', () => {
 
   it('replaces a draft when the last of two pending replacements restores the saved Markdown', async () => {
     const saved = ':::note\nA\n:::'
-    const { container, ref } = renderAdmonitionEditor(saved)
+    const onChange = vi.fn()
+    const { container, ref } = renderAdmonitionEditor(saved, onChange)
     const { nestedEditor } = await focusAdmonition(container)
     changeText(nestedEditor, 'AB')
     await act(async () => {
@@ -410,6 +434,10 @@ describe('nested editor focus state', () => {
       await Promise.resolve()
     })
     expect(ref.current!.getMarkdown()).toBe(saved)
+    onChange.mockClear()
+    const restored = await focusAdmonition(container)
+    changeText(restored.nestedEditor, 'AB')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(':::note\nAB\n:::', false)
   })
 
   it('preserves local Undo when a nested insertion finishes while typing', async () => {

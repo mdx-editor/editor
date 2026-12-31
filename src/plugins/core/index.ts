@@ -500,6 +500,8 @@ export const setMarkdown$ = Signal<string>((r) => {
         onUpdate: () => {
           if (pending !== request) return
           pending = null
+          // A batched replacement can restore the saved value without publishing markdown$ again.
+          r.pub(markdownForChange$, r.getValue(markdown$))
           r.pub(muteChange$, false)
           // A clear can be followed by another setMarkdown in the same batch.
           if (theNewMarkdownValue.trim() !== '') return
@@ -642,7 +644,7 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
     (rootEditor) => registerEditorFocus(r, rootEditor),
     // Export handler
     (rootEditor) => {
-      return rootEditor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
+      return rootEditor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
         // Preedit text may temporarily exceed the limit before the IME commits.
         if (rootEditor.isComposing() && r.getValue(maxLength$) !== Infinity) return
         const err = r.getValue(markdownProcessingError$)
@@ -655,7 +657,8 @@ export const createRootEditorSubscription$ = Appender(rootEditorSubscriptions$, 
 
         let theNewMarkdownValue!: string
 
-        editorState.read(() => {
+        // Moving focus to the root can commit a nested draft during DOM selection sync.
+        rootEditor.getEditorState().read(() => {
           const lastChild = $getRoot().getLastChild()
           if (lastChild instanceof DecoratorNode) {
             rootEditor.update(

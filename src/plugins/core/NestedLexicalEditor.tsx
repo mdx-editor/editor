@@ -354,9 +354,16 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
       return undefined
     }
     function updateParentNode() {
-      // Removing a focused nested editor during an update can synchronously blur and
-      // re-enter the active reconciliation; saving the parent here crashes Lexical.
-      if (detectIsAncestorEditorUpdating(editor!)) return
+      // Reconciliation can synchronously blur a removed editor. A command can also
+      // move focus while keeping the editor, in which case the draft still needs saving.
+      if (isAncestorEditorUpdating(editor!)) {
+        queueMicrotask(() => {
+          if (editor!.getRootElement()?.isConnected && parentEditor.getEditorState().read(() => lexicalNode.isAttached())) {
+            updateParentNode()
+          }
+        })
+        return
+      }
       editor!.getEditorState().read(() => {
         const updatedContent = $exportContent()
         const currentMdastNode = parentEditor.getEditorState().read(() => {
@@ -478,7 +485,7 @@ export const NestedLexicalEditor = function <T extends Mdast.RootContent>(props:
   )
 }
 
-function detectIsAncestorEditorUpdating(editor: LexicalEditor): boolean {
+function isAncestorEditorUpdating(editor: LexicalEditor): boolean {
   let parent = editor._parentEditor
 
   while (parent !== null) {
