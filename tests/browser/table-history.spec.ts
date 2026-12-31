@@ -79,3 +79,17 @@ test('pasting several lines into a cell keeps all text in the saved table', asyn
   await page.getByText('Outside the table.', { exact: true }).click()
   await expect(page.getByLabel('Current Markdown')).toContainText('c one two three')
 })
+
+for (const dimension of ['row', 'column']) {
+  test(`undoes adding a ${dimension} before the first editor selection`, async ({ page }) => {
+    await page.goto('/?story=table-history--committed-cells&mode=preview')
+    const cells = page.locator('tbody [contenteditable=true]')
+    await expect(cells).toHaveCount(4)
+    await page.getByTitle(`Add a ${dimension}`).click()
+    await expect(cells).toHaveCount(6)
+    await page.getByText('Parent Undo').click()
+    await expect(cells).toHaveCount(4)
+    await page.getByText('Parent Redo').click()
+    await expect(cells).toHaveCount(6)
+  })
+}

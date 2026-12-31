@@ -232,6 +232,13 @@ export function editorHasSharedHistory(editor: LexicalEditor): boolean {
 }
 
 /** @internal */
+export function ensureHistoryBaseline(editor: LexicalEditor) {
+  const history = editorHistoryStates.get(editor)
+  // A table action or cell save can precede any selection in the parent.
+  if (history && !history.current) history.current = { editor, editorState: editor.getEditorState() }
+}
+
+/** @internal */
 export function editorUsesHistoryState(editor: LexicalEditor, historyState: HistoryState): boolean {
   return editorHistoryStates.get(editor) === historyState
 }

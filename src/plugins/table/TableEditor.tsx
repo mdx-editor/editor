@@ -7,6 +7,7 @@ import * as RadixPopover from '@radix-ui/react-popover'
 import {
   isHTMLElement,
   $createParagraphNode,
+  $getEditor,
   $getNodeByKey,
   $getRoot,
   $getSelection,
@@ -66,7 +67,7 @@ import {
 import { registerEditorFocus, useDeferredEditorSave } from '../core/editorFocus'
 import { type UnsavedNode, hasUnsavedEdits, markAsSaved, registerUnsavedNodeReader } from '../core/unsavedNode'
 import { useCellValues, useRealm } from '@mdxeditor/gurx'
-import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor } from '../core/lexicalExtensions'
+import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND, createExtensionEditor, ensureHistoryBaseline } from '../core/lexicalExtensions'
 
 const AlignToTailwindClassMap = {
   center: styles.centeredCell,
@@ -77,6 +78,12 @@ const AlignToTailwindClassMap = {
 // A column without an alignment marker (`---`) uses the start edge, so it follows the editor direction.
 // Explicit `:---` / `:---:` / `---:` markers keep their physical left, center and right.
 const getAlignClassName = (align: Mdast.AlignType | undefined): string => (align ? AlignToTailwindClassMap[align] : styles.startAlignedCell)
+
+function $getTableForUpdate(key: NodeKey) {
+  const table = $getTableNodeByKey(key)
+  if (table) ensureHistoryBaseline($getEditor())
+  return table
+}
 
 function $getTableNodeByKey(key: NodeKey): TableNode | null {
   const node = $getNodeByKey(key)
@@ -178,7 +185,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
       let nextCell: [number, number] | null = null
       parentEditor.update(
         () => {
-          const currentTable = $getTableNodeByKey(tableKey)
+          const currentTable = $getTableForUpdate(tableKey)
           if (!currentTable) {
             return
           }
@@ -204,7 +211,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
       let nextCell: [number, number] | null = null
       parentEditor.update(
         () => {
-          const currentTable = $getTableNodeByKey(tableKey)
+          const currentTable = $getTableForUpdate(tableKey)
           if (!currentTable) {
             return
           }
@@ -298,7 +305,7 @@ export const TableEditor: React.FC<TableEditorProps> = ({ mdastNode, parentEdito
                 onClick={(e) => {
                   e.preventDefault()
                   parentEditor.update(() => {
-                    const currentTable = $getTableNodeByKey(tableKey)
+                    const currentTable = $getTableForUpdate(tableKey)
                     if (!currentTable) {
                       return
                     }
@@ -555,6 +562,7 @@ const Cell: React.FC<CellProps> = ({ align, focus, setActiveCell, parentEditor, 
         const unsavedCell = $getUnsavedCell()
         if (!unsavedCell) return
         const { table, row, column, nextContents } = unsavedCell
+        ensureHistoryBaseline(parentEditor)
         table.updateCellContents(column, row, nextContents)
         persistedContents.current = nextContents
         if (editor) markAsSaved(editor)
@@ -734,7 +742,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
       let inserted = false
       parentEditor.update(
         () => {
-          const currentTable = $getTableNodeByKey(tableKey)
+          const currentTable = $getTableForUpdate(tableKey)
           if (!currentTable) {
             return
           }
@@ -756,7 +764,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   const deleteColumnAt = React.useCallback(
     (column: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteColumnAt(column)
+        $getTableForUpdate(tableKey)?.deleteColumnAt(column)
       })
     },
     [parentEditor, tableKey]
@@ -765,7 +773,7 @@ const ColumnEditor: React.FC<ColumnEditorProps> = ({
   const setColumnAlign = React.useCallback(
     (column: number, alignment: Mdast.AlignType) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.setColumnAlign(column, alignment)
+        $getTableForUpdate(tableKey)?.setColumnAlign(column, alignment)
       })
     },
     [parentEditor, tableKey]
@@ -856,7 +864,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
       let inserted = false
       parentEditor.update(
         () => {
-          const currentTable = $getTableNodeByKey(tableKey)
+          const currentTable = $getTableForUpdate(tableKey)
           if (!currentTable) {
             return
           }
@@ -878,7 +886,7 @@ const RowEditor: React.FC<RowEditorProps> = ({
   const deleteRowAt = React.useCallback(
     (row: number) => {
       parentEditor.update(() => {
-        $getTableNodeByKey(tableKey)?.deleteRowAt(row)
+        $getTableForUpdate(tableKey)?.deleteRowAt(row)
       })
     },
     [parentEditor, tableKey]

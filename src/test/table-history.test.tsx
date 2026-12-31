@@ -1,3 +1,5 @@
+import * as fc from 'fast-check'
+import { propertyOptions, propertyTestOptions } from './property'
 import { $isTableNode } from '../plugins/table'
 import { CAN_REDO_COMMAND, CAN_UNDO_COMMAND } from '@/plugins/core/lexicalExtensions'
 import { act, render, waitFor } from '@testing-library/react'
@@ -96,8 +98,59 @@ function blur(editor: LexicalEditor) {
   })
 }
 describe('table persisted-content reconciliation', () => {
-  it.each(cases)('restores mounted cells and Markdown after ordinary $name edit, blur, Undo and Redo', async ({ markdown }) => {
-    const { cells, editor, parent, root, ref } = await setup(markdown)
+  it('undoes each row and column addition in reverse order', propertyTestOptions, async () => {
+    await fc.assert(
+      fc.property(fc.array(fc.constantFrom('Add a row', 'Add a column'), { minLength: 1, maxLength: 4 }), async (actions) => {
+        const { getByTitle, parent, ref } = await setup(table, false)
+        const snapshots = [ref.current!.getMarkdown()]
+        /* oxlint-disable no-await-in-loop -- Each step depends on the table after the previous commit. */
+        for (const action of actions) {
+          await act(async () => {
+            getByTitle(action).click()
+            await Promise.resolve()
+          })
+          const next = ref.current!.getMarkdown()
+          expect(next).not.toBe(snapshots.at(-1))
+          snapshots.push(next)
+        }
+        for (const previous of snapshots.slice(0, -1).toReversed()) {
+          await act(async () => {
+            parent.dispatchCommand(UNDO_COMMAND, undefined)
+            await Promise.resolve()
+          })
+          expect(ref.current!.getMarkdown()).toBe(previous)
+        }
+        /* oxlint-enable no-await-in-loop */
+      }),
+      propertyOptions
+    )
+  })
+
+  it.each(['Add a row', 'Add a column', 'Delete table'])('can undo and redo %s without a prior selection', async (action) => {
+    const { getByTitle, parent, ref } = await setup(table, false)
+    const before = ref.current!.getMarkdown()
+    await act(async () => {
+      getByTitle(action).click()
+      await Promise.resolve()
+    })
+    const after = ref.current!.getMarkdown()
+    expect(after).not.toBe(before)
+    expect(history(parent).undoStack).toHaveLength(1)
+    command(parent)
+    await waitFor(() => {
+      expect(ref.current!.getMarkdown()).toBe(before)
+    })
+    command(parent, true)
+    await waitFor(() => {
+      expect(ref.current!.getMarkdown()).toBe(after)
+    })
+  })
+
+  it.each([
+    { name: 'first cell', markdown: table, seedParent: false },
+    { name: 'cell after root selection', markdown: table, seedParent: true }
+  ])('restores mounted cells and Markdown after $name edit, blur, Undo and Redo', async ({ markdown, seedParent }) => {
+    const { cells, editor, parent, root, ref } = await setup(markdown, seedParent)
     const before = ref.current!.getMarkdown()
     const mounted = editor(2)
     type(mounted, ' edited')
