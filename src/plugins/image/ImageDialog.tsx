@@ -76,7 +76,7 @@ export const ImageDialog: React.FC = () => {
       <Dialog.Portal container={popupContainer}>
         <Dialog.Overlay className={styles.dialogOverlay} />
         <Dialog.Content
-          className={styles.dialogContent}
+          className={classNames(styles.dialogContent, styles.imageDialog)}
           onOpenAutoFocus={(e) => {
             e.preventDefault()
           }}

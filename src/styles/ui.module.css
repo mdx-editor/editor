@@ -1163,6 +1163,35 @@
   height: fit-content;
 }
 
+@media (max-width: 40rem) {
+  .imageDialog {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--spacing-2));
+    overflow-wrap: anywhere;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .imageDialog > h2 {
+    margin: var(--spacing-2);
+  }
+
+  .imageDialog fieldset,
+  .imageDialog .formField,
+  .imageDialog .downshiftInput {
+    min-width: 0;
+  }
+}
+
+/* Scrolling would cut off the suggestions, so only where the dialog may not fit. */
+@media (max-width: 40rem) and (max-height: 30rem) {
+  .imageDialog {
+    max-height: calc(100dvh - 2 * var(--spacing-2));
+    overflow: auto;
+  }
+}
+
 .imageDimensionsContainer {
   display: flex;
   gap: var(--spacing-4);
