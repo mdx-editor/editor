@@ -18,6 +18,7 @@ import { directive } from 'micromark-extension-directive'
 import { $createDirectiveNode, DirectiveNode } from './DirectiveNode'
 import { DirectiveVisitor } from './DirectiveVisitor'
 import { MdastDirectiveVisitor } from './MdastDirectiveVisitor'
+import { closeTextDirectives } from './textDirectiveToMarkdown'
 export * from './DirectiveNode'
 
 /**
@@ -134,7 +135,7 @@ export const directivesPlugin = realmPlugin<{
       // export
       [addLexicalNode$]: DirectiveNode,
       [addExportVisitor$]: DirectiveVisitor,
-      [addToMarkdownExtension$]: extension
+      [addToMarkdownExtension$]: closeTextDirectives(extension)
     })
   }
 })
