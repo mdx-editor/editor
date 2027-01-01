@@ -13,6 +13,7 @@ import {
   createActiveEditorSubscription$,
   currentSelection$
 } from '../core'
+import { runWithSelection } from '../core/editorFocus'
 import { TaskMarkerNode, LexicalTaskMarkerVisitor, TaskMarkerPlugin } from './TaskMarkerNode'
 import { $isContinuation, ListContinuationPlugin } from './listContinuation'
 import { MdastListVisitor } from './MdastListVisitor'
@@ -84,11 +85,13 @@ export const currentListType$ = Cell<ListType | ''>('', (r) => {
  */
 export const applyListType$ = Signal<ListType | ''>((r) => {
   r.sub(r.pipe(applyListType$, withLatestFrom(activeEditor$)), ([listType, theEditor]) => {
-    if (listType === '') {
-      theEditor?.update($removeSelectedItemsFromList)
-    } else {
-      theEditor?.dispatchCommand(ListTypeCommandMap.get(listType)!, undefined)
-    }
+    runWithSelection(theEditor, (editor) => {
+      if (listType === '') {
+        editor.update($removeSelectedItemsFromList)
+      } else {
+        editor.dispatchCommand(ListTypeCommandMap.get(listType)!, undefined)
+      }
+    })
   })
 })
 
