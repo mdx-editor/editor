@@ -304,13 +304,13 @@ function pasteHtml(html: string) {
   return ref.current!.getMarkdown().trim()
 }
 
-describe('empty checklist items', () => {
-  function $checklistItems() {
-    const list = $getRoot().getFirstChild()
-    if (!$isListNode(list)) throw new Error('Expected a list')
-    return [list.getListType(), ...list.getChildren().map((item) => $isListItemNode(item) && [item.getChecked(), item.getTextContent()])]
-  }
+function $checklistItems() {
+  const list = $getRoot().getFirstChild()
+  if (!$isListNode(list)) throw new Error('Expected a list')
+  return [list.getListType(), ...list.getChildren().map((item) => $isListItemNode(item) && [item.getChecked(), item.getTextContent()])]
+}
 
+describe('empty checklist items', () => {
   it.each([
     ['first', ['', 'milk'], '* [ ] &#x20;\n* [ ] milk'],
     ['last', ['milk', ''], '* [ ] milk\n* [ ] &#x20;'],
