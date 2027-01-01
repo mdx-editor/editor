@@ -5,10 +5,18 @@ import { getImportPoint } from '../../utils/getImportPoint'
 import * as Mdast from 'mdast'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
+// An empty checkbox item is stored with a single encoded space.
+function isBlankParagraph(node: Mdast.Nodes | undefined) {
+  return node?.type === 'paragraph' && node.children.every((child) => child.type === 'text' && child.value === ' ')
+}
+
 export const MdastListItemVisitor: MdastImportVisitor<Mdast.ListItem> = {
   importChildren: 'direct',
   testNode: 'listItem',
   visitNode({ mdastNode, actions, lexicalParent }) {
+    if (typeof mdastNode.checked === 'boolean' && isBlankParagraph(mdastNode.children[0])) {
+      mdastNode = { ...mdastNode, children: mdastNode.children.slice(1) }
+    }
     const checklist = 'getKey' in lexicalParent && $isListNode(lexicalParent) && lexicalParent.getListType() === 'check'
     const item = $createListItemNode(checklist ? (mdastNode.checked ?? false) : undefined)
     if (!checklist && typeof mdastNode.checked === 'boolean') item.append($createTaskMarkerNode(mdastNode.checked))
