@@ -469,7 +469,15 @@ function fixWrappingWhitespace(node: Mdast.Parent | Mdast.RootContent) {
     }
     if (trailing) children.push({ type: 'text', value: trailing })
   }
-  ;(node as Mdast.Parent).children = children
+
+  // The escaping rules only see one text node at a time, so join the moved whitespace with the text next to it.
+  const merged: Mdast.RootContent[] = []
+  for (const child of children) {
+    const previous = merged.at(-1)
+    if (previous?.type === 'text' && child.type === 'text') previous.value += child.value
+    else merged.push(child)
+  }
+  ;(node as Mdast.Parent).children = merged
 }
 
 // Keep this as an interface so API Extractor does not rewrite it to mdast-util-to-markdown/lib/types.

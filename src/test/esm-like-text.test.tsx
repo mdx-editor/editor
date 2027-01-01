@@ -31,12 +31,13 @@ function mount(markdown: string, editorPlugins: RealmPlugin[] = plugins()) {
   return { ref, errors, editor, text }
 }
 
-function typeParagraph(text: string, editorPlugins?: RealmPlugin[]) {
+function typeParagraph(text: string, editorPlugins?: RealmPlugin[], boldText?: string) {
   const { ref, editor } = mount('placeholder', editorPlugins)
   act(() => {
     editor.update(
       () => {
         const paragraph = $createParagraphNode().append($createTextNode(text))
+        if (boldText) paragraph.append($createTextNode(boldText).toggleFormat('bold'))
         $getRoot().clear().append(paragraph)
       },
       { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
@@ -69,6 +70,15 @@ describe('text that looks like an MDX import or export', () => {
       expect(mount(markdown).ref.current!.getMarkdown()).toBe(markdown)
     }
   )
+
+  it('can be opened again when the bold text after the word starts with the space', () => {
+    const markdown = typeParagraph('import', undefined, ' your contacts')
+    const saved = mount(markdown)
+
+    expect(markdown).toBe('import&#x20;**your contacts**')
+    expect(saved.errors).toEqual([])
+    expect(saved.text()).toBe('import your contacts')
+  })
 
   it('does not escape without the JSX plugin', () => {
     expect(typeParagraph('import your contacts', [])).toBe('import your contacts')
