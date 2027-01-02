@@ -479,7 +479,7 @@ export const removeLink$ = Action((r) => {
  * @group Link Dialog
  */
 export const openLinkEditDialog$ = Action((r) => {
-  r.sub(r.pipe(openLinkEditDialog$, withLatestFrom(currentSelection$, activeEditor$)), ([, selection, editor]) => {
+  r.sub(r.pipe(openLinkEditDialog$, withLatestFrom(activeEditor$)), ([, editor]) => {
     if (!editor) {
       return
     }
@@ -520,12 +520,13 @@ export const openLinkEditDialog$ = Action((r) => {
       return
     }
 
-    if (!$isRangeSelection(selection)) {
-      return
-    }
-
+    // Without a selection, focus() places the caret at the end of the document.
     editor.focus(() => {
       setTimeout(() => {
+        const selection = r.getValue(currentSelection$)
+        if (!$isRangeSelection(selection)) {
+          return
+        }
         editor.getEditorState().read(() => {
           const linkNode = getLinkNodeInSelection(selection)
           // A selection can also start or end in the text around the link.

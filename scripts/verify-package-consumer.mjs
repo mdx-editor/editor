@@ -15,7 +15,7 @@ import {
   phase,
   repoRoot
 } from './package-consumer-utils.mjs'
-import { mkdir, readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
 
 const requestedReact = process.argv.find((argument) => argument.startsWith('--react='))?.split('=')[1]
 const majors = requestedReact ? [requestedReact] : ['18', '19']
@@ -46,6 +46,8 @@ try {
       editorDependency: `file:${tarball}`,
       markdown: input
     })
+    // This API is unavailable to the legacy reader that uses the shared fixture.
+    await copyFile(path.join(repoRoot, 'tests/package-consumer/history-state.ts'), path.join(appRoot, 'src/history-state.ts'))
     await installAndBuildConsumer(appRoot, cacheRoot, label)
     await assertLexicalGraph(appRoot, '0.54.0')
     const output = (await captureConsumerMarkdown(appRoot, browser, label)).trimEnd()
