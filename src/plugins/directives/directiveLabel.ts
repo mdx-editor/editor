@@ -1,15 +1,37 @@
-import { $createParagraphNode, $getState, $isParagraphNode, $setState, createState, type ParagraphNode, type TextNode } from 'lexical'
+import { $createParagraphNode, $getState, $isParagraphNode, $setState, createState, type ParagraphNode } from 'lexical'
 import * as Mdast from 'mdast'
-import type { Handle, Options as ToMarkdownExtension } from 'mdast-util-to-markdown'
+import type { Handle, Options as ToMarkdownExtension, State } from 'mdast-util-to-markdown'
 import { LexicalExportVisitor } from '../../exportMarkdownFromLexical'
 import { MdastImportVisitor } from '../../importMarkdownToLexical'
 
 // mdast keeps the `[title]` of a container directive as a flagged first paragraph. Lexical would drop the flag.
 const directiveLabel = createState('mdxDirectiveLabel', { parse: (value) => value === true, resetOnCopyNode: true })
 
+const isLabel = (node?: Mdast.Nodes): node is Mdast.Paragraph => node?.type === 'paragraph' && Boolean(node.data?.directiveLabel)
+
+// Brackets cannot be escaped in inline code and HTML, and an unbalanced one ends the label early.
+function hasUnbalancedBracket(label: string) {
+  let open = 0
+  for (const character of label.replace(/\\[[\]\\]/g, '')) {
+    if (character === '[') open++
+    else if (character === ']' && open-- === 0) return true
+  }
+  return open !== 0
+}
+
+// A label that Markdown cannot write becomes a normal paragraph of the body.
+function withSafeLabel(node: Mdast.Parents, state: State, info: Parameters<Handle>[3]) {
+  const [label, ...body] = node.children
+  if (!isLabel(label)) return node
+  const exit = state.enter('containerDirectiveLabel')
+  const text = state.containerPhrasing(label, { ...info, before: '[', after: ']' })
+  exit()
+  return hasUnbalancedBracket(text) ? { ...node, children: [{ ...label, data: undefined }, ...body] } : node
+}
+
 // The serializer does not enter `phrasing` for a label, so most of its escaping rules would not apply.
 function inPhrasing(handler: Handle): Handle {
-  const wrapped: Handle & { peek?: Handle } = (node, parent, state, info) => {
+  const wrapped: Handle & { peek?: Handle } = (node: Mdast.Parents, parent, state, info) => {
     const enter = state.enter
     state.enter = (construct) => {
       const exit = enter(construct)
@@ -21,7 +43,7 @@ function inPhrasing(handler: Handle): Handle {
       }
     }
     try {
-      return handler(node, parent, state, info)
+      return handler(withSafeLabel(node, state, info), parent, state, info)
     } finally {
       state.enter = enter
     }
@@ -36,20 +58,9 @@ export function escapeDirectiveLabels(extension: ToMarkdownExtension): ToMarkdow
   return { ...extension, handlers }
 }
 
-// Brackets cannot be escaped in inline code, and an unbalanced one ends the label early.
-function breaksLabel(text: TextNode) {
-  if (!text.hasFormat('code')) return false
-  let open = 0
-  for (const character of text.getTextContent().replace(/\\[[\]\\]/g, '')) {
-    if (character === '[') open++
-    else if (character === ']' && open-- === 0) return true
-  }
-  return open !== 0
-}
-
 export const MdastDirectiveLabelVisitor: MdastImportVisitor<Mdast.Paragraph> = {
   importChildren: 'direct',
-  testNode: (node) => node.type === 'paragraph' && Boolean(node.data?.directiveLabel),
+  testNode: isLabel,
   visitNode: ({ actions }) => {
     actions.addAndStepInto($setState($createParagraphNode(), directiveLabel, true))
   },
@@ -59,10 +70,7 @@ export const MdastDirectiveLabelVisitor: MdastImportVisitor<Mdast.Paragraph> = {
 export const LexicalDirectiveLabelVisitor: LexicalExportVisitor<ParagraphNode, Mdast.Paragraph> = {
   // A label is only a label as the first paragraph.
   testLexicalNode: (node): node is ParagraphNode =>
-    $isParagraphNode(node) &&
-    node.getPreviousSibling() === null &&
-    $getState(node, directiveLabel) &&
-    !node.getAllTextNodes().some(breaksLabel),
+    $isParagraphNode(node) && node.getPreviousSibling() === null && $getState(node, directiveLabel),
   visitLexicalNode: ({ actions }) => {
     actions.addAndStepInto('paragraph', { data: { directiveLabel: true } })
   },

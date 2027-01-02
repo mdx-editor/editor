@@ -15,6 +15,8 @@ import { AdmonitionDirectiveDescriptor } from '../directive-editors/AdmonitionDi
 import { GenericDirectiveEditor } from '../directive-editors/GenericDirectiveEditor'
 import { MDXEditor, type MDXEditorMethods } from '../MDXEditor'
 import { type DirectiveDescriptor, directivesPlugin } from '../plugins/directives'
+import { imagePlugin } from '../plugins/image'
+import { $isImageNode } from '../plugins/image/ImageNode'
 
 const asideDirectiveDescriptor: DirectiveDescriptor = {
   name: 'aside',
@@ -33,7 +35,7 @@ async function renderDirective(markdown: string) {
       ref={ref}
       markdown={markdown}
       onError={onError}
-      plugins={[directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor, asideDirectiveDescriptor] })]}
+      plugins={[imagePlugin(), directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor, asideDirectiveDescriptor] })]}
     />
   )
   expect(onError).not.toHaveBeenCalled()
@@ -183,6 +185,22 @@ describe('container directive title', () => {
     expect(ref.current!.getMarkdown()).toBe(expected)
     unmount()
     await expectToReload(expected, code)
+  })
+
+  it.each([
+    ['a]b', ':::note\n<img height="10" width="20" alt="a]b" src="/a.png" />\n\nBody text.\n:::'],
+    ['a[b]', ':::note[<img height="10" width="20" alt="a[b]" src="/a.png" />]\nBody text.\n:::']
+  ])('survives a resized image with the alt text %s', async (alt, expected) => {
+    const escaped = alt.replace(/[[\]]/g, '\\$&')
+    const { ref, unmount, element, editor } = await renderDirective(`:::note[![${escaped}](/a.png)]\nBody text.\n:::`)
+    editAndLeave(element, editor, () => {
+      const image = $getTitle().getFirstChild()
+      if (!$isImageNode(image)) throw new Error('Expected an image')
+      image.setWidthAndHeight(20, 10)
+    })
+    expect(ref.current!.getMarkdown()).toBe(expected)
+    unmount()
+    await expectToReload(expected, '')
   })
 
   it('takes in the body merged into it', async () => {
