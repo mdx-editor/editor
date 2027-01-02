@@ -5,6 +5,7 @@ import { HorizontalRuleNode, INSERT_HORIZONTAL_RULE_COMMAND } from '@lexical/rea
 import { HorizontalRulePlugin } from '@lexical/react/LexicalHorizontalRulePlugin.js'
 import { Action, withLatestFrom } from '@mdxeditor/gurx'
 import { activeEditor$, addActivePlugin$, addComposerChild$, addExportVisitor$, addImportVisitor$, addLexicalNode$ } from '../core'
+import { runWithSelection } from '../core/editorFocus'
 import { LexicalThematicBreakVisitor } from './LexicalThematicBreakVisitor'
 import { MdastThematicBreakVisitor } from './MdastThematicBreakVisitor'
 
@@ -14,7 +15,9 @@ import { MdastThematicBreakVisitor } from './MdastThematicBreakVisitor'
  */
 export const insertThematicBreak$ = Action((r) => {
   r.sub(r.pipe(insertThematicBreak$, withLatestFrom(activeEditor$)), ([, theEditor]) => {
-    theEditor?.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)
+    runWithSelection(theEditor, (editor) => {
+      editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)
+    })
   })
 })
 

@@ -88,7 +88,7 @@ import { lexicalTheme } from '../../styles/lexicalTheme'
 import { FORMAT } from '../../FormatConstants'
 import { IconKey } from '../../defaultSvgIcons'
 import { registerRealmCleanup } from '../../realmSession'
-import { captureFocus, registerEditorFocus, registerSelectionUpdates } from './editorFocus'
+import { captureFocus, registerEditorFocus, registerSelectionUpdates, runWithSelection } from './editorFocus'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
@@ -202,7 +202,9 @@ export const markdownErrorSignal$ = Signal<{ error: string; source: string }>((r
  */
 export const applyFormat$ = Signal<TextFormatType>((r) => {
   r.sub(r.pipe(applyFormat$, withLatestFrom(activeEditor$)), ([format, theEditor]) => {
-    theEditor?.dispatchCommand(FORMAT_TEXT_COMMAND, format)
+    runWithSelection(theEditor, (editor) => {
+      editor.dispatchCommand(FORMAT_TEXT_COMMAND, format)
+    })
   })
 })
 
@@ -912,15 +914,17 @@ export const applyBlockType$ = Signal<BlockType>()
  * @group Core
  */
 export const convertSelectionToNode$ = Signal<() => ElementNode>((r) => {
-  r.sub(r.pipe(convertSelectionToNode$, withLatestFrom(activeEditor$)), ([factory, editor]) => {
-    editor?.update(() => {
-      const selection = $getSelection()
-      if ($isRangeSelection(selection)) {
-        $setBlocksType(selection, factory)
-        setTimeout(() => {
-          editor.focus()
-        })
-      }
+  r.sub(r.pipe(convertSelectionToNode$, withLatestFrom(activeEditor$)), ([factory, theEditor]) => {
+    runWithSelection(theEditor, (editor) => {
+      editor.update(() => {
+        const selection = $getSelection()
+        if ($isRangeSelection(selection)) {
+          $setBlocksType(selection, factory)
+          setTimeout(() => {
+            editor.focus()
+          })
+        }
+      })
     })
   })
 })

@@ -43,6 +43,21 @@ export function captureFocus(editor: LexicalEditor) {
   }
 }
 
+// Commands act on the selection. Before the editor has had focus there is none, and focus() places the caret at the end of the document.
+export function runWithSelection(editor: LexicalEditor | null, run: (editor: LexicalEditor) => void) {
+  if (!editor) return
+  if (editor.isEditable() && editor.getEditorState().read($getSelection) === null) {
+    editor.focus(
+      () => {
+        run(editor)
+      },
+      { defaultSelection: 'rootEnd' }
+    )
+  } else {
+    run(editor)
+  }
+}
+
 /**
  * A nested editor saves on blur, but not when focus moves to the toolbar or a dialog: their actions still target it,
  * and saving would add an Undo step in the middle of one. It gets no other blur if the user then goes elsewhere, so save at that point.
