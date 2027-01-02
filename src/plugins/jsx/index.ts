@@ -17,6 +17,7 @@ import {
 } from '../core'
 import { $createLexicalJsxNode, LexicalJsxNode } from './LexicalJsxNode'
 import { LexicalJsxVisitor } from './LexicalJsxVisitor'
+import { esmSafeTextToMarkdown } from './esmSafeTextToMarkdown'
 import { MdastMdxJsEsmVisitor } from './MdastMdxJsEsmVisitor'
 import { MdastMdxJsxElementVisitor } from './MdastMdxJsxElementVisitor'
 import * as Mdast from 'mdast'
@@ -254,7 +255,7 @@ export const jsxPlugin = realmPlugin<JsxPluginParams>({
       // export
       [addLexicalNode$]: [LexicalJsxNode, LexicalMdxExpressionNode],
       [addExportVisitor$]: [LexicalJsxVisitor, LexicalMdxExpressionVisitor],
-      [addToMarkdownExtension$]: mdxToMarkdown(),
+      [addToMarkdownExtension$]: [mdxToMarkdown(), esmSafeTextToMarkdown],
       [jsxComponentDescriptors$]: getDescriptors(params),
       [jsxKindMismatchPolicy$]: params?.kindMismatchPolicy ?? 'source'
     })
