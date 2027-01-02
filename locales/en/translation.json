@@ -126,6 +126,8 @@
   },
   "contentArea": {
     "editableMarkdown": "editable markdown",
+    "source": "Markdown source",
+    "original": "Original Markdown",
     "nestedEditor": "Component content"
   },
   "dialog": {
