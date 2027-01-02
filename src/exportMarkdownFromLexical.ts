@@ -405,7 +405,7 @@ function splitParagraphsAtBlankLines(node: Mdast.Nodes) {
 }
 
 function splitParagraph(paragraph: Mdast.Paragraph): Mdast.Paragraph[] {
-  const paragraphs: Mdast.Paragraph[] = [{ type: 'paragraph', children: [] }]
+  const paragraphs: Mdast.Paragraph[] = [{ ...paragraph, children: [] }]
   for (const child of paragraph.children) {
     if (child.type !== 'text') {
       paragraphs.at(-1)!.children.push(child)
