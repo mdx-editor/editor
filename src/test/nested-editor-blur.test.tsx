@@ -294,7 +294,7 @@ describe('nested editor focus state', () => {
         { discrete: true, tag: SKIP_DOM_SELECTION_TAG }
       )
     })
-    expect(screen.getByLabelText('Remove bold')).toHaveAttribute('data-state', 'on')
+    expect(screen.getByRole('button', { name: 'Bold', pressed: true })).toHaveAttribute('data-state', 'on')
 
     act(() => {
       send.focus()
@@ -304,7 +304,7 @@ describe('nested editor focus state', () => {
       await Promise.resolve()
     })
     expect(ref.current!.getMarkdown()).toBe('')
-    expect(screen.getByLabelText('Bold')).toHaveAttribute('data-state', 'off')
+    expect(screen.getByRole('button', { name: 'Bold', pressed: false })).toHaveAttribute('data-state', 'off')
     expect(send).toHaveFocus()
   })
 

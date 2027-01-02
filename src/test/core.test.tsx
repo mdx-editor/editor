@@ -1026,7 +1026,7 @@ it.each([
   ['cleared and refilled', ['', '**first**'], false, '**nextfirst**']
 ] as const)('updates the format when the editor is %s', async (_, values, blur, expected) => {
   const ref = React.createRef<MDXEditorMethods>()
-  const { container, getByLabelText } = render(
+  const { container, getByRole } = render(
     <MDXEditor ref={ref} markdown="" plugins={[toolbarPlugin({ toolbarContents: () => <BoldItalicUnderlineToggles /> })]} />
   )
   const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]'))!
@@ -1042,7 +1042,7 @@ it.each([
     )
   })
   expect(ref.current!.getMarkdown()).toBe('**first**')
-  const bold = getByLabelText('Remove bold')
+  const bold = getByRole('button', { name: 'Bold', pressed: true })
   expect(bold).toHaveAttribute('data-state', 'on')
 
   await act(async () => {

@@ -157,7 +157,7 @@ test('CX-6a keeps navigation, highlights, and ranges current through mutations',
   const formattedParagraph = root.locator('p').nth(2)
   await expect(formattedParagraph).toHaveText('Root alpha italic and alpha link.')
   await selectText(page, formattedParagraph, 'alpha')
-  await page.getByRole('radio', { name: /Bold/ }).click()
+  await page.getByRole('button', { name: 'Bold', exact: true }).click()
   await expect(page.getByLabel('Search total')).toHaveText('3')
   await expect(formattedParagraph.locator('strong')).toContainText('alpha')
 

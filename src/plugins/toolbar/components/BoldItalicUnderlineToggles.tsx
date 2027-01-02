@@ -2,7 +2,8 @@ import { applyFormat$, currentFormat$, iconComponentFor$, useTranslation } from 
 import { useCellValues, usePublisher } from '@mdxeditor/gurx'
 import React from 'react'
 import { FORMAT, IS_BOLD, IS_ITALIC, IS_STRIKETHROUGH, IS_SUBSCRIPT, IS_SUPERSCRIPT, IS_UNDERLINE } from '../../../FormatConstants'
-import { ToggleSingleGroupWithItem } from '../primitives/toolbar'
+import { SingleToggleGroup, ToggleSingleGroupWithItem, ToolbarToggleItem } from '../primitives/toolbar'
+import { TooltipWrap } from '../primitives/TooltipWrap'
 import { TextFormatType } from 'lexical'
 import styles from '../../../styles/ui.module.css'
 import { IconKey } from '../../../defaultSvgIcons'
@@ -19,17 +20,26 @@ const FormatButton: React.FC<FormatButtonProps> = ({ format, addTitle, removeTit
   const [currentFormat, iconComponentFor] = useCellValues(currentFormat$, iconComponentFor$)
   const applyFormat = usePublisher(applyFormat$)
   const active = (currentFormat & format) !== 0
+  const title = active ? removeTitle : addTitle
+  const toggle = () => {
+    applyFormat(formatName)
+  }
 
+  if (format === IS_SUBSCRIPT || format === IS_SUPERSCRIPT) {
+    return (
+      <ToggleSingleGroupWithItem title={title} on={active} onValueChange={toggle}>
+        {iconComponentFor(icon)}
+      </ToggleSingleGroupWithItem>
+    )
+  }
+
+  // Independent formats are toggle buttons. Keep the name stable as aria-pressed changes.
   return (
-    <ToggleSingleGroupWithItem
-      title={active ? removeTitle : addTitle}
-      on={active}
-      onValueChange={() => {
-        applyFormat(formatName)
-      }}
-    >
-      {iconComponentFor(icon)}
-    </ToggleSingleGroupWithItem>
+    <SingleToggleGroup type="multiple" value={active ? [formatName] : []} onValueChange={toggle}>
+      <ToolbarToggleItem aria-label={addTitle} value={formatName}>
+        <TooltipWrap title={title}>{iconComponentFor(icon)}</TooltipWrap>
+      </ToolbarToggleItem>
+    </SingleToggleGroup>
   )
 }
 
