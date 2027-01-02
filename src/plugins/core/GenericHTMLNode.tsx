@@ -185,6 +185,12 @@ export class GenericHTMLNode extends ElementNode {
     return true
   }
 
+  // Lexical checks the text node's immediate parent. At the start of a link,
+  // the first inline tag must respect the link's insertion boundary too.
+  canInsertTextBefore(): boolean {
+    return !this.isInline() || this.getPreviousSibling() !== null || (this.getParent()?.canInsertTextBefore() ?? true)
+  }
+
   isInline(): boolean {
     return this.__nodeType === 'mdxJsxTextElement'
   }
