@@ -89,6 +89,7 @@ import { FORMAT } from '../../FormatConstants'
 import { IconKey } from '../../defaultSvgIcons'
 import { registerRealmCleanup } from '../../realmSession'
 import { captureFocus, registerEditorFocus, registerSelectionUpdates, runWithSelection } from './editorFocus'
+import { focusEditor } from './focusEditor'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
@@ -1215,14 +1216,19 @@ export const corePlugin = realmPlugin<{
 
     const autoFocusValue = params?.autoFocus
     if (params?.editorState !== null && autoFocusValue) {
-      const autoFocusTimer = setTimeout(() => {
-        newEditor.focus(noop, {
-          defaultSelection: autoFocusValue === true ? 'rootStart' : (autoFocusValue.defaultSelection ?? 'rootStart')
+      // The content editable mounts after the realm is initialized, and focus() does nothing before that.
+      const unregister = newEditor.registerRootListener((rootElement) => {
+        if (!rootElement) return undefined
+        const autoFocusTimer = setTimeout(() => {
+          unregister()
+          const { defaultSelection = 'rootStart', preventScroll } = autoFocusValue === true ? {} : autoFocusValue
+          focusEditor(newEditor, noop, { defaultSelection, preventScroll })
         })
+        return () => {
+          clearTimeout(autoFocusTimer)
+        }
       })
-      registerRealmCleanup(r, () => {
-        clearTimeout(autoFocusTimer)
-      })
+      registerRealmCleanup(r, unregister)
     }
 
     r.pub(rootEditor$, newEditor)

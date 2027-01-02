@@ -85,6 +85,17 @@ okay ==**highlight** _this_ and <sup>this</sup>==
   )
 }
 
+export function FocusWithoutScrolling() {
+  const ref = React.useRef<MDXEditorMethods>(null)
+  return (
+    <>
+      <button onClick={() => ref.current?.focus(undefined, { preventScroll: true })}>Focus without scrolling</button>
+      <div style={{ height: 3000 }} />
+      <MDXEditor autoFocus={{ preventScroll: true }} ref={ref} markdown="Hello world" />
+    </>
+  )
+}
+
 export function FocusEmpty() {
   const ref = React.useRef<MDXEditorMethods>(null)
   return (
