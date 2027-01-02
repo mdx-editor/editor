@@ -10,7 +10,8 @@ import { languages } from '@codemirror/language-data'
 import { Annotation, Compartment, EditorState, Extension, Prec, StateEffect, Transaction } from '@codemirror/state'
 import { EditorView, lineNumbers, keymap } from '@codemirror/view'
 import { indentWithTab } from '@codemirror/commands'
-import { basicLight } from 'cm6-theme-basic-light'
+import { basicLightTheme } from 'cm6-theme-basic-light'
+import { readableCodeTheme } from './contrastTheme'
 import { basicSetup } from 'codemirror'
 import { $setSelection } from 'lexical'
 import {
@@ -84,7 +85,8 @@ export const CodeMirrorEditor = ({ language, nodeKey, code, focusEmitter }: Code
     const extensions = [
       basicSetup,
       boundaryKeys,
-      basicLight,
+      basicLightTheme,
+      readableCodeTheme,
       lineNumbers(),
       keymap.of([indentWithTab]),
       EditorView.lineWrapping,

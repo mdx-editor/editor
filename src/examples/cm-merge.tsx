@@ -3,7 +3,8 @@ import { MergeView } from '@codemirror/merge'
 import { markdown as markdownLanguageSupport } from '@codemirror/lang-markdown'
 import { EditorState, Extension } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
-import { basicLight } from 'cm6-theme-basic-light'
+import { basicLightTheme } from 'cm6-theme-basic-light'
+import { readableCodeTheme } from '../plugins/codemirror/contrastTheme'
 import { basicSetup } from 'codemirror'
 
 const md1 = `
@@ -30,7 +31,7 @@ Some more text.
 more
 `
 
-const commonStateConfigExtensions: Extension[] = [basicSetup, basicLight, markdownLanguageSupport(), lineNumbers()]
+const commonStateConfigExtensions: Extension[] = [basicSetup, basicLightTheme, readableCodeTheme, markdownLanguageSupport(), lineNumbers()]
 
 export function Example() {
   const cmMergeViewRef = React.useRef<MergeView | null>(null)
@@ -77,7 +78,7 @@ export function Codemirror() {
   React.useEffect(() => {
     const view = new EditorView({
       parent: ref.current!,
-      state: EditorState.create({ doc: md1, extensions: [markdownLanguageSupport(), basicLight] })
+      state: EditorState.create({ doc: md1, extensions: [markdownLanguageSupport(), basicLightTheme, readableCodeTheme] })
     })
     return () => {
       view.destroy()

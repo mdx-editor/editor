@@ -191,6 +191,9 @@ importers:
       '@codemirror/lang-markdown':
         specifier: ^6.2.3
         version: 6.2.3
+      '@codemirror/language':
+        specifier: ^6.8.0
+        version: 6.8.0
       '@codemirror/language-data':
         specifier: ^6.5.1
         version: 6.5.1(@codemirror/view@6.23.0)
@@ -236,6 +239,9 @@ importers:
       '@lexical/utils':
         specifier: ^0.54.0
         version: 0.54.0(typescript@7.1.2)
+      '@lezer/highlight':
+        specifier: ^1.2.0
+        version: 1.2.0
       '@mdxeditor/gurx':
         specifier: ^1.2.4
         version: 1.2.4(react-dom@19.2.1(react@19.2.1))(react@19.2.1)

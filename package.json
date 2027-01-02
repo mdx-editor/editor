@@ -50,6 +50,7 @@
   "dependencies": {
     "@codemirror/commands": "^6.2.4",
     "@codemirror/lang-markdown": "^6.2.3",
+    "@codemirror/language": "^6.8.0",
     "@codemirror/language-data": "^6.5.1",
     "@codemirror/merge": "^6.4.0",
     "@codemirror/state": "^6.4.0",
@@ -65,6 +66,7 @@
     "@lexical/rich-text": "^0.54.0",
     "@lexical/selection": "^0.54.0",
     "@lexical/utils": "^0.54.0",
+    "@lezer/highlight": "^1.2.0",
     "@mdxeditor/gurx": "^1.2.4",
     "@radix-ui/colors": "^3.0.0",
     "@radix-ui/react-dialog": "^1.1.11",
