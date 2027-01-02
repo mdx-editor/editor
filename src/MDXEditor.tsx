@@ -32,6 +32,7 @@ import {
   editorWrapperElementRef$,
   getCurrentMarkdown
 } from './plugins/core'
+import { focusEditor } from './plugins/core/focusEditor'
 import { RealmPlugin, RealmWithPlugins } from './RealmWithPlugins'
 
 import { LexicalExtensionEditorComposer } from '@lexical/react/LexicalExtensionEditorComposer'
@@ -292,7 +293,8 @@ function createMethods(realm: Realm): MDXEditorMethods {
         preventScroll?: boolean
       }
     ) => {
-      realm.getValue(rootEditor$)?.focus(callbackFn, opts)
+      const editor = realm.getValue(rootEditor$)
+      if (editor) focusEditor(editor, callbackFn, opts)
     },
     getContentEditableHTML: () => {
       return realm.getValue(contentEditableRef$)?.current.innerHTML ?? ''

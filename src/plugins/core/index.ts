@@ -89,6 +89,7 @@ import { FORMAT } from '../../FormatConstants'
 import { IconKey } from '../../defaultSvgIcons'
 import { registerRealmCleanup } from '../../realmSession'
 import { captureFocus, registerEditorFocus, registerSelectionUpdates } from './editorFocus'
+import { focusEditor } from './focusEditor'
 import { createExtensionEditor } from './lexicalExtensions'
 export * from './MdastHTMLNode'
 export * from './GenericHTMLNode'
@@ -1212,9 +1213,8 @@ export const corePlugin = realmPlugin<{
         if (!rootElement) return undefined
         const autoFocusTimer = setTimeout(() => {
           unregister()
-          newEditor.focus(noop, {
-            defaultSelection: autoFocusValue === true ? 'rootStart' : (autoFocusValue.defaultSelection ?? 'rootStart')
-          })
+          const { defaultSelection = 'rootStart', preventScroll } = autoFocusValue === true ? {} : autoFocusValue
+          focusEditor(newEditor, noop, { defaultSelection, preventScroll })
         })
         return () => {
           clearTimeout(autoFocusTimer)
