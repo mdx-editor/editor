@@ -1,12 +1,12 @@
 import React from 'react'
 
 import { cmExtensions$, diffMarkdown$, getSourceEditorConfig, readOnlyDiff$, sourceEditorView$ } from '.'
-import { markdownSourceEditorValue$, onBlur$, readOnly$ } from '../core'
+import { markdownSourceEditorValue$, onBlur$, readOnly$, useTranslation } from '../core'
 
 import { MergeView } from '@codemirror/merge'
 import { Compartment, EditorState, type Extension, Prec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { COMMON_STATE_CONFIG_EXTENSIONS } from './SourceEditor'
+import { COMMON_STATE_CONFIG_EXTENSIONS, editorLabel } from './SourceEditor'
 import { useCellValue, useCellValues, usePublisher, useRealm } from '@mdxeditor/gurx'
 import { maxLengthExtension } from './maxLengthExtension'
 
@@ -22,6 +22,7 @@ function setContent(view: EditorView | undefined, content: string) {
 
 export const DiffViewer: React.FC = () => {
   const realm = useRealm()
+  const t = useTranslation()
   const [readOnly, readOnlyDiff] = useCellValues(readOnly$, readOnlyDiff$)
   const isReadOnly = readOnly || readOnlyDiff
   const onUpdate = usePublisher(markdownSourceEditorValue$)
@@ -52,7 +53,7 @@ export const DiffViewer: React.FC = () => {
       gutter: true,
       a: {
         doc: realm.getValue(diffMarkdown$),
-        extensions: [...cmExtensions, ...COMMON_STATE_CONFIG_EXTENSIONS, EditorState.readOnly.of(true)]
+        extensions: [...cmExtensions, ...COMMON_STATE_CONFIG_EXTENSIONS, editorLabel(t, 'original'), EditorState.readOnly.of(true)]
       },
       b: {
         ...stateConfig,
@@ -60,6 +61,7 @@ export const DiffViewer: React.FC = () => {
           ...maxLengthExtension(realm, onUpdate),
           ...cmExtensions,
           ...COMMON_STATE_CONFIG_EXTENSIONS,
+          editorLabel(t, 'source'),
           readOnlyConfig.of(locked ? lockedExtension : unlockedExtension),
           pendingHistory,
           EditorView.focusChangeEffect.of((_, focused) => {
@@ -77,7 +79,7 @@ export const DiffViewer: React.FC = () => {
       cmMergeViewRef.current?.destroy()
       cmMergeViewRef.current = null
     }
-  }, [realm, onUpdate, cmExtensions, triggerOnBlur])
+  }, [realm, onUpdate, cmExtensions, triggerOnBlur, t])
 
   React.useEffect(() => {
     const merge = cmMergeViewRef.current
