@@ -339,8 +339,24 @@ describe('empty checklist items', () => {
     expect(reopenedEditor.read($checklistItems)).toEqual(['check', ...texts.map((text) => [false, text])])
   })
 
-  it.each(['* [x] &#x20;\n  * [ ] nested', '* plain\n* [x] &#x20;', '* [ ] a\n* [x] b', '*\n* plain'])('round-trips %s', (markdown) => {
+  it.each([
+    '* [x] &#x20;\n  * [ ] nested',
+    '* plain\n* [x] &#x20;',
+    '* [ ] a\n* [x] b',
+    '*\n* plain',
+    '* [ ] &#x20;\n\n  second paragraph'
+  ])('round-trips %s', (markdown) => {
     expect(roundTrip(markdown)).toBe(markdown)
+  })
+
+  it.each([
+    ['code block', '* [ ] &#x20;\n  ```js\n  a\n  ```'],
+    ['quote', '* [ ] &#x20;\n  > quote']
+  ])('keeps the checkbox before a %s', (_, markdown) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const codeBlocks = codeBlockPlugin({ codeBlockEditorDescriptors: [{ priority: 1, match: () => true, Editor: () => null }] })
+    render(<MDXEditor ref={ref} markdown={markdown} plugins={[listsPlugin(), quotePlugin(), codeBlocks]} />)
+    expect(ref.current!.getMarkdown().trim()).toBe(markdown)
   })
 })
 

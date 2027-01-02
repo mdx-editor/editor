@@ -14,7 +14,9 @@ export const MdastListItemVisitor: MdastImportVisitor<Mdast.ListItem> = {
   importChildren: 'direct',
   testNode: 'listItem',
   visitNode({ mdastNode, actions, lexicalParent }) {
-    if (typeof mdastNode.checked === 'boolean' && isBlankParagraph(mdastNode.children[0])) {
+    // Keep the blank paragraph when other content follows, the checkbox needs it.
+    const next = mdastNode.children.at(1)
+    if (typeof mdastNode.checked === 'boolean' && isBlankParagraph(mdastNode.children[0]) && (!next || next.type === 'list')) {
       mdastNode = { ...mdastNode, children: mdastNode.children.slice(1) }
     }
     const checklist = 'getKey' in lexicalParent && $isListNode(lexicalParent) && lexicalParent.getListType() === 'check'
