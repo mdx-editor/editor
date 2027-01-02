@@ -42,6 +42,11 @@ export const LexicalListItemVisitor: LexicalExportVisitor<ListItemNode, Mdast.Li
         actions.visit(child, listItem)
       }
     }
+    // Markdown only reads a checkbox that has text after it, so give an empty item an encoded space.
+    const content = listItem.children.at(0)
+    if (typeof listItem.checked === 'boolean' && (!content || (content.type === 'paragraph' && !content.children.length))) {
+      listItem.children.splice(0, content ? 1 : 0, { type: 'paragraph', children: [{ type: 'text', value: ' ' }] })
+    }
     // Without a blank line, only a list that starts at 1 can follow text.
     for (let i = Math.max(1, start); i < listItem.children.length && !listItem.spread; i++) {
       const child = listItem.children[i]

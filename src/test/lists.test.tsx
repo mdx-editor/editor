@@ -304,6 +304,62 @@ function pasteHtml(html: string) {
   return ref.current!.getMarkdown().trim()
 }
 
+function $checklistItems() {
+  const list = $getRoot().getFirstChild()
+  if (!$isListNode(list)) throw new Error('Expected a list')
+  return [list.getListType(), ...list.getChildren().map((item) => $isListItemNode(item) && [item.getChecked(), item.getTextContent()])]
+}
+
+describe('empty checklist items', () => {
+  it.each([
+    ['first', ['', 'milk'], '* [ ] &#x20;\n* [ ] milk'],
+    ['last', ['milk', ''], '* [ ] milk\n* [ ] &#x20;'],
+    ['only', [''], '* [ ] &#x20;']
+  ])('keeps the checklist when the %s item is empty', (_, texts, expected) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const { container, unmount } = render(<MDXEditor ref={ref} markdown="text" plugins={[listsPlugin()]} />)
+    const editor = getNearestEditorFromDOMNode(container.querySelector('[contenteditable=true]'))!
+    act(() => {
+      editor.update(
+        () => {
+          const items = texts.map((text) => $createListItemNode(false).append(...(text ? [$createTextNode(text)] : [])))
+          $getRoot()
+            .clear()
+            .append($createListNode('check').append(...items))
+        },
+        { discrete: true }
+      )
+    })
+    const saved = ref.current!.getMarkdown()
+    expect(saved).toBe(expected)
+    unmount()
+
+    const reopened = render(<MDXEditor markdown={saved} plugins={[listsPlugin()]} />)
+    const reopenedEditor = getNearestEditorFromDOMNode(reopened.container.querySelector('[contenteditable=true]'))!
+    expect(reopenedEditor.read($checklistItems)).toEqual(['check', ...texts.map((text) => [false, text])])
+  })
+
+  it.each([
+    '* [x] &#x20;\n  * [ ] nested',
+    '* plain\n* [x] &#x20;',
+    '* [ ] a\n* [x] b',
+    '*\n* plain',
+    '* [ ] &#x20;\n\n  second paragraph'
+  ])('round-trips %s', (markdown) => {
+    expect(roundTrip(markdown)).toBe(markdown)
+  })
+
+  it.each([
+    ['code block', '* [ ] &#x20;\n  ```js\n  a\n  ```'],
+    ['quote', '* [ ] &#x20;\n  > quote']
+  ])('keeps the checkbox before a %s', (_, markdown) => {
+    const ref = React.createRef<MDXEditorMethods>()
+    const codeBlocks = codeBlockPlugin({ codeBlockEditorDescriptors: [{ priority: 1, match: () => true, Editor: () => null }] })
+    render(<MDXEditor ref={ref} markdown={markdown} plugins={[listsPlugin(), quotePlugin(), codeBlocks]} />)
+    expect(ref.current!.getMarkdown().trim()).toBe(markdown)
+  })
+})
+
 describe('lists that skip a level (#178)', () => {
   it.each([
     ['bullets', '<ul><li>a</li><ul><ul><li>b</li></ul></ul><li>c</li></ul>', '* a\n  * b\n* c'],
