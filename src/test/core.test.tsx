@@ -303,6 +303,18 @@ describe('markdown import export', () => {
   })
 
   it.each([
+    'Send repor&#x74;==.pdf== tomorrow',
+    'On&#x65;==,== two',
+    'a ==(b)==&#x63;',
+    'repor&#x74;==**.pdf** file== tomorrow',
+    'repor&#x74;**==.pdf==** tomorrow',
+    '==a==b',
+    'a ==.b== c'
+  ])('keeps a highlight that starts or ends with punctuation inside a word: %s', (markdown) => {
+    testIdenticalMarkdown(markdown)
+  })
+
+  it.each([
     ['**[a](https://x.com)**', '[**a**](https://x.com)'],
     ['~~[a](https://x.com)~~', '[~~a~~](https://x.com)'],
     ['<u>[a](https://x.com)</u>', '[<u>a</u>](https://x.com)'],
